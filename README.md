@@ -1,0 +1,276 @@
+<p align="center">
+  <img src="src/din/data/icon.svg" width="128" height="128" alt="">
+</p>
+
+# Din
+
+**Plan your days.** Din is a calendar for GNOME, part of [Taara](design/taara/README.md), a family of small apps that each do one job. It's written in Python with GTK 4 and libadwaita, and follows the GNOME Human Interface Guidelines and the Taara layout: adaptive layout, header bar, Adwaita dialogs, toasts with Undo, light and dark styles.
+
+Din stores events in GNOME's calendar service (Evolution Data Server), the same one GNOME Calendar and the top-bar clock menu use. So it shows every calendar you already have, and syncs with accounts added in **Settings → Online Accounts**: Google, Microsoft 365, Exchange, Nextcloud, and iCloud or any CalDAV server (via "Calendar, Contacts and Files").
+
+It stays quick with big calendars: years of history, many repeating events, thousands of events (see [Large calendars](#large-calendars)).
+
+## Install
+
+Din comes as a Flatpak, which works on any Linux distribution with GNOME:
+
+```sh
+flatpak install din-0.6.0.flatpak            # the GNOME runtime comes from Flathub by itself
+flatpak run io.github.taara_apps.Din         # or open Din from your apps
+flatpak uninstall io.github.taara_apps.Din   # to remove it
+```
+
+To build the Flatpak yourself, install the builder and the GNOME SDK once, then run the build script. It installs Din for you and makes `din-0.6.0.flatpak` to share:
+
+```sh
+flatpak install --user flathub org.flatpak.Builder org.gnome.Sdk//50
+tools/build-flatpak.sh
+```
+
+In the Flatpak, searching from the Activities overview works without further setup. Distributions can package Din with its Meson build (`meson setup build && meson install -C build`).
+
+## Setup
+
+Din uses the system's GTK bindings, so the virtual environment must see system packages:
+
+```sh
+sudo dnf install python3-gobject gtk4 libadwaita evolution-data-server   # all present on Fedora Workstation
+uv venv --python /usr/bin/python3 --system-site-packages .venv
+uv sync
+```
+
+## Run
+
+```sh
+uv run din              # or: .venv/bin/python -m din
+uv run din --background # start hidden (used for start at login)
+```
+
+To try another language: `LANGUAGE=fr uv run din`.
+
+The UI follows the GNOME Human Interface Guidelines and the Taara brand book in `design/taara/`; the rules the project holds itself to are in `CONTRIBUTING.md`.
+
+On first run Din registers itself with the desktop: `~/.local/share/applications/io.github.taara_apps.Din.desktop` and a matching icon. That puts Din in the app grid, and GNOME Shell needs it to display notifications.
+
+Preferences are stored in GSettings (schema `io.github.taara_apps.Din`), so desktop backups include them and you can read or change them with `gsettings` or dconf Editor. Run from the source folder, point `gsettings` at the compiled schema: `gsettings --schemadir src/din/data list-recursively io.github.taara_apps.Din`. Events live in the calendar service.
+
+## Calendars
+
+- **Preferences → Calendars** (`Ctrl+,`) lists every calendar by account. You can change colors, show or hide calendars (this also affects GNOME Calendar and the top bar), remove local calendars and subscriptions, create a new calendar on this computer, subscribe to a calendar link (webcal/https `.ics`), and open Online Accounts.
+- **Opening calendar files:** double-click an `.ics` file in Files, open an invitation attached to an email, or drop a file on Din's window. A single event asks “Add “Quarterly review”?” with its date, and which calendar it goes in.
+- **Refresh** (`Ctrl+R`, main menu) asks online calendars to sync now.
+- **Import Events… / Export Events…** (on the same page) read and write standard `.ics` files. Exporting "All calendars" is a full backup, and importing it restores it. Importing takes seconds even for thousands of events, and importing a file again updates the events it added before instead of adding them twice.
+- Events use their calendar's color unless you pick one for an event.
+- **Add Public Holidays…** subscribes to your country’s holidays (Google’s public feed, no account needed).
+- Birthdays & Anniversaries (from your contacts), holidays and subscribed calendars are read-only.
+
+## Activities search
+
+Din can show events when you search in the GNOME Activities overview. The Flatpak sets this up by itself. Run from the source folder, GNOME Shell only reads search providers from system folders, so this needs one command with administrator rights:
+
+```sh
+tools/install-search-provider.sh   # then log out and back in
+```
+
+## Using it
+
+Views: **Day**, **Week** (or 3–4 days), **Month**, **Year** and **Agenda**, switched with the round buttons at the top of the window (`Ctrl+1`…`Ctrl+5`). The period you're looking at is shown under them, with previous and next buttons.
+
+| Action | How |
+|---|---|
+| New event | `Ctrl+N` or the + button, then type it: “Lunch with Sam tomorrow 1pm at Café Luna” (quick add; **Edit Details…** opens the full editor). Or double-click a day or time slot, or drag across time slots |
+| Edit | Double-click an event, or select it and press `Enter` |
+| Move | Drag an event to another time or day (any view) |
+| Make all-day / timed | Drag an event between the all-day row and the time grid |
+| Resize | Drag the bottom edge of an event in Day/Week view |
+| Duplicate | `Ctrl`+drag an event (a faded copy follows the pointer and an outline shows where it lands; press or let go of `Ctrl` mid-drag to switch between moving and copying), or `Ctrl+D` |
+| Select several | `Ctrl`+click or `Shift`+click events; `Ctrl+A` selects all visible, `Esc` clears |
+| Copy / cut / paste | `Ctrl+C` / `Ctrl+X`, click a day or time slot, `Ctrl+V` (several events keep their spacing) |
+| Delete | `Delete`; the toast offers Undo |
+| Undo / redo | `Ctrl+Z` / `Ctrl+Shift+Z` (last 50 changes, kept after restarting) |
+| Search | `Ctrl+F`, or just start typing |
+| Go to a date | `Ctrl+G`; `T` or `Ctrl+T` for today, `Page Up` / `Page Down` (or `Alt+←` / `Alt+→`) for previous / next |
+| Zoom the hours | Pinch, `Ctrl`+scroll, or `Ctrl++` / `Ctrl+−` / `Ctrl+0` in the day and week views; zooming out stops when the whole day fits the window |
+| Print | `Ctrl+P` (main menu), see [Printing](#printing) |
+| Keyboard only | Arrow keys move between days (and times in Day/Week view), `Space` selects the next event on that day, `Enter` opens it or creates one |
+| Show or hide the sidebar | `F9` |
+| Refresh online calendars | `Ctrl+R` |
+| All shortcuts | `Ctrl+?` |
+
+Right-click (or long-press) for a context menu. Recurring events ask whether a change applies to only this event, this and following, or all events. When several events are selected, deleting or cutting affects only the selected occurrences.
+
+The **sidebar** (shown or hidden with the button at the top left, or `F9`) has a small month calendar to jump to any day (week numbers, today in your accent color, a dot under days with events, and the week you're looking at highlighted), your calendars grouped by account, each with a check box to show or hide it, **Upcoming** events for the next 14 days, your **Tasks** and **World Clocks**. Upcoming events and tasks show the first five, with **Show More** for the rest. In a narrower window the sidebar slides over the calendar instead of sitting beside it. In a narrow window (a phone, or half a screen) the view buttons move to the bottom, under the bottom bar, and the month view shows a dot per event with the selected day's events listed under the month.
+
+In the month view, a day with more events than fit ends with "+N more", which lists them all. In the year view, each day with events has a dot under it for each calendar they're in (up to three).
+
+The event editor supports:
+- **Repeat rules:** every N days, weeks, months or years; specific weekdays (Mon/Wed/Fri); monthly on a day number, "the second Tuesday" or "the last Friday"; ending never, on a date, or after N times. Rules made in other apps that Din can't edit are kept as they are.
+- **Time zones:** each event can have its own zone. The editor shows the time in that zone plus "Your time", and daylight saving is handled.
+- **Several reminders per event.**
+- **Overlap warning** when the event clashes with another one.
+- **Location** with address suggestions as you type, **Show on map** (GNOME Maps, or OpenStreetMap in the browser), the **forecast** there when the event starts, and for shops, cafés and the like, their **opening hours**, with a warning when they're closed or close before the event ends (see [Weather and places](#weather-and-places)).
+- **Links and files** attached to the event.
+- **Guests:** invitations show who's invited and their answers (going, maybe, not going, no reply yet). When someone else invited you, **Going?** answers Yes, Maybe or No; your calendar's account (Google, Nextcloud, iCloud…) tells the organizer. In your own events in an online account, **Add Guest…** invites people by email; local calendars can't send invitations. Invitations you declined look faded in the views.
+- **Video meetings:** a Google Meet, Zoom, Microsoft Teams, Jitsi, Webex, Whereby or GoTo link in the location, link or notes gives the event a **Join** button, in the editor, in the reminder notification and in its right-click menu.
+- **Show as busy** and **Private:** free events (a reminder, a holiday) don't block your time for others, or in the overlap warning; private ones show others only the time.
+- **Travel time:** a preset or any number of minutes (**Custom…**), shown as a block before the event in the day and week views, with a “Time to Leave” notification. Stored the way Apple Calendar does, so it syncs with iPhones and Macs.
+
+Quick add understands English phrasing: dates (today, tomorrow, friday, next friday, sep 30, 9/30, in 3 days), times (1pm, 13:00, noon, 1-2pm, from 9 to 11am, morning), lengths (for 2 hours), “all day”, repeats (every day, every monday and thursday, weekly, every other week) and places (@ Room 4, or “at” followed by a name). The preview under the text shows what it understood.
+
+## Printing
+
+`Ctrl+P` opens a preview of the page as it will print. Choose what to show (a calendar, an agenda, or both), where the calendar goes next to the agenda (left, right, above or below), the period (a day, a week or a month; it starts as the view you're in), portrait or landscape, checkboxes to tick off in the agenda, and event colors. The calendar part is a timeline for a day, a planner for a week, and a grid for a month. A long agenda carries on over more pages. **Print…** opens the system print dialog, where you can also print to a PDF file. **Save as Image…** saves a PNG instead, as tall as its content needs.
+
+## Bottom bar
+
+The bar at the bottom of the window works like a dock: in **Preferences → Bottom Bar** (or its ⋮ menu, **Customize Bottom Bar…**), choose what it shows, and drag the items by their handles to change the order (or press `Alt+↑` / `Alt+↓` on one). It can hold a button per calendar to show or hide it, the next event, how many tasks are due today, the weather now, your world clocks, and New Event, Today, Search, Go to Date and Print buttons. When it's full, it scrolls sideways. On short windows (under 480 pixels high) it hides to leave room for the calendar.
+
+## Weather and places
+
+With a place set under **Preferences → Weather and Places**, the forecast for about the next two weeks shows under each date in the day, week and month views, with the day's high and low (just the high where there's no room), and the weather now, if the bottom bar has it. Temperatures are in °C or °F depending on your region, or as you choose there.
+
+Events with a location get the forecast for when they start. When the location is a business (a café, a shop, a pharmacy…), the event editor says what it found ("Café · 12 Main Street, Montreal") and whether it's open then; if it's closed, or closes before the event ends, a warning sign shows on the event in the day, week and month views, with the reason in the Agenda view (and inside the event, in the day and week views, when there's room). A location typed by hand is matched to the nearest business with that name: near your weather place, or else your time zone's city. Pick a suggestion while typing to be sure it's the right one. Not every place lists its opening hours on OpenStreetMap. Locations such as “Office”, “Zoom” or “Online”, web links and phone numbers are never looked up, and answers are remembered for a few days (in `~/.cache/din/places.json`) so the same place isn't looked up again.
+
+These need the internet: address suggestions and opening hours come from OpenStreetMap (Photon and Nominatim), forecasts from Open-Meteo. The locations you type are sent to them. Turn off **Look up places and weather online** to keep everything on your computer. A place picked from the suggestions is saved with the event (as the standard iCalendar `GEO` property), so the lookup doesn't have to guess. Places © OpenStreetMap contributors; weather data by Open-Meteo.com.
+
+## Tasks
+
+The sidebar lists your tasks with a check box each, from the same task lists GNOME’s task apps and Nextcloud or Google Tasks use. Type in **New task** and press `Enter` to add one; it understands due dates too (“Buy milk tomorrow”, “Call Sam 5pm”), and shows what it understood, and which list it goes in, as you type. `Esc`, or clicking anywhere else, leaves the field and forgets the text. The **⋮** button beside it opens the full task form, filled in from what you typed, to pick the list, add notes or set the due date exactly. Click a task to change its due date, list or notes. Tasks due on a day also appear in the Agenda view next to that day’s events.
+
+## World clocks
+
+Add cities under **World Clocks** in the sidebar to see their current time and how far ahead or behind they are. Preferences can also show a second time zone next to the hours in the day and week views; in a narrow window its times go under yours, in the same column, to leave room for the days.
+
+## Accessibility
+
+Everything works from the keyboard (see `Ctrl+?`), including reordering the bottom bar's items (`Alt+↑` / `Alt+↓`). The custom-drawn views describe themselves to screen readers: each day is a list of its events, and moving with the arrow keys announces the day, time or event.
+
+## Translations
+
+All text is translatable (gettext; `po/`). French is included, and still needs a review by a native speaker. To add a language, add its code to `po/LINGUAS` and run `tools/update-translations.sh`, then fill in `po/<code>.po`.
+
+## Preferences
+
+Preferences (`Ctrl+,`) apply right away:
+- **New events:** default reminder and default length.
+- **Calendar view:** first day of the week, whether the week view shows 7, 4 or 3 days, hiding weekends, week numbers, and a second time zone next to the hours.
+- **Weather and places:** looking things up online, showing the weather, and the weather's place.
+- **Working hours:** shade the time outside them in the day and week views, with their start and end.
+- **Background:** run in background and start at login (see below).
+- **Bottom Bar:** showing the bar, and what's in it (see [Bottom bar](#bottom-bar)).
+- **Calendars:** everything under [Calendars](#calendars).
+
+## Background mode
+
+Reminders are desktop notifications with a **Snooze 5 Minutes** button (and **Join** for a video meeting), sent while Din is running. They include reminders set in other apps (such as Google Calendar on your phone). Reminders that came due while Din was closed are shown as "Missed" on the next start (up to 2 days back). If GNOME's own reminder service (evolution-alarm-notify) is running, Din leaves reminders to it.
+
+By default closing the window (`Ctrl+W`) keeps Din running hidden; opening it again shows the window (only one copy ever runs). Quit with `Ctrl+Q`.
+
+In Preferences (`Ctrl+,`):
+- **Run in Background**: turn off to make closing the window quit Din.
+- **Start at Login**: adds `~/.config/autostart/io.github.taara_apps.Din.desktop`, which starts Din hidden.
+
+## Large calendars
+
+Din is tested with a calendar of about 8,500 events: ten years of history, 150 repeating events with edited and skipped occurrences, 300 yearly birthdays, and invitations with up to 25 guests. `uv run tools/benchmark.py` builds that calendar in a private, throwaway calendar service (inside a headless GNOME compositor, so nothing shows on your screen) and times it on your machine. On a recent laptop: moving to the next day, week or month takes 8–17 ms, the next year about 2 ms, drawing a frame 5–14 ms (and not much more on a HiDPI screen), searching 9 ms, loading everything at startup 0.3 s and importing it 1.4 s. What makes that work, on slower machines too:
+
+- **Repeating events** are worked out a year at a time and kept until the event changes. For a series that began years ago, Din skips ahead to that year instead of stepping through every occurrence since the first. Each occurrence is converted with as few calls into libical as it takes.
+- **Working ahead while idle:** after you move, Din works out repeating events for the years around the one on screen (and, in the Year view, their busy days) in small slices when nothing else is happening, so moving into a new year rarely waits. It never takes more than a few milliseconds at a time, so drawing and typing don't wait for it.
+- **The Year view** asks for days with events and their colors, kept per calendar and year until the calendar changes, not for every occurrence.
+- **One-off events** are kept sorted by start time, so finding a week's events doesn't look at all of them.
+- **Guest lists** are read only when needed (opening an event, an invitation's answer), not for every event at startup.
+- **Drawing:** text is laid out once and reused between frames; settings, colors, opening-hours warnings and screen reader descriptions are kept between frames rather than worked out for every event in every frame. The sidebar month reuses its widgets instead of making new ones.
+- **The Agenda** only rebuilds the days whose events changed. A long agenda shows its first days at once and builds the rest between frames.
+- **Imports** go to the calendar service 200 events at a time, and calendar files are read in the background.
+
+Threads don't help here: expanding repeating events calls back into Python for every occurrence, so with Python's global lock more threads are slower, not faster (measured: 2 threads 1.3× slower, 12 threads 9×). Din uses the hardware by doing less work, doing it ahead while idle, and leaving compositing to GTK's GPU renderer.
+
+To see where time goes: `DIN_PROFILE=year uv run tools/benchmark.py` profiles moving between periods in a view, and `DIN_PROFILE_DRAW=week …` drawing one of its frames.
+
+## Website
+
+The project's website is in `docs/`, a static site with no build step and nothing loaded from other servers:
+
+- `index.html`: the home page, with the views, a working quick add demo (`quickadd.js`, the same rules as `src/din/quickadd.py` in JavaScript), the features, questions and answers;
+- `guide.html`: the user guide, with every keyboard shortcut;
+- `download.html`: installing, building, troubleshooting and what's new;
+- `404.html`: shown by GitHub Pages for missing pages;
+- `site.js` and `style.css`, shared by all pages;
+- `taara.css` (a copy of `design/taara/tokens.css`), `taara-mark.svg` and `taara-wordmark-on-dark.svg`: Taara's colors, spacing and type, and the logo in the footer. `style.css` takes its colors from `taara.css`, so the site follows the brand and looks like the app.
+
+Screenshots come in light and dark and follow the visitor's style, which they can also pick on the site. `uv run tools/take-screenshots.py` takes them all again (or some: `… week day`), with a sample week in a private, throwaway calendar service, a made-up forecast and settings kept in memory, inside a headless GNOME compositor: nothing shows on your screen, your own calendars and settings never appear, and nothing goes online. It needs `mutter`. To publish it with GitHub Pages, open the repository's **Settings → Pages**, choose **Deploy from a branch**, then the `main` branch and the `/docs` folder. Put the repository's address in `REPO` at the top of `docs/site.js`; until then the download button, the source code links and the clone step stay hidden.
+
+The pages also work opened straight from the folder. To preview them as they'll be served: `python3 -m http.server -d docs`.
+
+## Development
+
+```sh
+uv run pytest                    # unit tests: event model, iCalendar conversion, repeat rules,
+                                 # invitations, meeting links, quick add, settings, world clocks,
+                                 # places, weather, UI files, translations
+tests/run-eds-tests.sh           # calendar-service tests: saving, repeating events, import/export,
+                                 # reminders, subscriptions and tasks, in a private throwaway session
+tools/build-resources.sh         # after editing src/din/ui/*.ui, style.css, icons or the settings schema
+tools/update-translations.sh     # after changing any user-visible text
+uv run tools/take-screenshots.py # the website's screenshots (see Website)
+uv run tools/benchmark.py        # how fast Din is with a big calendar (see Large calendars)
+```
+
+The calendar-service tests never touch your own calendars: they run their own D-Bus session with temporary folders. Among the unit tests, `test_ical.py` checks that skipping ahead in long-running series gives exactly the same occurrences as stepping through them, for many kinds of repeat rules, time zones (including daylight saving changes) and all-day events.
+
+## Layout
+
+```
+src/din/
+  models.py       Event / Occurrence model (no UI)
+  history.py      undo/redo history saved to ~/.local/state/din/history.json
+  printing.py     printouts: calendar and agenda layouts, pages, PDF and image output
+  print_dialog.py the print dialog with its preview
+  dock.py         the bottom bar and its Preferences page
+  places.py       address search, opening hours (OpenStreetMap)
+  place_search.py address suggestions under an entry
+  weather.py      forecasts (Open-Meteo)
+  online.py       small background web requests
+  holidays.py     public holiday feeds
+  search_provider.py  GNOME Shell search provider (D-Bus)
+  quickadd.py     parses “Lunch with Sam tomorrow 1pm”
+  tasks.py        task dialog and task rows
+  meetings.py     video meeting links (Google Meet, Zoom, Teams…) for the Join button
+  minicalendar.py the sidebar's month
+  worldclock.py   world clock helpers
+  i18n.py         gettext setup (po/ has the translations)
+  eds.py          calendar-service backend: calendars, live cache, recurrence, saving, undo, import/export
+  ical.py         Event <-> iCalendar conversion, time zones, repeat rules
+  calendars.py    Manage Calendars page, new calendar / subscribe dialogs, import/export
+  layout.py       overlap/lane layout and drag state (no UI)
+  ui/             GtkBuilder files: window, editor, preferences, task dialog, print dialog,
+                  shortcuts dialog
+  icons/          custom symbolic icons
+  style.css       the few style rules libadwaita doesn't have: color dots, the sidebar month,
+                  drag handles (compiled into the GResource)
+  resources.py    loads data/din.gresource (built by tools/build-resources.sh)
+  locale/         compiled translations (built by tools/update-translations.sh)
+  application.py  Adw.Application: actions, preferences, about, shortcuts
+  window.py       main window: header bar, view toggles, sidebar, event actions, undo
+  editor.py       event editor dialog, recurring-event prompt
+  views/          canvas.py (pointer and keyboard handling), timegrid.py (day, week),
+                  month.py, year.py, agenda.py
+  draw.py         drawing helpers; fonts and colors read from libadwaita style classes
+  reminders.py    notification timer
+  desktop.py      .desktop entry, icon, start at login
+  style.py        generated CSS classes for user-chosen calendar/event colors
+  config.py       preferences, in GSettings (schema in data/)
+po/               translations (din.pot template, fr.po)
+tests/            unit tests, and calendar-service tests run by run-eds-tests.sh
+tools/            build-resources.sh, update-translations.sh, install-search-provider.sh,
+                  build-flatpak.sh, take-screenshots.py, benchmark.py
+data/             desktop entry, app metadata, settings schema and D-Bus service for installed builds
+design/taara/     the Taara brand book: principles, layout, components, logos and icons
+build-aux/        the Flatpak manifest
+```
+
+## License
+
+Din is free software: you can use, study, share and change it under the terms of the [GNU General Public License](LICENSE), version 3 or (at your option) any later version. If you distribute Din or a program based on it, you must share its source code under the same license.
+
+© 2026 Nave Kuhar

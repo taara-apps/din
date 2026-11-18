@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Nave Kuhar -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Din's settings (design/taara/components/PreferencesDialog.md: store settings in
+     GSettings, so gsettings and backups work). Read and written by src/din/config.py. -->
+<schemalist gettext-domain="din">
+  <schema id="io.github.taara_apps.Din" path="/io/github/taara_apps/Din/">
+
+    <!-- Preferences: New Events -->
+    <key name="default-reminder" type="i">
+      <default>10</default>
+      <summary>Default reminder</summary>
+      <description>Minutes before a new event starts; -1 for no reminder.</description>
+    </key>
+    <key name="default-duration" type="i">
+      <default>60</default>
+      <summary>Default length of new events, in minutes</summary>
+    </key>
+
+    <!-- Preferences: Calendar View -->
+    <key name="first-weekday" type="i">
+      <range min="-1" max="6"/>
+      <default>-1</default>
+      <summary>First day of the week</summary>
+      <description>-1 follows the system; otherwise 0 is Monday and 6 is Sunday.</description>
+    </key>
+    <key name="week-span" type="i">
+      <range min="3" max="7"/>
+      <default>7</default>
+      <summary>Days shown in the week view</summary>
+    </key>
+    <key name="hide-weekends" type="b">
+      <default>false</default>
+      <summary>Hide weekends in the week and month views</summary>
+    </key>
+    <key name="week-numbers" type="b">
+      <default>false</default>
+      <summary>Show week numbers</summary>
+    </key>
+    <key name="second-timezone" type="s">
+      <default>''</default>
+      <summary>Second time zone</summary>
+      <description>A time zone id such as Asia/Kolkata, shown next to the hours in the day and week views. Empty for none.</description>
+    </key>
+    <key name="hour-zoom" type="d">
+      <range min="0.5" max="4.0"/>
+      <default>1.0</default>
+      <summary>How tall hours are in the day and week views</summary>
+    </key>
+
+    <!-- Preferences: Weather and Places -->
+    <key name="online" type="b">
+      <default>true</default>
+      <summary>Look up places and weather online</summary>
+    </key>
+    <key name="weather" type="b">
+      <default>true</default>
+      <summary>Show the weather under the days</summary>
+    </key>
+    <key name="weather-place" type="a{sv}">
+      <default>{}</default>
+      <summary>The weather’s place</summary>
+      <description>name (s), lat (d) and lon (d); empty for none.</description>
+    </key>
+    <key name="temperature-unit" type="s">
+      <choices>
+        <choice value="auto"/>
+        <choice value="c"/>
+        <choice value="f"/>
+      </choices>
+      <default>'auto'</default>
+      <summary>Temperature unit</summary>
+      <description>“auto” follows the region.</description>
+    </key>
+
+    <!-- Preferences: Working Hours -->
+    <key name="shade-work-hours" type="b">
+      <default>true</default>
+      <summary>Shade the time outside working hours</summary>
+    </key>
+    <key name="work-start" type="i">
+      <range min="0" max="23"/>
+      <default>9</default>
+      <summary>Start of working hours</summary>
+    </key>
+    <key name="work-end" type="i">
+      <range min="1" max="24"/>
+      <default>17</default>
+      <summary>End of working hours</summary>
+    </key>
+
+    <!-- Preferences: Background -->
+    <key name="run-in-background" type="b">
+      <default>true</default>
+      <summary>Keep running after the window is closed, for reminders</summary>
+    </key>
+    <key name="autostart" type="b">
+      <default>false</default>
+      <summary>Start at login</summary>
+      <description>Only used in a Flatpak; elsewhere the autostart file is what counts.</description>
+    </key>
+
+    <!-- Preferences: Bottom Bar, and the sidebar -->
+    <key name="footbar" type="b">
+      <default>true</default>
+      <summary>Show the bottom bar</summary>
+    </key>
+    <key name="dock" type="as">
+      <default>['calendars']</default>
+      <summary>What the bottom bar shows, in order</summary>
+      <description>Any of calendars, next-event, tasks-due, weather, world-clocks, new-event, today, search, jump and print.</description>
+    </key>
+    <key name="world-clocks" type="as">
+      <default>[]</default>
+      <summary>World clocks in the sidebar, as time zone ids</summary>
+    </key>
+
+    <!-- Choices remembered between launches -->
+    <key name="view" type="s">
+      <choices>
+        <choice value="day"/>
+        <choice value="week"/>
+        <choice value="month"/>
+        <choice value="year"/>
+        <choice value="agenda"/>
+      </choices>
+      <default>'month'</default>
+      <summary>The view shown at start</summary>
+    </key>
+    <key name="default-calendar" type="ms">
+      <default>nothing</default>
+      <summary>The calendar new events go into</summary>
+    </key>
+    <key name="default-task-list" type="ms">
+      <default>nothing</default>
+      <summary>The task list new tasks go into</summary>
+    </key>
+    <key name="print-options" type="a{sv}">
+      <default>{}</default>
+      <summary>The print dialog’s last choices</summary>
+    </key>
+
+    <!-- Window state (Taara's default size is 900 × 640) -->
+    <key name="width" type="i">
+      <default>900</default>
+      <summary>Window width</summary>
+    </key>
+    <key name="height" type="i">
+      <default>640</default>
+      <summary>Window height</summary>
+    </key>
+    <key name="maximized" type="b">
+      <default>false</default>
+      <summary>Window maximized</summary>
+    </key>
+
+    <!-- Internal state -->
+    <key name="told-background" type="b">
+      <default>false</default>
+      <summary>Whether the “running in the background” notification was shown</summary>
+    </key>
+    <key name="reminders-checked" type="ms">
+      <default>nothing</default>
+      <summary>When reminders were last checked (ISO 8601), to find missed ones</summary>
+    </key>
+    <key name="snoozed" type="aa{ss}">
+      <default>[]</default>
+      <summary>Snoozed reminders waiting to come back</summary>
+    </key>
+  </schema>
+</schemalist>

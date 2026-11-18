@@ -1,0 +1,355 @@
+#!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Nave Kuhar
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Takes the website's screenshots (docs/images/*-light.webp and *-dark.webp).
+
+Din draws itself into images inside a headless GNOME compositor, so nothing
+shows on your screen and nothing on your desktop is recorded. It runs against a private, throwaway calendar service filled with a
+sample week, with settings kept in memory and a made-up forecast, so your own
+calendars, settings and location never appear and nothing goes online.
+
+    uv run tools/take-screenshots.py            # all of them
+    uv run tools/take-screenshots.py week day   # some of them
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+import tempfile
+import traceback
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "docs" / "images"
+
+if not os.environ.get("DIN_SCREENSHOTS"):
+    # Start again inside a private D-Bus session with throwaway folders.
+    tmp = tempfile.mkdtemp(prefix="din-screenshots-")
+    env = dict(os.environ, DIN_SCREENSHOTS="1", GSETTINGS_BACKEND="memory", GTK_A11Y="none",
+               GDK_DEBUG="no-portals", ADW_DISABLE_PORTAL="1", LANGUAGE="en", LC_ALL="en_US.UTF-8",
+               XDG_CONFIG_HOME=f"{tmp}/config", XDG_DATA_HOME=f"{tmp}/data",
+               XDG_CACHE_HOME=f"{tmp}/cache", XDG_STATE_HOME=f"{tmp}/state",
+               PYTHONPATH=str(ROOT / "src"))
+    for name in ("DISPLAY", "WAYLAND_DISPLAY"):
+        env.pop(name, None)
+    # A private D-Bus session and a headless GNOME compositor with its own virtual
+    # monitor: nothing shows on your screen, and your desktop isn't involved.
+    os.execvpe("dbus-run-session", [
+        "dbus-run-session", "--", "mutter", "--headless", "--no-x11",
+        f"--wayland-display=din-screenshots-{os.getpid()}", "--virtual-monitor", "1600x1000",
+        "--", sys.executable, *sys.argv], env)
+
+from datetime import date, datetime, time, timedelta  # noqa: E402
+
+import gi  # noqa: E402
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+gi.require_version("GdkPixbuf", "2.0")
+gi.require_version("Graphene", "1.0")
+from gi.repository import Adw, GdkPixbuf, Gio, GLib, Graphene, Gtk  # noqa: E402
+
+from din.application import Application  # noqa: E402
+from din.draw import week_start  # noqa: E402
+from din.models import Event, Freq, Task  # noqa: E402
+from types import SimpleNamespace  # noqa: E402
+
+from din import online, places, weather  # noqa: E402
+from din.places import PlaceDetails  # noqa: E402
+from din.weather import Conditions, WeatherService  # noqa: E402
+
+# Nothing goes online: every web request fails, and the lookups the screenshots
+# show (the forecast, a place's opening hours) get made-up answers instead.
+online.get_json = lambda url, params, done, *args, **kwargs: GLib.idle_add(lambda: done(None))
+WeatherService.enabled = property(lambda self: True)
+GALLERY = SimpleNamespace(name="Art Gallery of Ontario", geo=(43.6536, -79.3925), osm="W29011574")
+places.details = lambda osm, done: done(PlaceDetails(
+    GALLERY.name, "Art gallery", "317 Dundas Street West, Toronto", "Mo-Su 10:30-21:00"))
+weather.forecast = lambda lat, lon, done: done(SimpleNamespace(
+    days={}, at=lambda when: Conditions(2, 14, day=False)))
+
+# -- the sample week -------------------------------------------------------------
+
+CALENDARS = {"Work": "#9141ac", "Personal": "#3584e4", "Family": "#2ec27e", "Fitness": "#e66100"}
+WEEKDAYS = [(d, 0) for d in range(5)]  # Monday to Friday
+
+
+def sample_events(first: date) -> list[tuple[str, Event]]:
+    """first: the first day of this week. Days count from it."""
+    def at(day: int, hour: int, minute: int = 0) -> datetime:
+        return datetime.combine(first + timedelta(days=day), time(hour, minute))
+
+    def timed(cal, title, day, start, end, **kw):
+        return cal, Event(title, at(day, *start), at(day, *end), **kw)
+
+    def all_day(cal, title, day, days=1):
+        return cal, Event(title, at(day, 0), at(day + days, 0), all_day=True)
+
+    monday = (7 - first.weekday()) % 7  # Monday's column in this week
+    next_month = (first.replace(day=1) + timedelta(days=32)).replace(day=1)
+    tomorrow = (date.today() - first).days + 1
+    m = lambda n: monday + n  # noqa: E731  (the nth weekday after Monday)
+    return [
+        timed("Work", "Team standup", m(0), (9, 0), (9, 15), freq=Freq.WEEKLY, byday=WEEKDAYS),
+        timed("Work", "Design review", m(0), (10, 30), (12, 0), location="Room 4"),
+        timed("Personal", "Lunch with Sam", m(0), (12, 30), (13, 30), location="Café Luna",
+              travel_minutes=15),
+        timed("Personal", "Dentist", m(1), (8, 0), (8, 45)),
+        timed("Work", "Quarterly planning", m(1), (14, 0), (15, 30), location="Main office"),
+        timed("Work", "1:1 with Alex", m(2), (11, 0), (12, 0)),
+        timed("Family", "Pick up the kids", m(2), (16, 0), (16, 30)),
+        timed("Fitness", "Yoga", m(2), (18, 0), (19, 0), freq=Freq.WEEKLY),
+        timed("Work", "Client call", m(3), (13, 0), (14, 0)),
+        timed("Work", "Team lunch", m(4), (12, 0), (13, 15), location="Noodle bar"),
+        timed("Family", "Farmers market", m(5), (9, 30), (11, 30)),
+        # Tomorrow, so it's still to come and the editor looks the place up.
+        timed("Personal", "Evening at the gallery", tomorrow, (19, 0), (22, 0), location=GALLERY.name,
+              geo=GALLERY.geo, place=GALLERY.osm),
+        timed("Family", "Mia’s birthday party", m(5), (15, 0), (18, 0), location="Home"),
+        timed("Fitness", "Morning run", m(6) if m(6) < 7 else m(6) - 7, (8, 0), (9, 0), freq=Freq.WEEKLY),
+        timed("Personal", "Book club", m(3) + 7, (19, 0), (21, 0), freq=Freq.WEEKLY, interval=2),
+        all_day("Work", "Conference", m(2), 2),
+        all_day("Family", "Mum’s birthday", m(1) + 7),
+        all_day("Personal", "Trip to Montreal", m(4) + 14, 3),
+        all_day("Personal", "Pay rent", (next_month - first).days),
+    ]
+
+
+SAMPLE_TASKS = [("Book flights", 0), ("Send slides to Alex", 0), ("Water the plants", 1)]
+FORECAST = [(1, 21, 14), (2, 19, 12), (3, 17, 11), (61, 15, 10), (1, 22, 13), (2, 23, 15), (0, 24, 16)]
+
+
+def seed(app) -> None:
+    backend, window = app.backend, app.window
+    first = week_start(date.today())
+    uids = {}
+    for name, color in CALENDARS.items():
+        # The calendar service starts with a "Personal" calendar: use it.
+        found = next((c for c in backend.calendars.values() if c.name == name), None)
+        if found:
+            backend.set_color(found, color)
+            uids[name] = found.uid
+            continue
+        uids[name] = backend.add_local_calendar(name, color)
+        backend.connect_calendar_sync(uids[name])
+    for cal, ev in sample_events(first):
+        if cal == "Work" and ev.title == "Design review":
+            ev.reminders = [10]
+        backend.create(uids[cal], ev)
+    tasks = backend.add_local_calendar("To Do", "#3584e4", kind="tasks")
+    backend.connect_calendar_sync(tasks)
+    for title, days in SAMPLE_TASKS:
+        backend.plan_create_task(tasks, Task(title=title, due=date.today() + timedelta(days=days),
+                                             list=tasks))()
+    window.config["default-calendar"] = uids["Work"]
+    window.config["online"] = False  # no place or weather lookups
+    window.config["world-clocks"] = ["Asia/Kolkata", "Europe/London"]
+    window.config["dock"] = ["calendars", "next-event", "weather"]
+    # A made-up forecast: nothing is looked up online.
+    def day(d: date) -> Conditions:
+        code, high, low = FORECAST[d.toordinal() % len(FORECAST)]
+        return Conditions(code, high, low)
+    window.weather.day = day
+    window.weather.now = lambda: Conditions(1, 18)
+    window.weather.emit("changed")
+    window.dock.rebuild()
+    window._refresh_clocks()
+
+
+# -- the shots ---------------------------------------------------------------------
+
+def scroll_to_morning(w) -> None:
+    """Start the day and week views at 7 AM, as Din does on screen. (It scrolls on
+    each frame's tick, and the headless compositor doesn't drive those.)"""
+    for name in ("day", "week"):
+        view = w.views[name]
+        hour_h = view.metrics().hour_h
+        adj = view.scroller.get_vadjustment()
+        if adj.get_upper() >= 24 * hour_h:
+            view._scroll_hours = 7
+            adj.set_value(7 * hour_h)
+
+
+def show_view(name, monday: bool = False):
+    """monday: show this week's Monday (a full day) rather than today."""
+    def go(w):
+        w.stack.set_visible_child_name(name)
+        today = date.today()
+        w.go_to(today - timedelta(days=today.weekday()) if monday else today)
+        GLib.timeout_add(300, lambda: scroll_to_morning(w))  # once laid out
+    return go
+
+
+def search(w):
+    w.search_bar.set_search_mode(True)
+    w.search_entry.set_text("lunch")
+
+
+def edit(w):
+    """The evening at the gallery: the forecast, and a warning that it closes at 9 PM."""
+    show_view("week")(w)
+    w.config["online"] = True  # the lookups are made up (above)
+    now = datetime.now()
+    occ = next(o for o in w.backend.occurrences(now, now + timedelta(days=3))
+               if o.event.title == "Evening at the gallery")
+    w.edit_occurrence(occ)
+
+
+def copy_drag(w):
+    """Ctrl+drag "Design review" to the next day: the faded copy and where it lands."""
+    show_view("week")(w)
+    grid = w.views["week"].grid
+
+    def drag():  # once the week has been drawn, so its events can be found
+        hit = next((item for item in grid._hits.items
+                    if item[4] == "occ" and item[5][0].event.title == "Design review"), None)
+        scrolled = w.views["week"].scroller.get_vadjustment().get_value() > 0
+        if hit is None or not scrolled:
+            return GLib.SOURCE_CONTINUE
+        x, y, bw, bh = hit[:4]
+        grid._on_drag_begin(None, x + bw / 2, y + 12)
+        grid.drag_copy = True
+        grid._drag_to(bw * 0.9, 36)
+        return GLib.SOURCE_REMOVE
+
+    # Once the window has settled and the week is at the working hours (scrolled at
+    # 300 ms), as a real drag would be: a copy placed earlier stays behind.
+    GLib.timeout_add(600, lambda: GLib.timeout_add(100, drag) and False)
+
+
+# name: (window width, height, setup, crop: None, "dialog" or (x, y, w, h))
+SHOTS = {
+    "week": (1280, 800, show_view("week"), None),
+    "month": (1280, 800, show_view("month"), None),
+    "day": (1280, 800, show_view("day", monday=True), None),
+    "year": (1280, 800, show_view("year"), None),
+    "agenda": (1280, 800, show_view("agenda"), None),
+    "mobile": (360, 740, show_view("day", monday=True), None),
+    "search": (980, 640, search, (0, 0, 980, 250)),
+    "editor": (1280, 800, edit, "dialog"),
+    "prefs": (1280, 860, lambda w: w.get_application()._show_preferences("dock"), "dialog"),
+    "print": (1280, 860, lambda w: w.print_checklist(), "dialog"),
+    "copydrag": (1280, 800, copy_drag, "copydrag"),
+}
+
+
+def reset(w) -> None:
+    if dialog := w.get_visible_dialog():
+        dialog.force_close()
+    w.config["online"] = False
+    w.search_bar.set_search_mode(False)
+    w.drag_layer.hide()
+    grid = w.views["week"].grid
+    grid._move, grid.drag_copy, grid._drag_offset = None, False, None
+    w.select(None, date.today())
+
+
+def render(w) -> GdkPixbuf.Pixbuf:
+    snapshot = Gtk.Snapshot()
+    Gtk.WidgetPaintable.new(w).snapshot(snapshot, w.get_width(), w.get_height())
+    png = w.get_renderer().render_texture(snapshot.to_node(), None).save_to_png_bytes()
+    loader = GdkPixbuf.PixbufLoader.new_with_type("png")
+    loader.write_bytes(png)
+    loader.close()
+    return loader.get_pixbuf()
+
+
+def crop_box(w, crop):
+    if crop == "dialog":
+        ok, bounds = w.get_visible_dialog().get_child().compute_bounds(w)
+        return (bounds.get_x(), bounds.get_y(), bounds.get_width(), bounds.get_height())
+    if crop == "copydrag":  # around the dragged event
+        grid = w.views["week"].grid
+        point = Graphene.Point()
+        point.x, point.y = grid._origin
+        ok, at = grid.compute_point(w, point)  # through the scrolled time grid
+        x = min(max(0, at.x - 330), w.get_width() - 800)
+        y = min(max(0, at.y - 150), w.get_height() - 360)
+        return (x, y, 800, 360)
+    return crop
+
+
+def main() -> None:
+    wanted = sys.argv[1:] or list(SHOTS)
+    Gtk.Settings.get_default().props.gtk_decoration_layout = ":close"
+    # Settings are in memory here: a 12-hour clock, as on the old screenshots.
+    Gio.Settings.new("org.gnome.desktop.interface").set_string("clock-format", "12h")
+    app = Application()
+    app.set_flags(app.get_flags() | Gio.ApplicationFlags.NON_UNIQUE)
+    queue = [(style, name) for style in ("light", "dark") for name in wanted]
+
+    def step():
+        w = app.window
+        if not queue:
+            app.quit()
+            return GLib.SOURCE_REMOVE
+        style, name = queue.pop(0)
+        Adw.StyleManager.get_default().set_color_scheme(
+            Adw.ColorScheme.FORCE_DARK if style == "dark" else Adw.ColorScheme.FORCE_LIGHT)
+        width, height, setup, crop = SHOTS[name]
+        reset(w)
+        # A window shown again takes its default size; resizing a shown one may not.
+        w.set_visible(False)
+        w.unmaximize()
+        w.set_default_size(width, height)
+        w.present()
+
+        def shoot():
+            try:
+                save()
+            except Exception:  # report it and go on with the next shot
+                print(f"{name}-{style} failed:")
+                traceback.print_exc(file=sys.stdout)
+            GLib.timeout_add(100, step)
+            return GLib.SOURCE_REMOVE
+
+        def save():
+            box = crop_box(w, crop)
+            pixbuf = render(w)
+            if box:
+                x, y, cw, ch = (round(v) for v in box)
+                cw, ch = min(cw, pixbuf.get_width() - x), min(ch, pixbuf.get_height() - y)
+                pixbuf = pixbuf.new_subpixbuf(x, y, cw, ch)
+            path = OUT / f"{name}-{style}.webp"
+            pixbuf.savev(str(path), "webp", ["quality"], ["88"])
+            print(f"{path.relative_to(ROOT)}  {pixbuf.get_width()}×{pixbuf.get_height()}")
+
+        tries = [0]
+
+        def after_resize():
+            # Wait until the window really has the new size (growing can take a moment).
+            if (w.get_width(), w.get_height()) != (width, height) and tries[0] < 30:
+                tries[0] += 1
+                return GLib.SOURCE_CONTINUE
+            if tries[0] == 30:
+                print(f"{name}-{style}: window is {w.get_width()}×{w.get_height()}, not {width}×{height}")
+            try:
+                setup(w)
+            except Exception:
+                print(f"{name}-{style}: setting up failed:")
+                traceback.print_exc(file=sys.stdout)
+            # Dialogs open with an animation: let it finish.
+            GLib.timeout_add(2200 if crop == "dialog" else 1200, shoot)
+            return GLib.SOURCE_REMOVE
+
+        GLib.timeout_add(100, after_resize)
+        return GLib.SOURCE_REMOVE
+
+    def started(*_args):
+        # Opening Preferences activates the app again: start only once.
+        if getattr(app, "_screenshots_started", False):
+            return
+        app._screenshots_started = True
+
+        def go():
+            seed(app)
+            GLib.timeout_add(3000, step)
+            return GLib.SOURCE_REMOVE
+        GLib.idle_add(go)
+
+    app.connect("activate", started)
+    app.run([])
+
+
+main()

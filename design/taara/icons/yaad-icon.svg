@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Yaad, a Taara app. GNOME HIG style: 128px canvas, 8px base. Two stacked photos of a night landscape; the star is the moon. Rising-star family trait in the corner. -->
+  <clipPath id="b"><rect x="12" y="16" width="104" height="92" rx="16"/></clipPath>
+  <clipPath id="p"><rect x="38" y="32" width="56" height="44" rx="4"/></clipPath>
+  <rect x="12" y="24" width="104" height="92" rx="16" fill="#1a5fb4"/>
+  <rect x="12" y="16" width="104" height="92" rx="16" fill="#3584e4"/>
+  <circle cx="12" cy="108" r="22" fill="#f6d32d" clip-path="url(#b)"/>
+  <rect x="38" y="30" width="64" height="56" rx="6" fill="#deddda" transform="rotate(8 70 58)"/>
+  <rect x="32" y="26" width="68" height="60" rx="6" fill="#ffffff"/>
+  <rect x="38" y="32" width="56" height="44" rx="4" fill="#241f31"/>
+  <g clip-path="url(#p)">
+    <circle cx="80" cy="45" r="7" fill="#f6d32d"/>
+    <path d="M30 80 L54 54 L68 68 L76 60 L100 84 Z" fill="#62a0ea"/>
+    <path d="M30 84 Q60 66 100 76 V90 H30 Z" fill="#1a5fb4"/>
+  </g>
+</svg>

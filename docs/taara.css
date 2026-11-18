@@ -1,0 +1,61 @@
+/* Taara: generated from tokens.json. For the website and docs only; apps use libadwaita colours. */
+:root, [data-theme="light"] {
+  --surface-100: #fafafb;
+  --surface-200: #ffffff;
+  --surface-300: #ebebed;
+  --border: #dedde2;
+  --ink: #2e2e33;
+  --ink-muted: #5e5c64;
+  --night: #241f31;
+  --sky: var(--night);
+  --star: #f6d32d;
+  --star-tint: #fcf3cf;
+  --ember: #c64600;
+  --dusk: #1a5fb4;
+  --success: #26a269;
+  --error: #c01c28;
+}
+[data-theme="dark"] {
+  --surface-100: #222226;
+  --surface-200: #2e2e32;
+  --surface-300: #38383d;
+  --border: #45454b;
+  --ink: #ffffff;
+  --ink-muted: #c0bfbc;
+  --sky: #3d3846;
+  --star-tint: #3a3420;
+  --ember: #ffa348;
+  --dusk: #62a0ea;
+  --success: #57e389;
+  --error: #f66151;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --surface-100: #222226;
+    --surface-200: #2e2e32;
+    --surface-300: #38383d;
+    --border: #45454b;
+    --ink: #ffffff;
+    --ink-muted: #c0bfbc;
+    --sky: #3d3846;
+    --star-tint: #3a3420;
+    --ember: #ffa348;
+    --dusk: #62a0ea;
+    --success: #57e389;
+    --error: #f66151;
+  }
+}
+:root {
+  --space-1: 6px;
+  --space-2: 12px;
+  --space-3: 18px;
+  --space-4: 24px;
+  --space-6: 36px;
+  --space-8: 48px;
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-pill: 9999px;
+  --font-sans: "Adwaita Sans", Inter, Cantarell, system-ui, sans-serif;
+  --font-mono: "Adwaita Mono", Iosevka, "JetBrains Mono", monospace;
+}

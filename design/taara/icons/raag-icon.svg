@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Raag, a Taara app. GNOME HIG style: 128px canvas, 8px base. Two beamed notes whose heads are stars, plus the rising-star family trait. -->
+  <clipPath id="b"><rect x="12" y="16" width="104" height="92" rx="16"/></clipPath>
+  <rect x="12" y="24" width="104" height="92" rx="16" fill="#241f31"/>
+  <rect x="12" y="16" width="104" height="92" rx="16" fill="#3d3846"/>
+  <circle cx="12" cy="108" r="22" fill="#f6d32d" clip-path="url(#b)"/>
+  <g fill="#f6f5f4">
+    <rect x="59" y="38" width="7" height="44" rx="3.5"/>
+    <rect x="91" y="30" width="7" height="44" rx="3.5"/>
+    <path d="M59 41.5 Q59 38 62.5 37.2 L94.5 29.2 Q98 28.4 98 32 V41 L59 50 Z"/>
+  </g>
+  <circle cx="55" cy="82" r="12" fill="#f6d32d"/>
+  <circle cx="87" cy="74" r="12" fill="#ffa348"/>
+</svg>

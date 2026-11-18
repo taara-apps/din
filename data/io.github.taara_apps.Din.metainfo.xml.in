@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Nave Kuhar -->
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+<component type="desktop-application">
+  <id>io.github.taara_apps.Din</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>Din</name>
+  <summary>Plan your days</summary>
+  <description>
+    <p>Din is a calendar for GNOME. It shows the calendars you already have, from this computer or from accounts in Settings, such as Google, Microsoft 365, Nextcloud, iCloud or any CalDAV server. Your events stay on your computer and with the accounts you chose.</p>
+    <ul>
+      <li>Day, week, month, year and agenda views</li>
+      <li>Repeating events, several reminders per event, and snooze</li>
+      <li>Tasks next to your events</li>
+      <li>Quick add: type “Lunch with Sam tomorrow 1pm”</li>
+      <li>The forecast and opening hours for the places you go</li>
+      <li>Printing as a calendar, a checklist, or both</li>
+    </ul>
+  </description>
+  <developer id="io.github.taara_apps">
+    <name translate="no">Taara</name>
+  </developer>
+  <url type="homepage">https://taara-apps.github.io/din/</url>
+  <url type="bugtracker">https://github.com/taara-apps/din/issues</url>
+  <url type="vcs-browser">https://github.com/taara-apps/din</url>
+  <launchable type="desktop-id">io.github.taara_apps.Din.desktop</launchable>
+  <provides>
+    <binary>din</binary>
+  </provides>
+  <content_rating type="oars-1.1"/>
+  <requires>
+    <display_length compare="ge">360</display_length>
+  </requires>
+  <supports>
+    <control>keyboard</control>
+    <control>pointing</control>
+    <control>touch</control>
+  </supports>
+  <branding>
+    <color type="primary" scheme_preference="light">#fcf3cf</color>
+    <color type="primary" scheme_preference="dark">#241f31</color>
+  </branding>
+  <translation type="gettext">din</translation>
+  <releases>
+    <release version="0.6.0" date="2026-09-27">
+      <description>
+        <p>The first release of Din, part of the Taara family of apps.</p>
+      </description>
+    </release>
+  </releases>
+</component>

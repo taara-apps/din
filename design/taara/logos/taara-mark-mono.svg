@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <mask id="m"><rect width="128" height="128" fill="#fff"/><circle cx="34" cy="106" r="58" fill="#000"/><circle cx="92" cy="38" r="15" fill="#000"/></mask>
+  <rect width="128" height="128" rx="28" fill="#241f31" mask="url(#m)"/>
+  <clipPath id="t"><rect width="128" height="128" rx="28"/></clipPath>
+  <circle cx="34" cy="106" r="54" fill="#241f31" clip-path="url(#t)"/>
+  <circle cx="92" cy="38" r="11" fill="#241f31"/>
+</svg>

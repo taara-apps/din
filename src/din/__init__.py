@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: 2026 Nave Kuhar
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+"""Din: plan your days. A Taara app for GNOME."""
+
+VERSION = "0.6.0"
+WEBSITE = "https://taara-apps.github.io/din/"
+ISSUE_URL = "https://github.com/taara-apps/din/issues"
+
+
+def main() -> int:
+    import locale
+
+    locale.setlocale(locale.LC_ALL, "")
+    from .application import main as run
+
+    return run()
+
+
+__all__ = ["ISSUE_URL", "VERSION", "WEBSITE", "main"]

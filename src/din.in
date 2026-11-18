@@ -1,0 +1,15 @@
+#!@PYTHON@
+# SPDX-FileCopyrightText: 2026 Nave Kuhar
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+"""Starts Din as installed (the package is in @PKGDATADIR@)."""
+
+import os
+import sys
+
+sys.path.insert(1, "@PKGDATADIR@")
+os.environ.setdefault("DIN_LOCALEDIR", "@LOCALEDIR@")
+
+from din import main  # noqa: E402
+
+sys.exit(main())

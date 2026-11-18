@@ -1,0 +1,88 @@
+/* Swatches and dots show user-chosen calendar and event colors. There is no
+   style class for arbitrary colors, so each color gets a generated class in
+   style.py; only sizes and shape are set here. 32px keeps touch targets. */
+.event-color {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+  border-radius: 9999px;
+}
+
+/* Preferences → Calendars: the calendar's dot, a little larger, inside a
+   round 32px button that opens the color chooser. */
+.calendar-color-dot {
+  min-width: 18px;
+  min-height: 18px;
+  border-radius: 9999px;
+}
+
+.event-dot {
+  min-width: 12px;
+  min-height: 12px;
+  border-radius: 9999px;
+}
+
+/* The sidebar's month (minicalendar.py): week numbers in small tiles, weekends
+   and other months muted, today in the accent circle, a dot under days with
+   events, and the selected week as a band. Named colors only, so it follows the
+   accent color and the light and dark styles. */
+.mini-calendar .header label { font-weight: bold; }
+.mini-calendar .week {
+  padding: 2px 4px;
+  border-radius: 12px;
+}
+.mini-calendar .week.selected { background-color: alpha(currentColor, 0.1); }
+.mini-calendar .weekdays { padding: 0 4px; }
+.mini-calendar .week-number,
+.mini-calendar .week-number-space {
+  min-width: 26px;
+  margin-right: 4px;
+}
+.mini-calendar .week-number {
+  min-height: 24px;
+  border-radius: 6px;
+  background-color: alpha(currentColor, 0.08);
+  color: alpha(currentColor, 0.55);
+  font-size: smaller;
+  font-weight: bold;
+}
+.mini-calendar button.day {
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
+  border-radius: 9999px;
+  font-weight: normal;
+}
+.mini-calendar button.day.muted > box > label { opacity: 0.55; }
+.mini-calendar button.day.today {
+  background-color: var(--accent-bg-color);
+  color: var(--accent-fg-color);
+  font-weight: bold;
+}
+.mini-calendar button.day.today > box > label { opacity: 1; }
+.mini-calendar .mark {
+  min-width: 4px;
+  min-height: 4px;
+  margin-top: 1px;
+  border-radius: 9999px;
+  background-color: currentColor;
+}
+
+/* Preferences → Bottom Bar: reordering items by dragging (dock.py). The grip is
+   dim until pointed at; the row being dragged floats tilted under the pointer,
+   its place dims, and a line in the accent color shows where it will land. */
+.drag-handle { opacity: 0.55; padding: 6px 2px; }
+.drag-handle:hover { opacity: 1; }
+.drag-handle:disabled { opacity: 0.2; }
+row.dragged-away { opacity: 0.35; transition: opacity 150ms ease-out; }
+row.drop-above { box-shadow: inset 0 2px var(--accent-bg-color); }
+row.drop-below { box-shadow: inset 0 -2px var(--accent-bg-color); }
+.dragged-row {
+  margin: 16px;  /* DRAG_ICON_MARGIN in dock.py: room for the tilt and the shadow */
+  transform: rotate(-2deg);
+  box-shadow: 0 2px 4px alpha(black, 0.12), 0 8px 24px alpha(black, 0.18);
+}
+
+/* Empty states (no events, no results) use libadwaita's compact status page, with a
+   smaller icon: at full size it towers over a calendar window. */
+statuspage.compact image.icon { -gtk-icon-size: 64px; }

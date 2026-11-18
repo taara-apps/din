@@ -1,0 +1,148 @@
+# SPDX-FileCopyrightText: 2026 Nave Kuhar
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+"""The sidebar's month: arrows for the month and the year, week numbers, today
+in the accent circle, a dot under days with events, and the selected week as a
+band. Built from GTK widgets and the theme's named colors (style.css), so it
+follows the accent color and the light and dark styles."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from datetime import date, timedelta
+
+from gi.repository import Gtk
+
+from .draw import is_weekend, row_week_number, week_start
+from .i18n import _
+
+WEEKS = 6  # rows, so the calendar never changes height
+
+
+def _add_months(d: date, months: int) -> date:
+    index = d.year * 12 + d.month - 1 + months
+    return date(index // 12, index % 12 + 1, 1)
+
+
+class MiniCalendar(Gtk.Box):
+    def __init__(self, on_pick: Callable[[date], None],
+                 marks: Callable[[date, date], set[date]]):
+        """on_pick: a day was clicked. marks(first, last): the days with events."""
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6,
+                         css_classes=["mini-calendar"])
+        self.update_property([Gtk.AccessibleProperty.LABEL], [_("Calendar")])
+        self._on_pick, self._marks = on_pick, marks
+        self._selected = date.today()
+        self._shown = self._selected.replace(day=1)  # the month on display
+
+        header = Gtk.Box(css_classes=["header"])
+        self._month = self._switcher(header, _("Previous Month"), _("Next Month"),
+                                     lambda step: self._move(step), width=9)
+        header.append(Gtk.Box(hexpand=True))
+        self._year = self._switcher(header, _("Previous Year"), _("Next Year"),
+                                    lambda step: self._move(12 * step), width=4)
+        self.append(header)
+        self._rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        self.append(self._rows)
+        self.rebuild()
+
+    def _switcher(self, header: Gtk.Box, previous: str, following: str,
+                  move: Callable[[int], None], width: int) -> Gtk.Label:
+        """◂ label ▸, like GTK's own calendar."""
+        for icon, tooltip, step in (("pan-start-symbolic", previous, -1), (None, None, 0),
+                                    ("pan-end-symbolic", following, 1)):
+            if icon is None:
+                label = Gtk.Label(width_chars=width, css_classes=["heading"])
+                header.append(label)
+                continue
+            button = Gtk.Button(icon_name=icon, tooltip_text=tooltip, valign=Gtk.Align.CENTER,
+                                css_classes=["flat", "circular"])
+            button.connect("clicked", lambda _b, s=step: move(s))
+            header.append(button)
+        return label
+
+    # -- what the window tells it ------------------------------------------------
+
+    def select(self, d: date) -> None:
+        """The date the window is showing: its month comes into view, its week is banded."""
+        if d == self._selected and d.replace(day=1) == self._shown:
+            return
+        self._selected, self._shown = d, d.replace(day=1)
+        self.rebuild()
+
+    def _build(self) -> None:
+        """The widgets, made once: rebuild() only changes their text and style."""
+        head = Gtk.Box(css_classes=["weekdays"])
+        head.append(Gtk.Box(css_classes=["week-number-space"]))
+        names = Gtk.Box(homogeneous=True, hexpand=True)
+        self._names = [Gtk.Label(css_classes=["caption-heading", "dim-label"]) for _i in range(7)]
+        for label in self._names:
+            names.append(label)
+        head.append(names)
+        self._rows.append(head)
+        self._weeks = []  # (row, week number, [day buttons])
+        for _w in range(WEEKS):
+            row = Gtk.Box(css_classes=["week"])
+            number = Gtk.Label(valign=Gtk.Align.CENTER, css_classes=["week-number"])
+            row.append(number)
+            cells = Gtk.Box(homogeneous=True, hexpand=True)
+            buttons = []
+            for _d in range(7):
+                content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER)
+                button = Gtk.Button(child=content, halign=Gtk.Align.CENTER, css_classes=["flat", "day"])
+                button.number = Gtk.Label()
+                button.dot = Gtk.Box(halign=Gtk.Align.CENTER, css_classes=["mark"])
+                content.append(button.number)
+                content.append(button.dot)
+                button.connect("clicked", lambda b: self._on_pick(b.day))
+                cells.append(button)
+                buttons.append(button)
+            row.append(cells)
+            self._rows.append(row)
+            self._weeks.append((row, number, buttons))
+
+    def rebuild(self) -> None:
+        """Show the month again (after a change of month, the events, the date or the
+        settings). Does nothing when what it shows is the same."""
+        first = self._shown
+        start = week_start(first)
+        days = [start + timedelta(days=n) for n in range(7 * WEEKS)]
+        marked = self._marks(days[0], days[-1] + timedelta(days=1))
+        today = date.today()
+        state = (first, start, self._selected, today, frozenset(marked))
+        if state == getattr(self, "_state", None):
+            return
+        self._state = state
+        if not getattr(self, "_weeks", None):
+            self._build()
+        self._month.set_label(first.strftime("%B"))
+        self._year.set_label(str(first.year))
+        for label, d in zip(self._names, days[:7]):  # one letter each, in the locale's language and order
+            label.set_label(d.strftime("%a")[:1].upper())
+            label.update_property([Gtk.AccessibleProperty.LABEL], [d.strftime("%A")])
+        for w, (row, number, buttons) in enumerate(self._weeks):
+            week = days[7 * w:7 * w + 7]
+            (row.add_css_class if self._selected in week else row.remove_css_class)("selected")
+            n = row_week_number(week[0])
+            number.set_label(str(n))
+            number.update_property([Gtk.AccessibleProperty.LABEL], [_("Week {n}").format(n=n)])
+            for button, d in zip(buttons, week):
+                self._show_day(button, d, d in marked, today)
+
+    def _show_day(self, button: Gtk.Button, d: date, has_events: bool, today: date) -> None:
+        button.day = d
+        button.number.set_label(str(d.day))
+        button.dot.set_opacity(1 if has_events else 0)  # keeps its room, so numbers don't jump
+        muted = d.month != self._shown.month or is_weekend(d)
+        (button.add_css_class if muted else button.remove_css_class)("muted")
+        (button.add_css_class if d == today else button.remove_css_class)("today")
+        spoken = d.strftime(_("%A, %B %-d"))
+        if d == today:
+            spoken = _("Today, {day}").format(day=spoken)
+        if has_events:
+            spoken = _("{day}, has events").format(day=spoken)
+        button.update_property([Gtk.AccessibleProperty.LABEL], [spoken])
+
+    def _move(self, months: int) -> None:
+        self._shown = _add_months(self._shown, months)
+        self.rebuild()

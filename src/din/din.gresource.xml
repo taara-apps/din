@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gresources>
+  <gresource prefix="/io/github/taara_apps/Din">
+    <file preprocess="xml-stripblanks">ui/window.ui</file>
+    <file preprocess="xml-stripblanks">ui/editor.ui</file>
+    <file preprocess="xml-stripblanks">ui/shortcuts-dialog.ui</file>
+    <file preprocess="xml-stripblanks">ui/preferences.ui</file>
+    <file preprocess="xml-stripblanks">ui/task-dialog.ui</file>
+    <file preprocess="xml-stripblanks">ui/print-dialog.ui</file>
+    <file>style.css</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/din-today-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/din-clock-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/din-bottom-bar-symbolic.svg</file>
+    <!-- The app's symbolic icon, for empty states, found even when not installed. -->
+    <file preprocess="xml-stripblanks" alias="icons/scalable/apps/io.github.taara_apps.Din-symbolic.svg">data/icon-symbolic.svg</file>
+  </gresource>
+</gresources>

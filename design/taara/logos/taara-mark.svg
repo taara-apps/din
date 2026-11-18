@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <clipPath id="t"><rect width="128" height="128" rx="28"/></clipPath>
+  <rect width="128" height="128" rx="28" fill="#241f31"/>
+  <circle cx="34" cy="106" r="54" fill="#f6d32d" clip-path="url(#t)"/>
+  <circle cx="92" cy="38" r="11" fill="#ffa348"/>
+</svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Taara app icon template, GNOME HIG style. 128px canvas, body 104x92 with an 8px base for thickness. -->
+  <!-- Replace the dashed glyph area with the app's own symbol. The rising star in the lower-left corner is the family trait. -->
+  <clipPath id="b"><rect x="12" y="16" width="104" height="92" rx="16"/></clipPath>
+  <rect x="12" y="24" width="104" height="92" rx="16" fill="#c0bfbc"/>
+  <rect x="12" y="16" width="104" height="92" rx="16" fill="#f6f5f4"/>
+  <circle cx="12" cy="108" r="22" fill="#f6d32d" clip-path="url(#b)"/>
+  <rect x="36" y="34" width="60" height="48" rx="8" fill="none" stroke="#c0bfbc" stroke-width="2" stroke-dasharray="4 4"/>
+</svg>
