@@ -21,8 +21,9 @@ def test_gresource_is_up_to_date():
 def test_settings_schema_is_compiled():
     schema = PKG.parents[1] / "data" / "io.github.taara_apps.Din.gschema.xml"
     compiled = PKG / "data" / "gschemas.compiled"
-    assert compiled.exists() and compiled.stat().st_mtime >= schema.stat().st_mtime, \
+    assert compiled.exists() and compiled.stat().st_mtime >= schema.stat().st_mtime, (
         "run tools/build-resources.sh"
+    )
 
 
 def test_ui_text_uses_typographic_characters():
@@ -35,15 +36,23 @@ def test_ui_text_uses_typographic_characters():
 
 def test_ui_text_is_translatable():
     """Every visible text property in the .ui files is marked for translation."""
-    visible = ("label", "title", "subtitle", "description", "tooltip-text", "placeholder-text",
-               "button-label", "text")
+    visible = (
+        "label",
+        "title",
+        "subtitle",
+        "description",
+        "tooltip-text",
+        "placeholder-text",
+        "button-label",
+        "text",
+    )
     for ui in (PKG / "ui").glob("*.ui"):
         text = ui.read_text()
         assert '<interface domain="din">' in text, ui.name
         for name, attrs, value in re.findall(r'<property name="([a-z-]+)"([^>]*)>([^<]*)<', text):
             if name in visible and value.strip() and value != "Din" and not value.startswith(("<", "&")):
                 assert 'translatable="yes"' in attrs, f"{ui.name}: {name}={value!r}"
-        for attr_name, attrs, value in re.findall(r'<attribute name="(label)"([^>]*)>([^<]*)<', text):
+        for _attr_name, attrs, value in re.findall(r'<attribute name="(label)"([^>]*)>([^<]*)<', text):
             assert 'translatable="yes"' in attrs, f"{ui.name}: menu {value!r}"
 
 
@@ -51,10 +60,12 @@ def test_translation_function_is_never_shadowed():
     """`_` is gettext; using it as a throwaway variable hides it (and crashes in
     any language but English)."""
     import ast
+
     for path in PKG.rglob("*.py"):
         tree = ast.parse(path.read_text())
-        imports_gettext = any(isinstance(n, ast.ImportFrom) and any(a.name == "_" for a in n.names)
-                              for n in ast.walk(tree))
+        imports_gettext = any(
+            isinstance(n, ast.ImportFrom) and any(a.name == "_" for a in n.names) for n in ast.walk(tree)
+        )
         if not imports_gettext:
             continue
         for node in ast.walk(tree):

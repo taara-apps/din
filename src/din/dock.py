@@ -82,8 +82,13 @@ class Dock:
     def _make(self, item: str) -> Gtk.Widget:
         if item in BUTTONS:
             icon, tooltip, action = BUTTONS[item]
-            return Gtk.Button(icon_name=icon, tooltip_text=_(tooltip), action_name=action,
-                              valign=Gtk.Align.CENTER, css_classes=["flat"])
+            return Gtk.Button(
+                icon_name=icon,
+                tooltip_text=_(tooltip),
+                action_name=action,
+                valign=Gtk.Align.CENTER,
+                css_classes=["flat"],
+            )
         if item == "calendars":
             box = Gtk.Box(spacing=6)
             box.update_property([Gtk.AccessibleProperty.LABEL], [_("Calendars")])
@@ -134,8 +139,9 @@ class Dock:
             content = Gtk.Box(spacing=6)
             content.append(dot)
             content.append(label)
-            chip = Gtk.ToggleButton(child=content, active=cal.visible,
-                                    tooltip_text=_("Show or Hide This Calendar"))
+            chip = Gtk.ToggleButton(
+                child=content, active=cal.visible, tooltip_text=_("Show or Hide This Calendar")
+            )
             chip.update_property([Gtk.AccessibleProperty.LABEL], [cal.name])
             # When hidden the dot disappears and the name dims, not just the color.
             dot.set_opacity(1 if cal.visible else 0)
@@ -161,25 +167,31 @@ class Dock:
         title, minutes = occ.event.title, int((occ.start - now).total_seconds() // 60) + 1
         if minutes <= 60:
             text = ngettext("{title} in {n} minute", "{title} in {n} minutes", minutes).format(
-                title=title, n=minutes)
+                title=title, n=minutes
+            )
         elif occ.start.date() == now.date():
             text = _("{title} at {time}").format(title=title, time=fmt_time(occ.start))
         elif occ.start.date() == now.date() + timedelta(days=1):
             text = _("{title} tomorrow at {time}").format(title=title, time=fmt_time(occ.start))
         else:
-            text = _("{title} on {day} at {time}").format(title=title, day=occ.start.strftime("%A"),
-                                                          time=fmt_time(occ.start))
+            text = _("{title} on {day} at {time}").format(
+                title=title, day=occ.start.strftime("%A"), time=fmt_time(occ.start)
+            )
         button.label.set_label(text)
         button.set_tooltip_text(_("Show Next Event"))
 
     def _update_tasks_due(self, button: Gtk.Button) -> None:
         today = date.today()
         due = [t for t in self.window.backend.tasks() if not t.done and t.due_date and t.due_date <= today]
-        button.label.set_label(ngettext("{n} task for today", "{n} tasks for today", len(due)).format(n=len(due))
-                               if due else _("No tasks for today"))
+        button.label.set_label(
+            ngettext("{n} task for today", "{n} tasks for today", len(due)).format(n=len(due))
+            if due
+            else _("No tasks for today")
+        )
         # The "due" icon only when something is due; a plain check box otherwise.
         button.get_child().get_first_child().set_from_icon_name(
-            "task-due-symbolic" if due else "checkbox-checked-symbolic")
+            "task-due-symbolic" if due else "checkbox-checked-symbolic"
+        )
         button.set_tooltip_text(_("Show Tasks"))
 
     def _update_world_clocks(self, button: Gtk.Button) -> None:
@@ -187,9 +199,12 @@ class Dock:
         if not zones:
             button.label.set_label(_("No world clocks"))
         else:
-            button.label.set_label(" · ".join(
-                _("{city} {time}").format(city=worldclock.city_name(z), time=worldclock.describe(z)[0])
-                for z in zones))
+            button.label.set_label(
+                " · ".join(
+                    _("{city} {time}").format(city=worldclock.city_name(z), time=worldclock.describe(z)[0])
+                    for z in zones
+                )
+            )
         button.set_tooltip_text(_("Show World Clocks"))
 
     def _update_weather(self, box: Gtk.Box) -> None:
@@ -210,13 +225,16 @@ class DockPage(Adw.PreferencesPage):
         super().__init__(title=_("Bottom Bar"), icon_name="din-bottom-bar-symbolic", name="dock")
         self.window, self.config = window, window.config
         top = Adw.PreferencesGroup()
-        show = Adw.SwitchRow(title=_("Show the _bottom bar"), use_underline=True,
-                             active=self.config["footbar"])
+        show = Adw.SwitchRow(
+            title=_("Show the _bottom bar"), use_underline=True, active=self.config["footbar"]
+        )
         show.connect("notify::active", self._on_show)
         top.add(show)
         self.add(top)
-        self._group = Adw.PreferencesGroup(title=_("Items"),
-                                           description=_("What the bar shows, from left to right. Drag the handles to change the order."))
+        self._group = Adw.PreferencesGroup(
+            title=_("Items"),
+            description=_("What the bar shows, from left to right. Drag the handles to change the order."),
+        )
         show.bind_property("active", self._group, "sensitive", GObject.BindingFlags.SYNC_CREATE)
         self.add(self._group)
         self._rows: list[Adw.ActionRow] = []
@@ -240,8 +258,12 @@ class DockPage(Adw.PreferencesPage):
             row = Adw.ActionRow(title=_(name), subtitle=_(description) if description else "")
             row.item = item
             movable = item in shown
-            handle = Gtk.Image(icon_name="list-drag-handle-symbolic", valign=Gtk.Align.CENTER,
-                               css_classes=["drag-handle"], sensitive=movable)
+            handle = Gtk.Image(
+                icon_name="list-drag-handle-symbolic",
+                valign=Gtk.Align.CENTER,
+                css_classes=["drag-handle"],
+                sensitive=movable,
+            )
             row.add_prefix(handle)
             switch = Gtk.Switch(active=movable, valign=Gtk.Align.CENTER)
             switch.connect("notify::active", lambda s, _p, it=item: self._toggle(it, s.get_active()))
@@ -253,9 +275,12 @@ class DockPage(Adw.PreferencesPage):
                 self._make_draggable(row, handle)
                 keys = Gtk.ShortcutController()
                 for accel, step in (("<Alt>Up", -1), ("<Alt>Down", 1)):
-                    keys.add_shortcut(Gtk.Shortcut.new(
-                        Gtk.ShortcutTrigger.parse_string(accel),
-                        Gtk.CallbackAction.new(lambda *_a, it=item, st=step: self._move(it, st) or True)))
+                    keys.add_shortcut(
+                        Gtk.Shortcut.new(
+                            Gtk.ShortcutTrigger.parse_string(accel),
+                            Gtk.CallbackAction.new(lambda *_a, it=item, st=step: self._move(it, st) or True),
+                        )
+                    )
                 row.add_controller(keys)
             self._group.add(row)
             self._rows.append(row)

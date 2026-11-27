@@ -8,15 +8,15 @@ features on in Preferences (they are on by default)."""
 from __future__ import annotations
 
 import json
-from typing import Callable
+from collections.abc import Callable
 from urllib.parse import urlencode
 
 import gi
 
 gi.require_version("Soup", "3.0")
-from gi.repository import Gio, GLib, Soup  # noqa: E402
+from gi.repository import Gio, GLib, Soup
 
-from . import VERSION  # noqa: E402
+from . import VERSION
 
 # The services ask apps to name themselves.
 USER_AGENT = f"Din/{VERSION} (GNOME calendar app)"
@@ -32,8 +32,7 @@ def session() -> Soup.Session:
     return _session
 
 
-def get_json(url: str, params: dict, done: Callable[[object | None], None],
-             cancellable=None) -> None:
+def get_json(url: str, params: dict, done: Callable[[object | None], None], cancellable=None) -> None:
     """Fetch url?params and call done with the decoded JSON, or None if it failed."""
     message = Soup.Message.new("GET", f"{url}?{urlencode(params)}")
 

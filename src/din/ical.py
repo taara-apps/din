@@ -10,16 +10,17 @@ parts) are preserved: edits start from a clone of the original component.
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime, time, timedelta, timezone
-from typing import Callable
+from collections.abc import Callable
+from datetime import UTC, date, datetime, time, timedelta
 
 import gi
 
 gi.require_version("ICalGLib", "3.0")
 gi.require_version("ECal", "2.0")
-from gi.repository import ECal, GLib, ICalGLib as I  # noqa: E402
+from gi.repository import ECal, GLib
+from gi.repository import ICalGLib as I
 
-from .models import WEEKDAY_CODES, Attendee, Event, Freq, Reply, Task  # noqa: E402
+from .models import WEEKDAY_CODES, Attendee, Event, Freq, Reply, Task
 
 Resolver = Callable[[str], "I.Timezone | None"]
 
@@ -36,8 +37,7 @@ def builtin_zone(tzid: str | None) -> I.Timezone | None:
         return None
     if tzid == "UTC":
         return I.Timezone.get_utc_timezone()
-    return (I.Timezone.get_builtin_timezone(tzid)
-            or I.Timezone.get_builtin_timezone_from_tzid(tzid))
+    return I.Timezone.get_builtin_timezone(tzid) or I.Timezone.get_builtin_timezone_from_tzid(tzid)
 
 
 def local_zone() -> I.Timezone:
@@ -67,8 +67,9 @@ def to_local(t: I.Time, zone: I.Timezone | None = None) -> datetime:
         return datetime(t.get_year(), t.get_month(), t.get_day())
     zone = zone or t.get_timezone()
     if zone is None and not t.is_utc():  # floating time: already local
-        return datetime(t.get_year(), t.get_month(), t.get_day(),
-                        t.get_hour(), t.get_minute(), t.get_second())
+        return datetime(
+            t.get_year(), t.get_month(), t.get_day(), t.get_hour(), t.get_minute(), t.get_second()
+        )
     return datetime.fromtimestamp(t.as_timet_with_zone(zone or I.Timezone.get_utc_timezone()))
 
 
@@ -108,8 +109,10 @@ def make_date(d: date) -> I.Time:
 
 def timet_range(start: datetime, end: datetime) -> tuple[I.Time, I.Time]:
     zone = local_zone()
-    return (I.Time.new_from_timet_with_zone(int(start.timestamp()), False, zone),
-            I.Time.new_from_timet_with_zone(int(end.timestamp()), False, zone))
+    return (
+        I.Time.new_from_timet_with_zone(int(start.timestamp()), False, zone),
+        I.Time.new_from_timet_with_zone(int(end.timestamp()), False, zone),
+    )
 
 
 def prop_time(comp: I.Component, kind, resolve: Resolver) -> tuple[I.Time | None, str | None]:
@@ -117,8 +120,11 @@ def prop_time(comp: I.Component, kind, resolve: Resolver) -> tuple[I.Time | None
     prop = comp.get_first_property(kind)
     if prop is None:
         return None, None
-    t = prop.get_datetime_with_component(comp) if hasattr(prop, "get_datetime_with_component") \
+    t = (
+        prop.get_datetime_with_component(comp)
+        if hasattr(prop, "get_datetime_with_component")
         else prop.get_value().get_datetime()
+    )
     param = prop.get_first_parameter(I.ParameterKind.TZID_PARAMETER)
     tzid = param.get_tzid() if param else ("UTC" if t.is_utc() else None)
     if tzid and tzid != "UTC" and t.get_timezone() is None:
@@ -154,8 +160,9 @@ def _parse_byday(value: str) -> list[tuple[int, int]]:
     return out
 
 
-def event_from_component(comp: I.Component, resolve: Resolver, calendar: str | None = None,
-                         readonly: bool = False) -> Event:
+def event_from_component(
+    comp: I.Component, resolve: Resolver, calendar: str | None = None, readonly: bool = False
+) -> Event:
     start_t, tzid = prop_time(comp, I.PropertyKind.DTSTART_PROPERTY, resolve)
     end_t, _end_tzid = prop_time(comp, I.PropertyKind.DTEND_PROPERTY, resolve)
     all_day = bool(start_t and start_t.is_date())
@@ -167,10 +174,19 @@ def event_from_component(comp: I.Component, resolve: Resolver, calendar: str | N
     else:
         end = start + (timedelta(days=1) if all_day else timedelta(0))
 
-    ev = Event(title=comp.get_summary() or "", start=start, end=max(end, start), all_day=all_day,
-               location=comp.get_location() or "", notes=comp.get_description() or "",
-               tzid=None if all_day else plain_tzid(tzid), calendar=calendar,
-               uid=comp.get_uid(), readonly=readonly, raw=comp)
+    ev = Event(
+        title=comp.get_summary() or "",
+        start=start,
+        end=max(end, start),
+        all_day=all_day,
+        location=comp.get_location() or "",
+        notes=comp.get_description() or "",
+        tzid=None if all_day else plain_tzid(tzid),
+        calendar=calendar,
+        uid=comp.get_uid(),
+        readonly=readonly,
+        raw=comp,
+    )
 
     color = comp.get_first_property(I.PropertyKind.COLOR_PROPERTY)
     if color:
@@ -188,18 +204,24 @@ def event_from_component(comp: I.Component, resolve: Resolver, calendar: str | N
         ev.place = place.get_value_as_string() or ""
     transp = comp.get_first_property(I.PropertyKind.TRANSP_PROPERTY)
     if transp is not None:
-        ev.busy = transp.get_transp() not in (I.PropertyTransp.TRANSPARENT,
-                                              I.PropertyTransp.TRANSPARENTNOCONFLICT)
+        ev.busy = transp.get_transp() not in (
+            I.PropertyTransp.TRANSPARENT,
+            I.PropertyTransp.TRANSPARENTNOCONFLICT,
+        )
     klass = comp.get_first_property(I.PropertyKind.CLASS_PROPERTY)
     if klass is not None:
         ev.private = klass.get_class() in (I.Property_Class.PRIVATE, I.Property_Class.CONFIDENTIAL)
-    if (comp.get_first_property(I.PropertyKind.ORGANIZER_PROPERTY) is not None
-            or comp.get_first_property(I.PropertyKind.ATTENDEE_PROPERTY) is not None):
+    if (
+        comp.get_first_property(I.PropertyKind.ORGANIZER_PROPERTY) is not None
+        or comp.get_first_property(I.PropertyKind.ATTENDEE_PROPERTY) is not None
+    ):
         ev.people_loader = lambda: read_people(comp)  # read when needed: guest lists can be long
     travel = _x_property(comp, TRAVEL_PROPERTY)
     if travel:
         try:
-            ev.travel_minutes = max(0, I.Duration.new_from_string(travel.get_value_as_string()).as_int() // 60)
+            ev.travel_minutes = max(
+                0, I.Duration.new_from_string(travel.get_value_as_string()).as_int() // 60
+            )
         except (TypeError, ValueError):
             pass
 
@@ -264,7 +286,7 @@ _PARTSTATS = {reply: partstat for partstat, reply in _REPLIES.items()}
 
 
 def email_of(address: str | None) -> str:
-    """"mailto:sam@example.com" → "sam@example.com"."""
+    """ "mailto:sam@example.com" → "sam@example.com"."""
     address = (address or "").strip()
     return address[7:] if address.lower().startswith("mailto:") else address
 
@@ -296,8 +318,9 @@ def _set_param(prop: I.Property, kind, new_param) -> None:
 def _set_people(comp: I.Component, ev: Event, organizer_email: str | None) -> None:
     """Write ev's attendees, changing existing ATTENDEE lines in place so that
     what Din doesn't edit (delegation, RSVP flags, server data) is kept."""
-    existing = {email_of(p.get_attendee()).casefold(): p
-                for p in _all(comp, I.PropertyKind.ATTENDEE_PROPERTY)}
+    existing = {
+        email_of(p.get_attendee()).casefold(): p for p in _all(comp, I.PropertyKind.ATTENDEE_PROPERTY)
+    }
     wanted = {a.email.casefold() for a in ev.attendees}
     for key, prop in existing.items():
         if key not in wanted:
@@ -311,14 +334,20 @@ def _set_people(comp: I.Component, ev: Event, organizer_email: str | None) -> No
             prop.add_parameter(I.Parameter.new_role(I.ParameterRole.REQPARTICIPANT))
             prop.add_parameter(I.Parameter.new_rsvp(I.ParameterRsvp.TRUE))
             comp.add_property(prop)
-        _set_param(prop, I.ParameterKind.PARTSTAT_PARAMETER,
-                   I.Parameter.new_partstat(_PARTSTATS.get(person.reply, I.ParameterPartstat.NEEDSACTION)))
+        _set_param(
+            prop,
+            I.ParameterKind.PARTSTAT_PARAMETER,
+            I.Parameter.new_partstat(_PARTSTATS.get(person.reply, I.ParameterPartstat.NEEDSACTION)),
+        )
     organizer = comp.get_first_property(I.PropertyKind.ORGANIZER_PROPERTY)
     if ev.attendees and organizer is None and (ev.organizer or organizer_email):
         who = ev.organizer.email if ev.organizer else organizer_email
         comp.add_property(I.Property.new_organizer(f"mailto:{who}"))
-    elif not ev.attendees and organizer is not None and (
-            ev.organizer is None or ev.organizer.is_(organizer_email)):
+    elif (
+        not ev.attendees
+        and organizer is not None
+        and (ev.organizer is None or ev.organizer.is_(organizer_email))
+    ):
         comp.remove_property(organizer)  # your own event without guests: no meeting any more
 
 
@@ -328,13 +357,15 @@ def _set_transp_class(comp: I.Component, ev: Event, base_ev: Event | None) -> No
     if base_ev is None or base_ev.busy != ev.busy:
         _remove_all(comp, I.PropertyKind.TRANSP_PROPERTY)
         if not ev.busy or base_ev is not None:
-            comp.add_property(I.Property.new_transp(
-                I.PropertyTransp.OPAQUE if ev.busy else I.PropertyTransp.TRANSPARENT))
+            comp.add_property(
+                I.Property.new_transp(I.PropertyTransp.OPAQUE if ev.busy else I.PropertyTransp.TRANSPARENT)
+            )
     if base_ev is None or base_ev.private != ev.private:
         _remove_all(comp, I.PropertyKind.CLASS_PROPERTY)
         if ev.private or base_ev is not None:
-            comp.add_property(I.Property.new_class(
-                I.Property_Class.PRIVATE if ev.private else I.Property_Class.PUBLIC))
+            comp.add_property(
+                I.Property.new_class(I.Property_Class.PRIVATE if ev.private else I.Property_Class.PUBLIC)
+            )
 
 
 def _set_travel(comp: I.Component, minutes: int) -> None:
@@ -418,8 +449,12 @@ def rrule_string(ev: Event) -> str | None:
     if ev.interval > 1:
         parts.append(f"INTERVAL={ev.interval}")
     if ev.byday:
-        parts.append("BYDAY=" + ",".join(f"{n if n else ''}{WEEKDAY_CODES[d]}"
-                                         for d, n in sorted(ev.byday, key=lambda x: (x[0], x[1]))))
+        parts.append(
+            "BYDAY="
+            + ",".join(
+                f"{n if n else ''}{WEEKDAY_CODES[d]}" for d, n in sorted(ev.byday, key=lambda x: (x[0], x[1]))
+            )
+        )
     if ev.bymonthday is not None:
         parts.append(f"BYMONTHDAY={ev.bymonthday}")
     if ev.count:
@@ -430,7 +465,7 @@ def rrule_string(ev: Event) -> str | None:
         else:
             # End of that day in local time, as UTC (required when DTSTART has a zone).
             end_of_day = datetime.combine(ev.until, time(23, 59, 59))
-            parts.append(f"UNTIL={end_of_day.astimezone(timezone.utc):%Y%m%dT%H%M%SZ}")
+            parts.append(f"UNTIL={end_of_day.astimezone(UTC):%Y%m%dT%H%M%SZ}")
     if ev.rrule_extra:
         parts.append(ev.rrule_extra)
     return ";".join(parts)
@@ -445,8 +480,9 @@ def _add_alarm(comp: I.Component, minutes: int, title: str) -> None:
     comp.add_component(alarm)
 
 
-def component_from_event(ev: Event, base: I.Component | None = None,
-                         zone_for: Resolver = builtin_zone, me: str | None = None) -> I.Component:
+def component_from_event(
+    ev: Event, base: I.Component | None = None, zone_for: Resolver = builtin_zone, me: str | None = None
+) -> I.Component:
     """Build a VEVENT for ev, starting from base (the original) if given.
     me: your email in this calendar's account, the organizer when you invite people."""
     comp = base.clone() if base is not None else I.Component.new_vevent()
@@ -511,8 +547,12 @@ def component_from_event(ev: Event, base: I.Component | None = None,
 
 
 def strip_recurrence(comp: I.Component) -> None:
-    for kind in (I.PropertyKind.RRULE_PROPERTY, I.PropertyKind.RDATE_PROPERTY,
-                 I.PropertyKind.EXDATE_PROPERTY, I.PropertyKind.EXRULE_PROPERTY):
+    for kind in (
+        I.PropertyKind.RRULE_PROPERTY,
+        I.PropertyKind.RDATE_PROPERTY,
+        I.PropertyKind.EXDATE_PROPERTY,
+        I.PropertyKind.EXRULE_PROPERTY,
+    ):
         _remove_all(comp, kind)
 
 
@@ -522,8 +562,9 @@ def set_recurrence_id(comp: I.Component, rid: I.Time) -> None:
     ecomp = ECal.Component.new_from_icalcomponent(comp)
     zone = rid.get_timezone()
     tzid = None if rid.is_date() or rid.is_utc() or zone is None else plain_tzid(zone.get_tzid())
-    ecomp.set_recurid(ECal.ComponentRange.new(ECal.ComponentRangeKind.SINGLE,
-                                              ECal.ComponentDateTime.new(rid, tzid)))
+    ecomp.set_recurid(
+        ECal.ComponentRange.new(ECal.ComponentRangeKind.SINGLE, ECal.ComponentDateTime.new(rid, tzid))
+    )
 
 
 def rid_string(rid: I.Time) -> str:
@@ -531,8 +572,12 @@ def rid_string(rid: I.Time) -> str:
 
 
 FAST_FORWARD_AFTER = timedelta(days=90)  # skip ahead in series that began longer ago
-DAILY_OR_LONGER = (I.RecurrenceFrequency.DAILY_RECURRENCE, I.RecurrenceFrequency.WEEKLY_RECURRENCE,
-                   I.RecurrenceFrequency.MONTHLY_RECURRENCE, I.RecurrenceFrequency.YEARLY_RECURRENCE)
+DAILY_OR_LONGER = (
+    I.RecurrenceFrequency.DAILY_RECURRENCE,
+    I.RecurrenceFrequency.WEEKLY_RECURRENCE,
+    I.RecurrenceFrequency.MONTHLY_RECURRENCE,
+    I.RecurrenceFrequency.YEARLY_RECURRENCE,
+)
 
 
 def _wall(t: I.Time) -> datetime:
@@ -568,7 +613,8 @@ def fast_forward(comp: I.Component, before: datetime, resolve: Resolver) -> I.Co
     if timed_end:
         # Instances last as long as the event in absolute time; keep that exactly.
         if (end_prop.get_first_parameter(I.ParameterKind.TZID_PARAMETER) is None) != (
-                start_prop.get_first_parameter(I.ParameterKind.TZID_PARAMETER) is None):
+            start_prop.get_first_parameter(I.ParameterKind.TZID_PARAMETER) is None
+        ):
             return comp
         start_zone, end_zone = _zone_of(start_prop, dtstart, resolve), _zone_of(end_prop, dtend, resolve)
         if start_zone is None or end_zone is None or start_zone.get_tzid() != end_zone.get_tzid():
@@ -598,8 +644,10 @@ def fast_forward(comp: I.Component, before: datetime, resolve: Resolver) -> I.Co
         if dtend is not None:
             end = dtend.clone()
             end.adjust(shift.days, 0, 0, shift.seconds)
-            if timed_end and (end.as_timet_with_zone(end_zone) - start.as_timet_with_zone(start_zone)
-                              != length.total_seconds()):
+            if timed_end and (
+                end.as_timet_with_zone(end_zone) - start.as_timet_with_zone(start_zone)
+                != length.total_seconds()
+            ):
                 continue
         copy = comp.clone()
         copy.get_first_property(I.PropertyKind.DTSTART_PROPERTY).set_dtstart(start)
@@ -609,8 +657,9 @@ def fast_forward(comp: I.Component, before: datetime, resolve: Resolver) -> I.Co
     return comp
 
 
-def expand(comp: I.Component, start: datetime, end: datetime, resolve: Resolver
-           ) -> list[tuple[datetime, datetime, I.Time, int]]:
+def expand(
+    comp: I.Component, start: datetime, end: datetime, resolve: Resolver
+) -> list[tuple[datetime, datetime, I.Time, int]]:
     """Instances of a recurring component overlapping [start, end):
     (start, end, rid, time_key(rid)), with times as in to_local.
 
@@ -634,8 +683,9 @@ def expand(comp: I.Component, start: datetime, end: datetime, resolve: Resolver
             local = datetime(t.get_year(), t.get_month(), t.get_day())
             return local, int(local.timestamp())
         if kind == "floating":  # already local; its key is in the local zone (time_key)
-            local = datetime(t.get_year(), t.get_month(), t.get_day(),
-                             t.get_hour(), t.get_minute(), t.get_second())
+            local = datetime(
+                t.get_year(), t.get_month(), t.get_day(), t.get_hour(), t.get_minute(), t.get_second()
+            )
             return local, None
         stamp = t.as_timet_with_zone(kind)
         return datetime.fromtimestamp(stamp), stamp
@@ -651,8 +701,9 @@ def expand(comp: I.Component, start: datetime, end: datetime, resolve: Resolver
         return True
 
     s_t, e_t = timet_range(start, end)
-    ECal.recur_generate_instances_sync(comp, s_t, e_t, on_instance, None,
-                                       lambda tzid, *_r: resolve(tzid), None, local_zone(), None)
+    ECal.recur_generate_instances_sync(
+        comp, s_t, e_t, on_instance, None, lambda tzid, *_r: resolve(tzid), None, local_zone(), None
+    )
     return out
 
 
@@ -681,8 +732,10 @@ def parse_calendar(text: str) -> tuple[list[I.Component], list[I.Component]]:
     if root.isa() == I.ComponentKind.VEVENT_COMPONENT:
         return [root], []
     events, zones = [], []
-    for kind, bucket in ((I.ComponentKind.VEVENT_COMPONENT, events),
-                         (I.ComponentKind.VTIMEZONE_COMPONENT, zones)):
+    for kind, bucket in (
+        (I.ComponentKind.VEVENT_COMPONENT, events),
+        (I.ComponentKind.VTIMEZONE_COMPONENT, zones),
+    ):
         c = root.get_first_component(kind)
         while c:
             bucket.append(c.clone())
@@ -693,18 +746,27 @@ def parse_calendar(text: str) -> tuple[list[I.Component], list[I.Component]]:
 # -- tasks (VTODO) ---------------------------------------------------------------
 
 
-def task_from_component(comp: I.Component, resolve: Resolver, task_list: str | None = None,
-                        readonly: bool = False) -> Task:
+def task_from_component(
+    comp: I.Component, resolve: Resolver, task_list: str | None = None, readonly: bool = False
+) -> Task:
     due_t, _tzid = prop_time(comp, I.PropertyKind.DUE_PROPERTY, resolve)
     due = None
     if due_t is not None and not due_t.is_null_time():
         due = to_local(due_t).date() if due_t.is_date() else to_local(due_t)
     status = comp.get_first_property(I.PropertyKind.STATUS_PROPERTY)
     done = bool(status and status.get_status() == I.PropertyStatus.COMPLETED) or bool(
-        comp.get_first_property(I.PropertyKind.COMPLETED_PROPERTY))
-    return Task(title=comp.get_summary() or "", due=due, done=done,
-                notes=comp.get_description() or "", list=task_list, uid=comp.get_uid(),
-                readonly=readonly, raw=comp)
+        comp.get_first_property(I.PropertyKind.COMPLETED_PROPERTY)
+    )
+    return Task(
+        title=comp.get_summary() or "",
+        due=due,
+        done=done,
+        notes=comp.get_description() or "",
+        list=task_list,
+        uid=comp.get_uid(),
+        readonly=readonly,
+        raw=comp,
+    )
 
 
 def component_from_task(task: Task, base: I.Component | None = None) -> I.Component:
@@ -721,11 +783,15 @@ def component_from_task(task: Task, base: I.Component | None = None) -> I.Compon
         comp.add_property(I.Property.new_due(make_date(task.due)))
     was_done = task_from_component(base, lambda _t: None).done if base is not None else False
     if task.done != was_done or base is None:
-        for kind in (I.PropertyKind.STATUS_PROPERTY, I.PropertyKind.COMPLETED_PROPERTY,
-                     I.PropertyKind.PERCENTCOMPLETE_PROPERTY):
+        for kind in (
+            I.PropertyKind.STATUS_PROPERTY,
+            I.PropertyKind.COMPLETED_PROPERTY,
+            I.PropertyKind.PERCENTCOMPLETE_PROPERTY,
+        ):
             _remove_all(comp, kind)
-        comp.add_property(I.Property.new_status(
-            I.PropertyStatus.COMPLETED if task.done else I.PropertyStatus.NEEDSACTION))
+        comp.add_property(
+            I.Property.new_status(I.PropertyStatus.COMPLETED if task.done else I.PropertyStatus.NEEDSACTION)
+        )
         comp.add_property(I.Property.new_percentcomplete(100 if task.done else 0))
         if task.done:
             now = I.Time.new_current_with_zone(I.Timezone.get_utc_timezone())

@@ -6,7 +6,7 @@ popover for entry rows)."""
 
 from __future__ import annotations
 
-from typing import Callable
+from collections.abc import Callable
 
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
@@ -21,9 +21,13 @@ MIN_CHARS = 3
 class PlaceSearch:
     """Shows places matching an entry row's text; picking one calls on_pick."""
 
-    def __init__(self, entry: Adw.EntryRow, on_pick: Callable[[Place], None],
-                 near: Callable[[], tuple[float, float] | None] = lambda: None,
-                 enabled: Callable[[], bool] = lambda: True):
+    def __init__(
+        self,
+        entry: Adw.EntryRow,
+        on_pick: Callable[[Place], None],
+        near: Callable[[], tuple[float, float] | None] = lambda: None,
+        enabled: Callable[[], bool] = lambda: True,
+    ):
         self.entry, self.on_pick, self.near, self.enabled = entry, on_pick, near, enabled
         self._timer = 0
         self._cancellable: Gio.Cancellable | None = None
@@ -32,13 +36,28 @@ class PlaceSearch:
         self.list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, css_classes=["navigation-sidebar"])
         self.list.connect("row-activated", self._on_activated)
         self.list.update_property([Gtk.AccessibleProperty.LABEL], [_("Suggested places")])
-        credit = Gtk.Label(label=_("Places from OpenStreetMap contributors"), xalign=0, margin_start=12,
-                           margin_end=12, margin_top=6, margin_bottom=6, css_classes=["dim-label", "caption"])
+        credit = Gtk.Label(
+            label=_("Places from OpenStreetMap contributors"),
+            xalign=0,
+            margin_start=12,
+            margin_end=12,
+            margin_top=6,
+            margin_bottom=6,
+            css_classes=["dim-label", "caption"],
+        )
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        box.append(Gtk.ScrolledWindow(child=self.list, propagate_natural_height=True, max_content_height=320,
-                                      hscrollbar_policy=Gtk.PolicyType.NEVER))
+        box.append(
+            Gtk.ScrolledWindow(
+                child=self.list,
+                propagate_natural_height=True,
+                max_content_height=320,
+                hscrollbar_policy=Gtk.PolicyType.NEVER,
+            )
+        )
         box.append(credit)
-        self.popover = Gtk.Popover(child=box, has_arrow=False, autohide=False, position=Gtk.PositionType.BOTTOM)
+        self.popover = Gtk.Popover(
+            child=box, has_arrow=False, autohide=False, position=Gtk.PositionType.BOTTOM
+        )
         self.popover.set_parent(entry)
         entry.connect("destroy", lambda *_args: self.popover.unparent())
         entry.connect("unmap", lambda *_args: self.popover.popdown())
@@ -87,8 +106,14 @@ class PlaceSearch:
         results = results or []  # None: the search failed
         self.list.remove_all()
         for place in results:
-            row = Adw.ActionRow(title=place.name, subtitle=place.address, activatable=True, use_markup=False,
-                                title_lines=1, subtitle_lines=1)
+            row = Adw.ActionRow(
+                title=place.name,
+                subtitle=place.address,
+                activatable=True,
+                use_markup=False,
+                title_lines=1,
+                subtitle_lines=1,
+            )
             row.add_prefix(Gtk.Image(icon_name="mark-location-symbolic"))
             row.place = place
             self.list.append(row)

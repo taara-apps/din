@@ -9,9 +9,9 @@ from __future__ import annotations
 
 import os
 import time as clock
+from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta, timezone
-from typing import Callable
+from datetime import UTC, date, datetime, timedelta
 
 from gi.repository import Gio, GLib, GObject
 
@@ -24,21 +24,33 @@ FRESH_S = 3600  # forecasts are fetched again after an hour
 RETRY_S = 300  # after a failed download (offline, say)
 # WMO weather codes: (icon, summary)
 CODES = {
-    0: ("weather-clear", N_("Clear")), 1: ("weather-few-clouds", N_("Mostly clear")),
-    2: ("weather-few-clouds", N_("Partly cloudy")), 3: ("weather-overcast", N_("Cloudy")),
-    45: ("weather-fog", N_("Fog")), 48: ("weather-fog", N_("Fog")),
-    51: ("weather-showers-scattered", N_("Drizzle")), 53: ("weather-showers-scattered", N_("Drizzle")),
-    55: ("weather-showers-scattered", N_("Drizzle")), 56: ("weather-showers-scattered", N_("Freezing drizzle")),
+    0: ("weather-clear", N_("Clear")),
+    1: ("weather-few-clouds", N_("Mostly clear")),
+    2: ("weather-few-clouds", N_("Partly cloudy")),
+    3: ("weather-overcast", N_("Cloudy")),
+    45: ("weather-fog", N_("Fog")),
+    48: ("weather-fog", N_("Fog")),
+    51: ("weather-showers-scattered", N_("Drizzle")),
+    53: ("weather-showers-scattered", N_("Drizzle")),
+    55: ("weather-showers-scattered", N_("Drizzle")),
+    56: ("weather-showers-scattered", N_("Freezing drizzle")),
     57: ("weather-showers-scattered", N_("Freezing drizzle")),
-    61: ("weather-showers", N_("Light rain")), 63: ("weather-showers", N_("Rain")),
-    65: ("weather-showers", N_("Heavy rain")), 66: ("weather-showers", N_("Freezing rain")),
+    61: ("weather-showers", N_("Light rain")),
+    63: ("weather-showers", N_("Rain")),
+    65: ("weather-showers", N_("Heavy rain")),
+    66: ("weather-showers", N_("Freezing rain")),
     67: ("weather-showers", N_("Freezing rain")),
-    71: ("weather-snow", N_("Light snow")), 73: ("weather-snow", N_("Snow")), 75: ("weather-snow", N_("Heavy snow")),
+    71: ("weather-snow", N_("Light snow")),
+    73: ("weather-snow", N_("Snow")),
+    75: ("weather-snow", N_("Heavy snow")),
     77: ("weather-snow", N_("Snow grains")),
-    80: ("weather-showers", N_("Showers")), 81: ("weather-showers", N_("Showers")),
-    82: ("weather-showers", N_("Heavy showers")), 85: ("weather-snow", N_("Snow showers")),
+    80: ("weather-showers", N_("Showers")),
+    81: ("weather-showers", N_("Showers")),
+    82: ("weather-showers", N_("Heavy showers")),
+    85: ("weather-snow", N_("Snow showers")),
     86: ("weather-snow", N_("Snow showers")),
-    95: ("weather-storm", N_("Thunderstorm")), 96: ("weather-storm", N_("Thunderstorm with hail")),
+    95: ("weather-storm", N_("Thunderstorm")),
+    96: ("weather-storm", N_("Thunderstorm with hail")),
     99: ("weather-storm", N_("Thunderstorm with hail")),
 }
 FAHRENHEIT_COUNTRIES = {"US", "LR", "MM", "BS", "BZ", "KY", "PW"}
@@ -105,23 +117,40 @@ class Forecast:
     @classmethod
     def parse(cls, data: dict) -> Forecast:
         hourly, daily, now = data.get("hourly", {}), data.get("daily", {}), data.get("current")
-        hours = {datetime.fromisoformat(t): Conditions(int(c), float(temp), day=bool(d))
-                 for t, c, temp, d in zip(hourly.get("time", []), hourly.get("weather_code", []),
-                                          hourly.get("temperature_2m", []), hourly.get("is_day", []))
-                 if c is not None and temp is not None}
-        days = {date.fromisoformat(t): Conditions(int(c), float(high), float(low))
-                for t, c, high, low in zip(daily.get("time", []), daily.get("weather_code", []),
-                                           daily.get("temperature_2m_max", []),
-                                           daily.get("temperature_2m_min", []))
-                if c is not None and high is not None and low is not None}
-        current = (Conditions(int(now["weather_code"]), float(now["temperature_2m"]), day=bool(now.get("is_day", 1)))
-                   if now and now.get("weather_code") is not None else None)
-        return cls(timedelta(seconds=data.get("utc_offset_seconds", 0)), hours, days, current,
-                   clock.monotonic())
+        hours = {
+            datetime.fromisoformat(t): Conditions(int(c), float(temp), day=bool(d))
+            for t, c, temp, d in zip(
+                hourly.get("time", []),
+                hourly.get("weather_code", []),
+                hourly.get("temperature_2m", []),
+                hourly.get("is_day", []),
+                strict=False,
+            )
+            if c is not None and temp is not None
+        }
+        days = {
+            date.fromisoformat(t): Conditions(int(c), float(high), float(low))
+            for t, c, high, low in zip(
+                daily.get("time", []),
+                daily.get("weather_code", []),
+                daily.get("temperature_2m_max", []),
+                daily.get("temperature_2m_min", []),
+                strict=False,
+            )
+            if c is not None and high is not None and low is not None
+        }
+        current = (
+            Conditions(int(now["weather_code"]), float(now["temperature_2m"]), day=bool(now.get("is_day", 1)))
+            if now and now.get("weather_code") is not None
+            else None
+        )
+        return cls(
+            timedelta(seconds=data.get("utc_offset_seconds", 0)), hours, days, current, clock.monotonic()
+        )
 
     def at(self, when: datetime) -> Conditions | None:
         """The forecast for a local time (the computer's), wherever the place is."""
-        utc = datetime.fromtimestamp(when.timestamp(), timezone.utc).replace(tzinfo=None)
+        utc = datetime.fromtimestamp(when.timestamp(), UTC).replace(tzinfo=None)
         there = (utc + self.offset).replace(minute=0, second=0, microsecond=0)
         return self.hours.get(there)
 
@@ -145,9 +174,15 @@ def forecast(lat: float, lon: float, done: Callable[[Forecast | None], None]) ->
         _waiting[key].append(done)
         return
     _waiting[key] = [done]
-    params = {"latitude": key[0], "longitude": key[1], "timezone": "auto", "forecast_days": FORECAST_DAYS,
-              "hourly": "temperature_2m,weather_code,is_day", "current": "temperature_2m,weather_code,is_day",
-              "daily": "weather_code,temperature_2m_max,temperature_2m_min"}
+    params = {
+        "latitude": key[0],
+        "longitude": key[1],
+        "timezone": "auto",
+        "forecast_days": FORECAST_DAYS,
+        "hourly": "temperature_2m,weather_code,is_day",
+        "current": "temperature_2m,weather_code,is_day",
+        "daily": "weather_code,temperature_2m_max,temperature_2m_min",
+    }
 
     def answered(data):
         result = None

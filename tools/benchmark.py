@@ -30,29 +30,50 @@ ROOT = Path(__file__).resolve().parents[1]
 
 if not os.environ.get("DIN_BENCHMARK"):
     tmp = tempfile.mkdtemp(prefix="din-benchmark-")
-    env = dict(os.environ, DIN_BENCHMARK="1", GSETTINGS_BACKEND="memory", GTK_A11Y="none",
-               GDK_DEBUG="no-portals", ADW_DISABLE_PORTAL="1",
-               XDG_CONFIG_HOME=f"{tmp}/config", XDG_DATA_HOME=f"{tmp}/data",
-               XDG_CACHE_HOME=f"{tmp}/cache", XDG_STATE_HOME=f"{tmp}/state",
-               PYTHONPATH=str(ROOT / "src"))
+    env = dict(
+        os.environ,
+        DIN_BENCHMARK="1",
+        GSETTINGS_BACKEND="memory",
+        GTK_A11Y="none",
+        GDK_DEBUG="no-portals",
+        ADW_DISABLE_PORTAL="1",
+        XDG_CONFIG_HOME=f"{tmp}/config",
+        XDG_DATA_HOME=f"{tmp}/data",
+        XDG_CACHE_HOME=f"{tmp}/cache",
+        XDG_STATE_HOME=f"{tmp}/state",
+        PYTHONPATH=str(ROOT / "src"),
+    )
     for name in ("DISPLAY", "WAYLAND_DISPLAY"):
         env.pop(name, None)
-    os.execvpe("dbus-run-session", [
-        "dbus-run-session", "--", "mutter", "--headless", "--no-x11",
-        f"--wayland-display=din-benchmark-{os.getpid()}", "--virtual-monitor", "1600x1000",
-        "--", sys.executable, *sys.argv], env)
+    os.execvpe(
+        "dbus-run-session",
+        [
+            "dbus-run-session",
+            "--",
+            "mutter",
+            "--headless",
+            "--no-x11",
+            f"--wayland-display=din-benchmark-{os.getpid()}",
+            "--virtual-monitor",
+            "1600x1000",
+            "--",
+            sys.executable,
+            *sys.argv,
+        ],
+        env,
+    )
 
-import random  # noqa: E402
-from datetime import date, datetime, timedelta  # noqa: E402
+import random
+from datetime import date, datetime, timedelta
 
-import cairo  # noqa: E402
-import gi  # noqa: E402
+import cairo
+import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Gio, GLib  # noqa: E402
+from gi.repository import Gio, GLib
 
-from din.application import Application  # noqa: E402
+from din.application import Application
 
 random.seed(7)
 TODAY = date.today()
@@ -69,9 +90,18 @@ def big_calendar() -> str:
     def event(uid, summary, start, end, extra=(), all_day=False):
         fmt = "%Y%m%d" if all_day else "%Y%m%dT%H%M%S"
         kind = ";VALUE=DATE" if all_day else ""
-        out.extend(["BEGIN:VEVENT", f"UID:{uid}", f"DTSTAMP:{stamp(datetime(2026, 1, 1))}Z",
-                    f"DTSTART{kind}:{start.strftime(fmt)}", f"DTEND{kind}:{end.strftime(fmt)}",
-                    f"SUMMARY:{summary}", *extra, "END:VEVENT"])
+        out.extend(
+            [
+                "BEGIN:VEVENT",
+                f"UID:{uid}",
+                f"DTSTAMP:{stamp(datetime(2026, 1, 1))}Z",
+                f"DTSTART{kind}:{start.strftime(fmt)}",
+                f"DTEND{kind}:{end.strftime(fmt)}",
+                f"SUMMARY:{summary}",
+                *extra,
+                "END:VEVENT",
+            ]
+        )
 
     first = datetime.combine(TODAY.replace(year=TODAY.year - 10), datetime.min.time())
     n = 0
@@ -84,22 +114,43 @@ def big_calendar() -> str:
                 if n % 10 == 0:  # an invitation with guests
                     extra += ["ORGANIZER;CN=Alex:mailto:alex@example.com"] + [
                         f"ATTENDEE;CN=Person {j};PARTSTAT=ACCEPTED:mailto:p{j}@example.com"
-                        for j in range(random.randint(3, 25))]
-                event(f"one-{n}", f"Meeting {n}", start, start + timedelta(minutes=random.choice((30, 60, 90))), extra)
+                        for j in range(random.randint(3, 25))
+                    ]
+                event(
+                    f"one-{n}",
+                    f"Meeting {n}",
+                    start,
+                    start + timedelta(minutes=random.choice((30, 60, 90))),
+                    extra,
+                )
                 n += 1
         day += timedelta(days=1)
     for i in range(150):  # repeating events, some edited and skipped
         start = first + timedelta(days=random.randint(0, 3000), hours=9 + i % 8)
-        rule = random.choice(("FREQ=WEEKLY;BYDAY=MO,WE,FR", "FREQ=DAILY", "FREQ=MONTHLY;BYDAY=2TU",
-                              "FREQ=WEEKLY;INTERVAL=2"))
+        rule = random.choice(
+            ("FREQ=WEEKLY;BYDAY=MO,WE,FR", "FREQ=DAILY", "FREQ=MONTHLY;BYDAY=2TU", "FREQ=WEEKLY;INTERVAL=2")
+        )
         exdate = start + timedelta(days=14)
-        event(f"rep-{i}", f"Series {i}", start, start + timedelta(hours=1),
-              [f"RRULE:{rule}", f"EXDATE:{stamp(exdate)}"])
+        event(
+            f"rep-{i}",
+            f"Series {i}",
+            start,
+            start + timedelta(hours=1),
+            [f"RRULE:{rule}", f"EXDATE:{stamp(exdate)}"],
+        )
         moved = start + timedelta(days=28)  # one occurrence moved by an hour
-        out.extend(["BEGIN:VEVENT", f"UID:rep-{i}", f"DTSTAMP:{stamp(datetime(2026, 1, 1))}Z",
-                    f"RECURRENCE-ID:{stamp(moved)}", f"DTSTART:{stamp(moved + timedelta(hours=1))}",
-                    f"DTEND:{stamp(moved + timedelta(hours=2))}", f"SUMMARY:Series {i} (moved)",
-                    "END:VEVENT"])
+        out.extend(
+            [
+                "BEGIN:VEVENT",
+                f"UID:rep-{i}",
+                f"DTSTAMP:{stamp(datetime(2026, 1, 1))}Z",
+                f"RECURRENCE-ID:{stamp(moved)}",
+                f"DTSTART:{stamp(moved + timedelta(hours=1))}",
+                f"DTEND:{stamp(moved + timedelta(hours=2))}",
+                f"SUMMARY:Series {i} (moved)",
+                "END:VEVENT",
+            ]
+        )
     for i in range(300):  # yearly birthdays
         d = date(1980 + i % 30, 1 + i % 12, 1 + i % 28)
         event(f"bday-{i}", f"Birthday {i}", d, d + timedelta(days=1), ["RRULE:FREQ=YEARLY"], all_day=True)
@@ -141,7 +192,9 @@ def main() -> None:
                 return GLib.SOURCE_CONTINUE
             comps = [c for group in cal.items.values() for c, _ev in group.values()]
             t = clock.perf_counter()
-            cal.items.clear(); cal.expansions.clear(); cal.index = None
+            cal.items.clear()
+            cal.expansions.clear()
+            cal.index = None
             b._store(cal, comps)
             report.append(f"load {len(comps)} stored items (startup, sync): {ms(clock.perf_counter() - t)}")
             GLib.timeout_add(500, navigate)
@@ -151,6 +204,7 @@ def main() -> None:
             if os.environ.get("DIN_PROFILE"):
                 import cProfile
                 import pstats
+
                 name = os.environ["DIN_PROFILE"]
                 w.stack.set_visible_child_name(name)
                 w.go_to(TODAY)
@@ -164,8 +218,11 @@ def main() -> None:
                 return GLib.SOURCE_REMOVE
             # At a person's pace (a click every 150 ms), so Din has idle moments to
             # work ahead, as it does in real use.
-            plan = [(name, step) for name in ("day", "week", "month", "year", "agenda")
-                    for step in (None,) + (1, 1, 1, 1, 1, -1, -1, -1, -1, -1) * 2]
+            plan = [
+                (name, step)
+                for name in ("day", "week", "month", "year", "agenda")
+                for step in (None,) + (1, 1, 1, 1, 1, -1, -1, -1, -1, -1) * 2
+            ]
             times: dict = {}
 
             def next_step():
@@ -207,6 +264,7 @@ def main() -> None:
             if os.environ.get("DIN_PROFILE_DRAW") == name:  # where a frame's time goes
                 import cProfile
                 import pstats
+
                 surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, width, height)
                 profile = cProfile.Profile()
                 profile.enable()
@@ -231,23 +289,32 @@ def main() -> None:
         def finish():
             t = clock.perf_counter()
             results = b.search("Meeting 77", datetime.now())
-            report.append(f"search (\"Meeting 77\", {len(results)} found): {ms(clock.perf_counter() - t)}")
+            report.append(f'search ("Meeting 77", {len(results)} found): {ms(clock.perf_counter() - t)}')
             rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
             report.append(f"memory (peak): {rss:.0f} MB")
 
             def now_mb() -> float:
                 with open("/proc/self/statm") as f:
                     return int(f.read().split()[1]) * os.sysconf("SC_PAGE_SIZE") / 2**20
+
             import gc
+
             gc.collect()
             before = now_mb()
-            instances = sum(len(e.instances) for c in b.calendars.values()
-                            for years in c.expansions.values() for e in years.values())
+            instances = sum(
+                len(e.instances)
+                for c in b.calendars.values()
+                for years in c.expansions.values()
+                for e in years.values()
+            )
             for c in b.calendars.values():
-                c.expansions.clear(); c.busy.clear()
+                c.expansions.clear()
+                c.busy.clear()
             gc.collect()
-            report.append(f"memory now: {before:.0f} MB, of which repeating events worked out "
-                          f"({instances} instances kept): {before - now_mb():.0f} MB")
+            report.append(
+                f"memory now: {before:.0f} MB, of which repeating events worked out "
+                f"({instances} instances kept): {before - now_mb():.0f} MB"
+            )
             print("\n".join(report), flush=True)
             app.quit()
             return GLib.SOURCE_REMOVE

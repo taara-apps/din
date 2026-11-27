@@ -11,9 +11,30 @@ from datetime import date, datetime, time, timedelta
 
 from gi.repository import Gdk, GLib, Gtk
 
-from ..draw import (event_bar, faded, event_chip, fill_rect, focus_ring, fmt_hour, fmt_time, hex_rgb, hline,
-                    is_weekend, landing, line_height, symbolic_icon, warning_badge, spoken_day, spoken_event, text, text_width, vline, week_number, week_start)
 from .. import ical, worldclock
+from ..draw import (
+    event_bar,
+    event_chip,
+    faded,
+    fill_rect,
+    fmt_hour,
+    fmt_time,
+    focus_ring,
+    hex_rgb,
+    hline,
+    is_weekend,
+    landing,
+    line_height,
+    spoken_day,
+    spoken_event,
+    symbolic_icon,
+    text,
+    text_width,
+    vline,
+    warning_badge,
+    week_number,
+    week_start,
+)
 from ..i18n import _, ngettext, pgettext
 from ..layout import MIN_BLOCK, DragState, assign_lanes, layout_columns
 from ..models import Occurrence, days_covered, overlaps
@@ -98,8 +119,7 @@ class TimeGridView(Gtk.Box):
 
     def visible_range(self) -> tuple[datetime, datetime]:
         dates = self.dates()
-        return (datetime.combine(dates[0], time()),
-                datetime.combine(dates[-1] + timedelta(days=1), time()))
+        return (datetime.combine(dates[0], time()), datetime.combine(dates[-1] + timedelta(days=1), time()))
 
     def next_anchor(self, direction: int) -> date:
         """The anchor date one page before or after the current one."""
@@ -200,8 +220,9 @@ class TimeGridView(Gtk.Box):
         gutter = max(60, label_w + 18)
         if second_zone:
             # Zones half an hour off (India, say) label their hours with minutes.
-            on_the_half = any(worldclock.time_in(second_zone, datetime(2000, month, 1, 12)).minute
-                              for month in (1, 7))
+            on_the_half = any(
+                worldclock.time_in(second_zone, datetime(2000, month, 1, 12)).minute for month in (1, 7)
+            )
             widest = fmt_time(datetime(2000, 1, 1, 12, 30)) if on_the_half else noon
             second_w = text_width(w, widest, caption_font) + 18
             # Two columns of hours take too much of a narrow window: stack them.
@@ -214,9 +235,17 @@ class TimeGridView(Gtk.Box):
         base_h = max(48, 3 * caption + 12)
         # Never shorter than a day that fills the visible part: zoomed out, the day
         # would end above the bottom of the window, with nothing under 11 PM.
-        m = Metrics(hour_h=max(round(base_h * zoom), fill), gutter=gutter, second_w=second_w,
-                    weather_h=weather_h, base_h=base_h, stacked=stacked,
-                    name_h=name_h, lane_h=caption + 8, caption_h=caption)
+        m = Metrics(
+            hour_h=max(round(base_h * zoom), fill),
+            gutter=gutter,
+            second_w=second_w,
+            weather_h=weather_h,
+            base_h=base_h,
+            stacked=stacked,
+            name_h=name_h,
+            lane_h=caption + 8,
+            caption_h=caption,
+        )
         if m != self._metrics:
             self._metrics = m
             # Heights depend on the fonts; resize outside of drawing.
@@ -363,45 +392,129 @@ class _Header(Canvas):
         num_h = m.name_h - m.weather_h - day_name_h - 18
 
         # Translators: the label of the all-day row, in a narrow column; keep it short.
-        text(cr, self, pgettext("all-day row", "All day"), 0, m.name_h, m.gutter - 12, m.lane_h,
-             pal.dim, font=caption,
-             align="right")
+        text(
+            cr,
+            self,
+            pgettext("all-day row", "All day"),
+            0,
+            m.name_h,
+            m.gutter - 12,
+            m.lane_h,
+            pal.dim,
+            font=caption,
+            align="right",
+        )
         second = self.host.config["second-timezone"]
         if second:  # which column (or line, when stacked) of hours is which
             here = worldclock.abbreviation(ical.local_tzid())
             there = worldclock.abbreviation(second)
             y = m.name_h - m.caption_h - 6
             if m.stacked:  # yours above, the other zone's under it, like the hours
-                text(cr, self, here, 0, y - m.caption_h, m.gutter - 12, m.caption_h, pal.dim,
-                     font=caption, align="right")
-                text(cr, self, there, 0, y, m.gutter - 12, m.caption_h, pal.fg_alpha(0.4),
-                     font=caption, align="right")
+                text(
+                    cr,
+                    self,
+                    here,
+                    0,
+                    y - m.caption_h,
+                    m.gutter - 12,
+                    m.caption_h,
+                    pal.dim,
+                    font=caption,
+                    align="right",
+                )
+                text(
+                    cr,
+                    self,
+                    there,
+                    0,
+                    y,
+                    m.gutter - 12,
+                    m.caption_h,
+                    pal.fg_alpha(0.4),
+                    font=caption,
+                    align="right",
+                )
             else:
-                text(cr, self, here, m.second_w, y, m.gutter - m.second_w - 12, m.caption_h, pal.dim,
-                     font=caption, align="right")
-                text(cr, self, there, 0, y, m.second_w - 12, m.caption_h, pal.fg_alpha(0.4),
-                     font=caption, align="right")
+                text(
+                    cr,
+                    self,
+                    here,
+                    m.second_w,
+                    y,
+                    m.gutter - m.second_w - 12,
+                    m.caption_h,
+                    pal.dim,
+                    font=caption,
+                    align="right",
+                )
+                text(
+                    cr,
+                    self,
+                    there,
+                    0,
+                    y,
+                    m.second_w - 12,
+                    m.caption_h,
+                    pal.fg_alpha(0.4),
+                    font=caption,
+                    align="right",
+                )
         if self.host.config["week-numbers"]:
             dates = self.view.dates()
             weeks = sorted({week_number(d) for d in dates})
-            label = (_("Week {n}").format(n=weeks[0]) if len(weeks) == 1
-                     else _("Weeks {first}–{last}").format(first=weeks[0], last=weeks[-1]))
-            text(cr, self, label, 6, 6, m.gutter - 12, day_name_h * 2 + 6, pal.dim,
-                 font=caption, align="right", valign="top")
+            label = (
+                _("Week {n}").format(n=weeks[0])
+                if len(weeks) == 1
+                else _("Weeks {first}–{last}").format(first=weeks[0], last=weeks[-1])
+            )
+            text(
+                cr,
+                self,
+                label,
+                6,
+                6,
+                m.gutter - 12,
+                day_name_h * 2 + 6,
+                pal.dim,
+                font=caption,
+                align="right",
+                valign="top",
+            )
         for c, d in enumerate(self.view.dates()):
             x = m.gutter + c * cw
             if d == target_day:
                 fill_rect(cr, x, m.name_h, cw, h - m.name_h, pal.accent_alpha(0.1))
             is_today = d == today
-            text(cr, self, d.strftime("%a"), x, 6, cw, day_name_h,
-                 pal.accent if is_today else pal.dim, font=caption_heading, align="center")
+            text(
+                cr,
+                self,
+                d.strftime("%a"),
+                x,
+                6,
+                cw,
+                day_name_h,
+                pal.accent if is_today else pal.dim,
+                font=caption_heading,
+                align="center",
+            )
             num_y = 6 + day_name_h + 6
             if is_today:
                 pill_w = max(num_h + 6, text_width(self, str(d.day), title) + 18)
-                fill_rect(cr, x + (cw - pill_w) / 2, num_y - 3, pill_w, num_h + 6,
-                          pal.accent_bg, (num_h + 6) / 2)
-            text(cr, self, str(d.day), x, num_y, cw, num_h,
-                 pal.accent_fg if is_today else pal.fg, font=title, align="center")
+                fill_rect(
+                    cr, x + (cw - pill_w) / 2, num_y - 3, pill_w, num_h + 6, pal.accent_bg, (num_h + 6) / 2
+                )
+            text(
+                cr,
+                self,
+                str(d.day),
+                x,
+                num_y,
+                cw,
+                num_h,
+                pal.accent_fg if is_today else pal.fg,
+                font=title,
+                align="center",
+            )
             cond = self.host.weather.day(d) if m.weather_h else None
             if cond:  # the day's forecast: icon, high and low, centered under the date
                 icon = m.caption_h
@@ -425,18 +538,22 @@ class _Header(Canvas):
                 continue
             selected = occ is self._ghost or occ.key in self.view.selected_keys
             with faded(cr, self.host.declined(occ.event)):
-                event_bar(cr, self, x0, y, bw, m.lane_h - 3, occ.color, occ.event.title, selected,
-                          caption)
+                event_bar(cr, self, x0, y, bw, m.lane_h - 3, occ.color, occ.event.title, selected, caption)
             if occ is not self._ghost:
                 self._hits.add(x0, y, bw, m.lane_h - 3, "occ", occ)
 
         for c in range(1, self.view.days):
             vline(cr, m.gutter + c * cw, m.name_h, h, pal.line)
         banners = [occ for occ, *_rest in self._items if occ is not self._ghost]
-        self.set_accessible_items([(
-            ngettext("{n} all-day event", "{n} all-day events", len(banners)).format(n=len(banners)),
-            (0, m.name_h, w, h - m.name_h),
-            [f"{spoken_event(o)}, {o.start:%A}" for o in banners])])
+        self.set_accessible_items(
+            [
+                (
+                    ngettext("{n} all-day event", "{n} all-day events", len(banners)).format(n=len(banners)),
+                    (0, m.name_h, w, h - m.name_h),
+                    [f"{spoken_event(o)}, {o.start:%A}" for o in banners],
+                )
+            ]
+        )
         if self.show_focus() and target_day in self.view.dates():
             c = self.view.dates().index(target_day)
             focus_ring(cr, m.gutter + c * cw, m.name_h, cw, h - m.name_h, pal)
@@ -449,8 +566,11 @@ class _Header(Canvas):
     def on_move(self, direction: str) -> None:
         dates = self.view.dates()
         target = self.view.target
-        day = target if type(target) is date and target in dates else (
-            target.date() if isinstance(target, datetime) else dates[0])
+        day = (
+            target
+            if type(target) is date and target in dates
+            else (target.date() if isinstance(target, datetime) else dates[0])
+        )
         if direction == "down":  # into the time grid
             self.view.grid.grab_focus()
             self.host.move_target(datetime.combine(day, time(9)))
@@ -484,9 +604,13 @@ class _Header(Canvas):
 
     def on_drag_begin(self, x, y):
         _kind, occ, box = self._hits.find(x, y)
-        self._move = (DragState(occ, self.view.col_at(x, self.get_width()),
-                                grab=(x - box[0], y - box[1], box[2], box[3]))
-                      if occ and not occ.event.readonly else None)
+        self._move = (
+            DragState(
+                occ, self.view.col_at(x, self.get_width()), grab=(x - box[0], y - box[1], box[2], box[3])
+            )
+            if occ and not occ.event.readonly
+            else None
+        )
 
     def on_drag_update(self, x, y, dx, dy):
         m = self._move
@@ -497,13 +621,18 @@ class _Header(Canvas):
         if m.crossed:  # into the time grid: becomes a timed event there
             adj = self.view.scroller.get_vadjustment()
             slot = grid._slot_at(x, y - self.get_height() + adj.get_value())
-            duration = (self.host._default_duration() if m.occ.event.all_day
-                        else min(m.occ.end - m.occ.start, timedelta(hours=23)))
+            duration = (
+                self.host._default_duration()
+                if m.occ.event.all_day
+                else min(m.occ.end - m.occ.start, timedelta(hours=23))
+            )
             m.start, m.end = slot, slot + duration
             grid.external_ghost = m.preview()
         else:
             dates = self.view.dates()
-            shift = dates[self.view.col_at(x, self.get_width())] - dates[m.anchor]  # columns may skip weekends
+            shift = (
+                dates[self.view.col_at(x, self.get_width())] - dates[m.anchor]
+            )  # columns may skip weekends
             m.start, m.end = m.occ.start + shift, m.occ.end + shift
             grid.external_ghost = None
         grid.queue_draw()
@@ -519,8 +648,9 @@ class _Header(Canvas):
         self.relayout()
         self.queue_draw()
         if m and (m.changed or (m.active and self.drag_copy)):
-            self.host.move_occurrence(m.occ, m.start, m.end, copy=self.drag_copy,
-                                      all_day=False if m.crossed else None)
+            self.host.move_occurrence(
+                m.occ, m.start, m.end, copy=self.drag_copy, all_day=False if m.crossed else None
+            )
 
 
 class _Grid(Canvas):
@@ -581,8 +711,18 @@ class _Grid(Canvas):
             hline(cr, m.gutter - 6, w, y, pal.line)
             hline(cr, m.gutter, w, y + m.hour_h / 2, pal.faint_line)
             if hour:
-                text(cr, self, fmt_hour(hour), m.second_w, y - m.caption_h / 2,
-                     m.gutter - m.second_w - 12, m.caption_h, pal.dim, font=caption, align="right")
+                text(
+                    cr,
+                    self,
+                    fmt_hour(hour),
+                    m.second_w,
+                    y - m.caption_h / 2,
+                    m.gutter - m.second_w - 12,
+                    m.caption_h,
+                    pal.dim,
+                    font=caption,
+                    align="right",
+                )
                 second = self.host.config["second-timezone"]
                 # Stacked under yours only when an hour has room for two lines.
                 room = m.second_w or (m.stacked and m.hour_h >= 2 * m.caption_h + 4)
@@ -593,9 +733,18 @@ class _Grid(Canvas):
                         x, top, width = 0, y + m.caption_h / 2, m.gutter - 12
                     else:
                         x, top, width = 0, y - m.caption_h / 2, m.second_w - 12
-                    text(cr, self, label, x, top, width, m.caption_h,
-                         pal.fg_alpha(0.4 if not pal.high_contrast else 0.8), font=caption,
-                         align="right")
+                    text(
+                        cr,
+                        self,
+                        label,
+                        x,
+                        top,
+                        width,
+                        m.caption_h,
+                        pal.fg_alpha(0.4 if not pal.high_contrast else 0.8),
+                        font=caption,
+                        align="right",
+                    )
         for c in range(self.view.days):
             vline(cr, m.gutter + c * cw, 0, h, pal.line)
 
@@ -605,8 +754,14 @@ class _Grid(Canvas):
             c = dates.index(target.date())
             y = self._y(target, datetime.combine(target.date(), time()), m)
             # Neutral, like the month view's selected day: the accent marks today.
-            fill_rect(cr, m.gutter + c * cw + 1, y, cw - 1, slot_h,
-                      pal.fg_alpha(0.08 if not pal.high_contrast else 0.16))
+            fill_rect(
+                cr,
+                m.gutter + c * cw + 1,
+                y,
+                cw - 1,
+                slot_h,
+                pal.fg_alpha(0.08 if not pal.high_contrast else 0.16),
+            )
 
         timed = self.view.timed
         self._ghost = None
@@ -633,16 +788,25 @@ class _Grid(Canvas):
         for c, d in enumerate(dates):
             day_start = datetime.combine(d, time())
             day_end = day_start + timedelta(days=1)
-            segs = [(o, max(o.start, day_start), min(o.end, day_end)) for o in timed
-                    if o.start < day_end and (o.end > day_start or o.start >= day_start)]
+            segs = [
+                (o, max(o.start, day_start), min(o.end, day_end))
+                for o in timed
+                if o.start < day_end and (o.end > day_start or o.start >= day_start)
+            ]
             real = [o for o, _s, _e in segs if o is not self._ghost]
-            accessible.append((spoken_day(d, len(real)), (m.gutter + c * cw, 0, cw, h),
-                               [self.host.spoken_event(o) for o in real]))
+            accessible.append(
+                (
+                    spoken_day(d, len(real)),
+                    (m.gutter + c * cw, 0, cw, h),
+                    [self.host.spoken_event(o) for o in real],
+                )
+            )
             for occ, s, e, col, ncols in layout_columns(segs):
                 sub_w = (cw - 6) / ncols
                 if occ.event.travel_minutes and s == occ.start:
-                    self._draw_travel(cr, pal, occ, m.gutter + c * cw + 3 + col * sub_w,
-                                      sub_w - 2, day_start, caption, m)
+                    self._draw_travel(
+                        cr, pal, occ, m.gutter + c * cw + 3 + col * sub_w, sub_w - 2, day_start, caption, m
+                    )
                 y0 = self._y(s, day_start, m)
                 y1 = max(self._y(e, day_start, m), y0 + min_h)
                 box = (m.gutter + c * cw + 3 + col * sub_w, y0 + 1, sub_w - 2, y1 - y0 - 2)
@@ -669,8 +833,18 @@ class _Grid(Canvas):
             day_start = datetime.combine(a.date(), time())
             y0, y1 = self._y(a, day_start, m), self._y(end, day_start, m)
             fill_rect(cr, m.gutter + c * cw + 3, y0 + 1, cw - 6, y1 - y0 - 2, pal.accent_bg, 6)
-            text(cr, self, f"{fmt_time(a)} – {fmt_time(end)}", m.gutter + c * cw + 12, y0 + 6,
-                 cw - 18, m.caption_h, pal.accent_fg, font=caption, valign="top")
+            text(
+                cr,
+                self,
+                f"{fmt_time(a)} – {fmt_time(end)}",
+                m.gutter + c * cw + 12,
+                y0 + 6,
+                cw - 18,
+                m.caption_h,
+                pal.accent_fg,
+                font=caption,
+                valign="top",
+            )
 
         if now.date() in dates:
             c = dates.index(now.date())
@@ -705,15 +879,27 @@ class _Grid(Canvas):
         lh = m.caption_h
         if y1 - y0 >= lh + 2:
             minutes = occ.event.travel_minutes
-            label = (ngettext("Travel · {n} min", "Travel · {n} min", minutes).format(n=minutes)
-                     if minutes < 60 else _("Travel · {n} h").format(n=f"{minutes / 60:g}"))
+            label = (
+                ngettext("Travel · {n} min", "Travel · {n} min", minutes).format(n=minutes)
+                if minutes < 60
+                else _("Travel · {n} h").format(n=f"{minutes / 60:g}")
+            )
             text(cr, self, label, x + 6, y0 + 1, w - 12, min(y1 - y0, lh + 4), pal.dim, font=font)
 
     def draw_drag_copy(self, cr, occ, x, y, w, h) -> None:
         m = self.view.metrics()
-        self._draw_block(cr, x, y, w, h, occ, self.theme.font("caption"),
-                         self.theme.font("caption-heading"), m.caption_h,
-                         selected=True)  # selected style: a neutral chip would vanish when faded
+        self._draw_block(
+            cr,
+            x,
+            y,
+            w,
+            h,
+            occ,
+            self.theme.font("caption"),
+            self.theme.font("caption-heading"),
+            m.caption_h,
+            selected=True,
+        )  # selected style: a neutral chip would vanish when faded
 
     def _draw_block(self, cr, x, y, w, h, occ: Occurrence, font, bold, lh, selected=None):
         if selected is None:
@@ -726,11 +912,19 @@ class _Grid(Canvas):
         badge = 0
         warning = self.host.place_warning(occ)
         if warning:
-            badge = warning_badge(cr, self, x + w - 4, y + (0 if h < 2 * lh + 6 else 3),
-                                  min(h, lh), fg)
+            badge = warning_badge(cr, self, x + w - 4, y + (0 if h < 2 * lh + 6 else 3), min(h, lh), fg)
         if h < 2 * lh + 6:
-            text(cr, self, f"{occ.event.title}, {fmt_time(occ.start)}", x + 9, y, w - 15 - badge, h,
-                 fg, font=font)
+            text(
+                cr,
+                self,
+                f"{occ.event.title}, {fmt_time(occ.start)}",
+                x + 9,
+                y,
+                w - 15 - badge,
+                h,
+                fg,
+                font=font,
+            )
             return
         # Title, then as many detail lines as fit, each ellipsized on its own.
         lines = [(occ.event.title, bold), (when, font)]
@@ -742,8 +936,18 @@ class _Grid(Canvas):
         for n, (line, line_font) in enumerate(lines):
             if ly + lh > y + h - 2:
                 break
-            text(cr, self, line, x + 9, ly, w - 15 - (badge if n == 0 else 0), lh, fg, font=line_font,
-                 valign="top")
+            text(
+                cr,
+                self,
+                line,
+                x + 9,
+                ly,
+                w - 15 - (badge if n == 0 else 0),
+                lh,
+                fg,
+                font=line_font,
+                valign="top",
+            )
             ly += lh
 
     # -- keyboard -----------------------------------------------------------
@@ -790,7 +994,7 @@ class _Grid(Canvas):
         if not controller.get_current_event_state() & Gdk.ModifierType.CONTROL_MASK:
             return False  # an ordinary scroll
         focus = None if self._pointer_y is None else self._visible_y(self._pointer_y)
-        self.view.zoom(1.1 ** -dy, focus)
+        self.view.zoom(1.1**-dy, focus)
         return True
 
     def on_hover(self, x, y):
@@ -808,8 +1012,9 @@ class _Grid(Canvas):
         if occ:
             if not occ.event.readonly:
                 _kind, _payload, box = self._hits.find(x, y, reverse=True)
-                self._move = DragState(occ, slot, "resize" if on_edge else "move",
-                                       grab=(x - box[0], y - box[1], box[2], box[3]))
+                self._move = DragState(
+                    occ, slot, "resize" if on_edge else "move", grab=(x - box[0], y - box[1], box[2], box[3])
+                )
         else:
             self._create = [slot, slot]
 
@@ -830,8 +1035,9 @@ class _Grid(Canvas):
             # Above the scrolled grid means over the all-day row: becomes all-day.
             m.crossed = y < self.view.scroller.get_vadjustment().get_value()
             if m.crossed:
-                day = self.view.dates()[self.view.col_at(max(x, self.view.metrics().gutter),
-                                                         self.get_width())]
+                day = self.view.dates()[
+                    self.view.col_at(max(x, self.view.metrics().gutter), self.get_width())
+                ]
                 m.start = datetime.combine(day, time())
                 m.end = m.start + timedelta(days=1)
                 header.external_ghost = Occurrence(m.occ.event, m.start, m.end, color=m.occ.color)
@@ -854,8 +1060,9 @@ class _Grid(Canvas):
         self.set_cursor_from_name(None)
         self.queue_draw()
         if m and (m.changed or (m.active and self.drag_copy)):
-            self.host.move_occurrence(m.occ, m.start, m.end, copy=self.drag_copy,
-                                      all_day=True if m.crossed else None)
+            self.host.move_occurrence(
+                m.occ, m.start, m.end, copy=self.drag_copy, all_day=True if m.crossed else None
+            )
         elif create and create[0] != create[1]:
             a, b = sorted(create)
             self.host.create_event(a, b + timedelta(minutes=SNAP_MIN), False)

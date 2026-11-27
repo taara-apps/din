@@ -12,34 +12,43 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gio, GLib, GObject, Gtk  # noqa: E402
+from gi.repository import Adw, Gio, GLib, GObject, Gtk
 
-from . import resources  # noqa: E402,F401  (must come before the UI modules)
-from . import desktop, style  # noqa: E402
-from . import ical  # noqa: E402
-from .config import Config  # noqa: E402
-from .i18n import _  # noqa: E402
-from .draw import fmt_hour  # noqa: E402
-from .editor import REMINDER_CHOICES  # noqa: E402
-from .reminders import ReminderService  # noqa: E402
-from .calendars import CalendarsPage  # noqa: E402
-from .dock import DockPage  # noqa: E402
-from .place_search import PlaceSearch  # noqa: E402
-from . import places  # noqa: E402
-from .eds import Backend  # noqa: E402
-from .resources import RESOURCE_BASE  # noqa: E402
-from .search_provider import SearchProvider  # noqa: E402
-from .window import VIEWS, Window  # noqa: E402
-
-from . import ISSUE_URL, VERSION, WEBSITE  # noqa: E402,F401  (shown in About)
+from . import (  # noqa: F401  (shown in About)
+    ISSUE_URL,
+    VERSION,
+    WEBSITE,
+    desktop,
+    ical,
+    places,
+    resources,
+    style,
+)
+from .calendars import CalendarsPage
+from .config import Config
+from .dock import DockPage
+from .draw import fmt_hour
+from .editor import REMINDER_CHOICES
+from .eds import Backend
+from .i18n import _
+from .place_search import PlaceSearch
+from .reminders import ReminderService
+from .resources import RESOURCE_BASE
+from .search_provider import SearchProvider
+from .window import VIEWS, Window
 
 
 class Application(Adw.Application):
     def __init__(self):
-        super().__init__(application_id=desktop.APP_ID,
-                         flags=Gio.ApplicationFlags.HANDLES_OPEN)
-        self.add_main_option(desktop.BACKGROUND_OPTION, 0, GLib.OptionFlags.NONE,
-                             GLib.OptionArg.NONE, _("Start hidden, only showing reminders"), None)
+        super().__init__(application_id=desktop.APP_ID, flags=Gio.ApplicationFlags.HANDLES_OPEN)
+        self.add_main_option(
+            desktop.BACKGROUND_OPTION,
+            0,
+            GLib.OptionFlags.NONE,
+            GLib.OptionArg.NONE,
+            _("Start hidden, only showing reminders"),
+            None,
+        )
         self.window: Window | None = None
         self._start_hidden = False
         self._held = False
@@ -110,8 +119,12 @@ class Application(Adw.Application):
         if self.config["run-in-background"] and not self.config["told-background"]:
             self.config["told-background"] = True
             note = Gio.Notification.new(_("Din Is Running in the Background"))
-            note.set_body(_("Reminders will keep appearing. Open Din again to see your "
-                            "calendar, or press Ctrl+Q in Din to quit."))
+            note.set_body(
+                _(
+                    "Reminders will keep appearing. Open Din again to see your "
+                    "calendar, or press Ctrl+Q in Din to quit."
+                )
+            )
             self.send_notification("background", note)
         return False  # hide (background) or close (quit), per hide-on-close
 
@@ -132,9 +145,12 @@ class Application(Adw.Application):
     # -- actions -----------------------------------------------------------------
 
     def _install_actions(self) -> None:
-        for name, handler in [("quit", self.quit), ("about", self._show_about),
-                              ("preferences", self._show_preferences),
-                              ("shortcuts", self._show_shortcuts)]:
+        for name, handler in [
+            ("quit", self.quit),
+            ("about", self._show_about),
+            ("preferences", self._show_preferences),
+            ("shortcuts", self._show_shortcuts),
+        ]:
             action = Gio.SimpleAction.new(name, None)
             action.connect("activate", lambda _a, _p, h=handler: h())
             self.add_action(action)
@@ -148,8 +164,10 @@ class Application(Adw.Application):
         snooze = Gio.SimpleAction.new("snooze", GLib.VariantType.new("s"))
         snooze.connect("activate", lambda _a, p: self.reminders.snooze(p.get_string()))
         self.add_action(snooze)
-        for name, handler in [("calendars", lambda: self._show_preferences("calendars")),
-                              ("customize-dock", lambda: self._show_preferences("dock"))]:
+        for name, handler in [
+            ("calendars", lambda: self._show_preferences("calendars")),
+            ("customize-dock", lambda: self._show_preferences("dock")),
+        ]:
             action = Gio.SimpleAction.new(name, None)
             action.connect("activate", lambda _a, _p, h=handler: h())
             self.add_action(action)
@@ -215,6 +233,7 @@ class Application(Adw.Application):
                 config[key] = values[r.get_selected()]
                 if apply:
                     window.apply_settings()
+
             row.connect("notify::selected", changed)
 
         def switch(row_id, key, apply=True):
@@ -227,38 +246,55 @@ class Application(Adw.Application):
                     window.weather.refresh()
                 if apply:
                     window.apply_settings()
+
             row.connect("notify::active", changed)
             return row
 
-        combo("default_reminder", "default-reminder",
-              [(_("None"), -1)] + [(_(label), value) for label, value in REMINDER_CHOICES],
-              apply=False)
-        combo("default_duration", "default-duration",
-              [(_("15 minutes"), 15), (_("30 minutes"), 30), (_("45 minutes"), 45),
-               (_("1 hour"), 60), (_("90 minutes"), 90), (_("2 hours"), 120)], apply=False)
-        combo("first_weekday", "first-weekday",
-              [(_("Use the system setting"), -1), (_("Sunday"), 6), (_("Monday"), 0),
-               (_("Saturday"), 5)])
+        combo(
+            "default_reminder",
+            "default-reminder",
+            [(_("None"), -1)] + [(_(label), value) for label, value in REMINDER_CHOICES],
+            apply=False,
+        )
+        combo(
+            "default_duration",
+            "default-duration",
+            [
+                (_("15 minutes"), 15),
+                (_("30 minutes"), 30),
+                (_("45 minutes"), 45),
+                (_("1 hour"), 60),
+                (_("90 minutes"), 90),
+                (_("2 hours"), 120),
+            ],
+            apply=False,
+        )
+        combo(
+            "first_weekday",
+            "first-weekday",
+            [(_("Use the system setting"), -1), (_("Sunday"), 6), (_("Monday"), 0), (_("Saturday"), 5)],
+        )
         combo("week_span", "week-span", [(_("A full week"), 7), (_("4 days"), 4), (_("3 days"), 3)])
         switch("hide_weekends", "hide-weekends")
         switch("week_numbers", "week-numbers")
         zones = [(_("None"), "")] + [(ical.zone_label(z), z) for z in ical.all_tzids()]
         combo("second_timezone", "second-timezone", zones)
-        get("second_timezone").set_expression(
-            Gtk.PropertyExpression.new(Gtk.StringObject, None, "string"))
+        get("second_timezone").set_expression(Gtk.PropertyExpression.new(Gtk.StringObject, None, "string"))
         shade = switch("shade_work_hours", "shade-work-hours")
         hours = [(fmt_hour(h) if h < 24 else fmt_hour(0), h) for h in range(25)]
         combo("work_start", "work-start", hours[:24])
         combo("work_end", "work-end", hours[1:])
         for row_id in ("work_start", "work_end"):
-            shade.bind_property("active", get(row_id), "sensitive",
-                                GObject.BindingFlags.SYNC_CREATE)
+            shade.bind_property("active", get(row_id), "sensitive", GObject.BindingFlags.SYNC_CREATE)
 
         online = switch("online", "online")
         show_weather = switch("show_weather", "weather")
         place_row = get("weather_place")
-        combo("temperature_unit", "temperature-unit",
-              [(_("From the region"), "auto"), (_("Celsius (°C)"), "c"), (_("Fahrenheit (°F)"), "f")])
+        combo(
+            "temperature_unit",
+            "temperature-unit",
+            [(_("From the region"), "auto"), (_("Celsius (°C)"), "c"), (_("Fahrenheit (°F)"), "f")],
+        )
         for row in (show_weather, place_row, get("temperature_unit")):
             online.bind_property("active", row, "sensitive", GObject.BindingFlags.SYNC_CREATE)
         place = config["weather-place"]
@@ -267,8 +303,9 @@ class Application(Adw.Application):
             config["weather-place"] = {"name": p.label, "lat": p.lat, "lon": p.lon}
             window.weather.refresh()
 
-        search = PlaceSearch(place_row, picked, near=lambda: places.home(config),
-                             enabled=lambda: config["online"])
+        search = PlaceSearch(
+            place_row, picked, near=lambda: places.home(config), enabled=lambda: config["online"]
+        )
         search.set_text(place["name"] if place else "")
 
         background = get("run_in_background")

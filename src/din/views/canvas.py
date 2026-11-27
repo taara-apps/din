@@ -103,8 +103,11 @@ class Canvas(Gtk.Overlay):
         while child := layer.get_first_child():
             layer.remove(child)
         for label, (x, y, w, h), items in groups:
-            group = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, can_target=False,
-                            accessible_role=Gtk.AccessibleRole.LIST)
+            group = Gtk.Box(
+                orientation=Gtk.Orientation.VERTICAL,
+                can_target=False,
+                accessible_role=Gtk.AccessibleRole.LIST,
+            )
             group.update_property([Gtk.AccessibleProperty.LABEL], [label])
             group.set_size_request(max(w, 1), max(h, 1))
             for text in items:
@@ -163,8 +166,9 @@ class Canvas(Gtk.Overlay):
             gx, gy, w, h = m.grab
             # With the times it will get, unless it's changing between all-day and timed.
             copy = m.preview() if m.has_target and not m.crossed else m.occ
-            self.host.drag_layer.show(self, copy, x - gx, y - min(gy, MAX_COPY_HEIGHT / 2),
-                                      w, min(h, MAX_COPY_HEIGHT))
+            self.host.drag_layer.show(
+                self, copy, x - gx, y - min(gy, MAX_COPY_HEIGHT / 2), w, min(h, MAX_COPY_HEIGHT)
+            )
         else:
             self.host.drag_layer.hide()
 
@@ -196,9 +200,16 @@ class Canvas(Gtk.Overlay):
         if keyval == Gdk.KEY_space:
             self.host.cycle_selection(-1 if state & Gdk.ModifierType.SHIFT_MASK else 1)
             return True
-        moves = {Gdk.KEY_Left: "left", Gdk.KEY_Right: "right", Gdk.KEY_Up: "up",
-                 Gdk.KEY_Down: "down", Gdk.KEY_KP_Left: "left", Gdk.KEY_KP_Right: "right",
-                 Gdk.KEY_KP_Up: "up", Gdk.KEY_KP_Down: "down"}
+        moves = {
+            Gdk.KEY_Left: "left",
+            Gdk.KEY_Right: "right",
+            Gdk.KEY_Up: "up",
+            Gdk.KEY_Down: "down",
+            Gdk.KEY_KP_Left: "left",
+            Gdk.KEY_KP_Right: "right",
+            Gdk.KEY_KP_Up: "up",
+            Gdk.KEY_KP_Down: "down",
+        }
         if keyval in moves:
             self.on_move(moves[keyval])
             return True

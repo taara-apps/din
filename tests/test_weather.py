@@ -15,13 +15,22 @@ def celsius():
     yield
     weather.set_unit("auto")
 
+
 DATA = {
     "utc_offset_seconds": 3600,
     "current": {"temperature_2m": 13.6, "weather_code": 1, "is_day": 0},
-    "hourly": {"time": ["2026-09-27T14:00", "2026-09-27T15:00"], "temperature_2m": [18.4, 17.9],
-               "weather_code": [2, 61], "is_day": [1, 1]},
-    "daily": {"time": ["2026-09-27"], "weather_code": [61], "temperature_2m_max": [19.2],
-              "temperature_2m_min": [9.8]},
+    "hourly": {
+        "time": ["2026-09-27T14:00", "2026-09-27T15:00"],
+        "temperature_2m": [18.4, 17.9],
+        "weather_code": [2, 61],
+        "is_day": [1, 1],
+    },
+    "daily": {
+        "time": ["2026-09-27"],
+        "weather_code": [61],
+        "temperature_2m_max": [19.2],
+        "temperature_2m_min": [9.8],
+    },
 }
 
 

@@ -25,38 +25,46 @@ def _add_months(d: date, months: int) -> date:
 
 
 class MiniCalendar(Gtk.Box):
-    def __init__(self, on_pick: Callable[[date], None],
-                 marks: Callable[[date, date], set[date]]):
+    def __init__(self, on_pick: Callable[[date], None], marks: Callable[[date, date], set[date]]):
         """on_pick: a day was clicked. marks(first, last): the days with events."""
-        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6,
-                         css_classes=["mini-calendar"])
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6, css_classes=["mini-calendar"])
         self.update_property([Gtk.AccessibleProperty.LABEL], [_("Calendar")])
         self._on_pick, self._marks = on_pick, marks
         self._selected = date.today()
         self._shown = self._selected.replace(day=1)  # the month on display
 
         header = Gtk.Box(css_classes=["header"])
-        self._month = self._switcher(header, _("Previous Month"), _("Next Month"),
-                                     lambda step: self._move(step), width=9)
+        self._month = self._switcher(
+            header, _("Previous Month"), _("Next Month"), lambda step: self._move(step), width=9
+        )
         header.append(Gtk.Box(hexpand=True))
-        self._year = self._switcher(header, _("Previous Year"), _("Next Year"),
-                                    lambda step: self._move(12 * step), width=4)
+        self._year = self._switcher(
+            header, _("Previous Year"), _("Next Year"), lambda step: self._move(12 * step), width=4
+        )
         self.append(header)
         self._rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         self.append(self._rows)
         self.rebuild()
 
-    def _switcher(self, header: Gtk.Box, previous: str, following: str,
-                  move: Callable[[int], None], width: int) -> Gtk.Label:
+    def _switcher(
+        self, header: Gtk.Box, previous: str, following: str, move: Callable[[int], None], width: int
+    ) -> Gtk.Label:
         """◂ label ▸, like GTK's own calendar."""
-        for icon, tooltip, step in (("pan-start-symbolic", previous, -1), (None, None, 0),
-                                    ("pan-end-symbolic", following, 1)):
+        for icon, tooltip, step in (
+            ("pan-start-symbolic", previous, -1),
+            (None, None, 0),
+            ("pan-end-symbolic", following, 1),
+        ):
             if icon is None:
                 label = Gtk.Label(width_chars=width, css_classes=["heading"])
                 header.append(label)
                 continue
-            button = Gtk.Button(icon_name=icon, tooltip_text=tooltip, valign=Gtk.Align.CENTER,
-                                css_classes=["flat", "circular"])
+            button = Gtk.Button(
+                icon_name=icon,
+                tooltip_text=tooltip,
+                valign=Gtk.Align.CENTER,
+                css_classes=["flat", "circular"],
+            )
             button.connect("clicked", lambda _b, s=step: move(s))
             header.append(button)
         return label
@@ -117,16 +125,18 @@ class MiniCalendar(Gtk.Box):
             self._build()
         self._month.set_label(first.strftime("%B"))
         self._year.set_label(str(first.year))
-        for label, d in zip(self._names, days[:7]):  # one letter each, in the locale's language and order
+        for label, d in zip(
+            self._names, days[:7], strict=False
+        ):  # one letter each, in the locale's language and order
             label.set_label(d.strftime("%a")[:1].upper())
             label.update_property([Gtk.AccessibleProperty.LABEL], [d.strftime("%A")])
         for w, (row, number, buttons) in enumerate(self._weeks):
-            week = days[7 * w:7 * w + 7]
+            week = days[7 * w : 7 * w + 7]
             (row.add_css_class if self._selected in week else row.remove_css_class)("selected")
             n = row_week_number(week[0])
             number.set_label(str(n))
             number.update_property([Gtk.AccessibleProperty.LABEL], [_("Week {n}").format(n=n)])
-            for button, d in zip(buttons, week):
+            for button, d in zip(buttons, week, strict=False):
                 self._show_day(button, d, d in marked, today)
 
     def _show_day(self, button: Gtk.Button, d: date, has_events: bool, today: date) -> None:

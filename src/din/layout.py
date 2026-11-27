@@ -89,8 +89,11 @@ class DragState:
 
     @property
     def changed(self) -> bool:
-        return self.active and self.has_target and (
-            self.crossed or (self.start, self.end) != (self.occ.start, self.occ.end))
+        return (
+            self.active
+            and self.has_target
+            and (self.crossed or (self.start, self.end) != (self.occ.start, self.occ.end))
+        )
 
     def preview(self) -> Occurrence:
         return Occurrence(self.occ.event, self.start, self.end, color=self.occ.color)

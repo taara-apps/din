@@ -11,10 +11,10 @@ import json
 import os
 import re
 import time as clock
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
-from typing import Callable
 
 from gi.repository import Gio, GLib
 
@@ -29,39 +29,87 @@ LOOK_AHEAD = timedelta(days=14)  # how far ahead events' places are checked for 
 RETRY_S = 300  # a lookup that failed (offline, say) is tried again after this
 KEEP_S = {"found": 30 * 86400, "details": 7 * 86400}  # how long answers are remembered on disk
 # Locations that aren't places to look up (checked in lowercase, without punctuation).
-NOT_PLACES = {"home", "office", "work", "the office", "my office", "online", "remote", "virtual", "zoom",
-              "teams", "microsoft teams", "google meet", "meet", "skype", "webex", "discord", "slack",
-              "phone", "call", "phone call", "video call", "tbd", "tba", "n a", "here", "my place"}
+NOT_PLACES = {
+    "home",
+    "office",
+    "work",
+    "the office",
+    "my office",
+    "online",
+    "remote",
+    "virtual",
+    "zoom",
+    "teams",
+    "microsoft teams",
+    "google meet",
+    "meet",
+    "skype",
+    "webex",
+    "discord",
+    "slack",
+    "phone",
+    "call",
+    "phone call",
+    "video call",
+    "tbd",
+    "tba",
+    "n a",
+    "here",
+    "my place",
+}
 # Kinds of places that have opening hours worth showing.
 ESTABLISHMENTS = {"amenity", "shop", "tourism", "leisure", "office", "craft", "healthcare", "club"}
 # Countries that write the house number after the street name.
 NUMBER_AFTER = set("AT BE BR CH CL CZ DE DK EE ES FI HR IT LT LV MX NL NO PL PT RO RS SE SI SK TR".split())
 KINDS = {  # (OpenStreetMap key, value): what kind of place it is
-    ("amenity", "cafe"): N_("Café"), ("amenity", "restaurant"): N_("Restaurant"),
-    ("amenity", "fast_food"): N_("Fast food"), ("amenity", "bar"): N_("Bar"), ("amenity", "pub"): N_("Pub"),
-    ("amenity", "ice_cream"): N_("Ice cream shop"), ("amenity", "bank"): N_("Bank"),
-    ("amenity", "pharmacy"): N_("Pharmacy"), ("amenity", "library"): N_("Library"),
-    ("amenity", "cinema"): N_("Cinema"), ("amenity", "theatre"): N_("Theater"),
-    ("amenity", "hospital"): N_("Hospital"), ("amenity", "clinic"): N_("Clinic"),
-    ("amenity", "dentist"): N_("Dentist"), ("amenity", "doctors"): N_("Doctor’s office"),
-    ("amenity", "post_office"): N_("Post office"), ("amenity", "fuel"): N_("Gas station"),
+    ("amenity", "cafe"): N_("Café"),
+    ("amenity", "restaurant"): N_("Restaurant"),
+    ("amenity", "fast_food"): N_("Fast food"),
+    ("amenity", "bar"): N_("Bar"),
+    ("amenity", "pub"): N_("Pub"),
+    ("amenity", "ice_cream"): N_("Ice cream shop"),
+    ("amenity", "bank"): N_("Bank"),
+    ("amenity", "pharmacy"): N_("Pharmacy"),
+    ("amenity", "library"): N_("Library"),
+    ("amenity", "cinema"): N_("Cinema"),
+    ("amenity", "theatre"): N_("Theater"),
+    ("amenity", "hospital"): N_("Hospital"),
+    ("amenity", "clinic"): N_("Clinic"),
+    ("amenity", "dentist"): N_("Dentist"),
+    ("amenity", "doctors"): N_("Doctor’s office"),
+    ("amenity", "post_office"): N_("Post office"),
+    ("amenity", "fuel"): N_("Gas station"),
     ("amenity", "community_centre"): N_("Community center"),
-    ("shop", "supermarket"): N_("Supermarket"), ("shop", "convenience"): N_("Convenience store"),
-    ("shop", "bakery"): N_("Bakery"), ("shop", "mall"): N_("Shopping mall"),
-    ("shop", "clothes"): N_("Clothing store"), ("shop", "hairdresser"): N_("Hairdresser"),
-    ("tourism", "museum"): N_("Museum"), ("tourism", "hotel"): N_("Hotel"),
-    ("tourism", "gallery"): N_("Gallery"), ("tourism", "attraction"): N_("Attraction"),
-    ("tourism", "zoo"): N_("Zoo"), ("leisure", "fitness_centre"): N_("Gym"),
-    ("leisure", "sports_centre"): N_("Sports center"), ("leisure", "park"): N_("Park"),
+    ("shop", "supermarket"): N_("Supermarket"),
+    ("shop", "convenience"): N_("Convenience store"),
+    ("shop", "bakery"): N_("Bakery"),
+    ("shop", "mall"): N_("Shopping mall"),
+    ("shop", "clothes"): N_("Clothing store"),
+    ("shop", "hairdresser"): N_("Hairdresser"),
+    ("tourism", "museum"): N_("Museum"),
+    ("tourism", "hotel"): N_("Hotel"),
+    ("tourism", "gallery"): N_("Gallery"),
+    ("tourism", "attraction"): N_("Attraction"),
+    ("tourism", "zoo"): N_("Zoo"),
+    ("leisure", "fitness_centre"): N_("Gym"),
+    ("leisure", "sports_centre"): N_("Sports center"),
+    ("leisure", "park"): N_("Park"),
     ("leisure", "swimming_pool"): N_("Swimming pool"),
 }
-KEY_KINDS = {"amenity": N_("Place"), "shop": N_("Shop"), "tourism": N_("Tourist spot"),
-             "leisure": N_("Leisure"), "office": N_("Office"), "craft": N_("Workshop"),
-             "healthcare": N_("Health care"), "club": N_("Club")}
+KEY_KINDS = {
+    "amenity": N_("Place"),
+    "shop": N_("Shop"),
+    "tourism": N_("Tourist spot"),
+    "leisure": N_("Leisure"),
+    "office": N_("Office"),
+    "craft": N_("Workshop"),
+    "healthcare": N_("Health care"),
+    "club": N_("Club"),
+}
 
 
 def kind_label(key: str, value: str) -> str:
-    """"Café", "Supermarket"… or "" if it isn't a kind of business."""
+    """ "Café", "Supermarket"… or "" if it isn't a kind of business."""
     label = KINDS.get((key, value)) or KEY_KINDS.get(key)
     return _(label) if label else ""
 
@@ -125,8 +173,13 @@ def home(config) -> tuple[float, float] | None:
     return None
 
 
-def search(text: str, near: tuple[float, float] | None, done: Callable[[list[Place] | None], None],
-           cancellable: Gio.Cancellable | None = None, limit: int = 6) -> None:
+def search(
+    text: str,
+    near: tuple[float, float] | None,
+    done: Callable[[list[Place] | None], None],
+    cancellable: Gio.Cancellable | None = None,
+    limit: int = 6,
+) -> None:
     """Places matching text, closest to near first (if given); None if the search failed."""
     params = {"q": text, "limit": limit, "lang": _language()}
     if near:
@@ -151,8 +204,13 @@ def _words(text: str) -> str:
 def worth_looking_up(text: str) -> bool:
     """Could this location be a place on a map? Not "Zoom", a link or a phone number."""
     words = _words(text)
-    return (len(words) >= 3 and words not in NOT_PLACES and "://" not in text and "www." not in text
-            and not re.fullmatch(r"[\d\s+()\-.]+", text.strip()))
+    return (
+        len(words) >= 3
+        and words not in NOT_PLACES
+        and "://" not in text
+        and "www." not in text
+        and not re.fullmatch(r"[\d\s+()\-.]+", text.strip())
+    )
 
 
 def names_match(text: str, place: Place) -> bool:
@@ -213,9 +271,13 @@ def _remember(kind: str, key: str) -> None:
 def _save_cache() -> bool:
     global _save_timer
     _save_timer = 0
-    data = {kind: {key: [_saved_at.get(f"{kind} {key}", clock.time()), asdict(value) if value else None]
-                   for key, value in table.items()}
-            for kind, table in (("found", _found), ("details", _details))}
+    data = {
+        kind: {
+            key: [_saved_at.get(f"{kind} {key}", clock.time()), asdict(value) if value else None]
+            for key, value in table.items()
+        }
+        for kind, table in (("found", _found), ("details", _details))
+    }
     path = _cache_path()
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -257,7 +319,7 @@ class PlaceDetails:
 
     @property
     def summary(self) -> str:
-        """"Café · 12 Main Street, Montreal"."""
+        """ "Café · 12 Main Street, Montreal"."""
         return " · ".join(part for part in (self.kind, self.address) if part)
 
 
@@ -267,8 +329,12 @@ def parse_details(data: dict) -> PlaceDetails:
     street = " ".join(part for part in (a.get("house_number"), a.get("road")) if part)
     city = a.get("city") or a.get("town") or a.get("village") or a.get("suburb")
     address = ", ".join(part for part in (street, city) if part)
-    return PlaceDetails(data.get("name") or "", kind_label(data.get("category", ""), data.get("type", "")),
-                        address, (data.get("extratags") or {}).get("opening_hours"))
+    return PlaceDetails(
+        data.get("name") or "",
+        kind_label(data.get("category", ""), data.get("type", "")),
+        address,
+        (data.get("extratags") or {}).get("opening_hours"),
+    )
 
 
 _details_queue: list[tuple[str, list[Callable[[PlaceDetails | None], None]]]] = []
@@ -310,8 +376,9 @@ def _next_details() -> bool:
             callback(found)
         _next_details()
 
-    online.get_json(DETAILS_URL, {"osm_ids": osm, "format": "jsonv2", "extratags": 1,
-                                  "addressdetails": 1}, answered)
+    online.get_json(
+        DETAILS_URL, {"osm_ids": osm, "format": "jsonv2", "extratags": 1, "addressdetails": 1}, answered
+    )
     return GLib.SOURCE_REMOVE
 
 
@@ -334,10 +401,15 @@ class PlaceChecker:
         return True
 
     def warning(self, occ) -> str | None:
-        """"Closed at 9:00 PM"… for an event, if its place won't be open (and it's known)."""
+        """ "Closed at 9:00 PM"… for an event, if its place won't be open (and it's known)."""
         ev, now = occ.event, datetime.now()
-        if (not self.config["online"] or not ev.location.strip() or occ.is_banner or occ.end < now
-                or occ.start > now + LOOK_AHEAD):
+        if (
+            not self.config["online"]
+            or not ev.location.strip()
+            or occ.is_banner
+            or occ.end < now
+            or occ.start > now + LOOK_AHEAD
+        ):
             return None
         osm = ev.place or self._match(ev.location)
         if not osm:
@@ -456,8 +528,11 @@ class OpeningHours:
     def _closing(self, e: datetime) -> datetime:
         """When it really closes, if the next opening starts right as this one ends (24/7, say)."""
         for _day in range(8):
-            follow = [s2e for s2e in self.spans(e.date()) + self.spans(e.date() + timedelta(days=1))
-                      if s2e[0] == e and s2e[1] > e]
+            follow = [
+                s2e
+                for s2e in self.spans(e.date()) + self.spans(e.date() + timedelta(days=1))
+                if s2e[0] == e and s2e[1] > e
+            ]
             if not follow:
                 break
             e = max(end for _s, end in follow)
@@ -474,5 +549,6 @@ class OpeningHours:
         later = [s for s, _e in self.spans(start.date()) if s > start]
         if later:
             return False, _("Closed at {time}, opens at {opens}").format(
-                time=fmt_time(start), opens=fmt_time(min(later)))
+                time=fmt_time(start), opens=fmt_time(min(later))
+            )
         return False, _("Closed at {time}").format(time=fmt_time(start))

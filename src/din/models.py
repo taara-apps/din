@@ -5,9 +5,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
-from typing import Any, Iterator
+from typing import Any
 
 from .i18n import N_
 
@@ -152,10 +153,23 @@ class Event:
         return me.reply if me is not None and not self.organized_by(email) else None
 
     def same_rule(self, other: Event) -> bool:
-        return (self.freq, self.interval, sorted(self.byday), self.bymonthday, self.count,
-                self.until, self.rrule_extra) == (
-            other.freq, other.interval, sorted(other.byday), other.bymonthday, other.count,
-            other.until, other.rrule_extra)
+        return (
+            self.freq,
+            self.interval,
+            sorted(self.byday),
+            self.bymonthday,
+            self.count,
+            self.until,
+            self.rrule_extra,
+        ) == (
+            other.freq,
+            other.interval,
+            sorted(other.byday),
+            other.bymonthday,
+            other.count,
+            other.until,
+            other.rrule_extra,
+        )
 
 
 @dataclass
@@ -215,6 +229,5 @@ def overlaps(start: datetime, end: datetime, range_start: datetime, range_end: d
 
 
 def sort_occurrences(occs: list[Occurrence]) -> list[Occurrence]:
-    occs.sort(key=lambda o: (not o.is_banner, o.start, -(o.end - o.start).total_seconds(),
-                             o.event.title))
+    occs.sort(key=lambda o: (not o.is_banner, o.start, -(o.end - o.start).total_seconds(), o.event.title))
     return occs

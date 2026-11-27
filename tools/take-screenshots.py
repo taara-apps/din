@@ -4,9 +4,10 @@
 """Takes the website's screenshots (docs/images/*-light.webp and *-dark.webp).
 
 Din draws itself into images inside a headless GNOME compositor, so nothing
-shows on your screen and nothing on your desktop is recorded. It runs against a private, throwaway calendar service filled with a
-sample week, with settings kept in memory and a made-up forecast, so your own
-calendars, settings and location never appear and nothing goes online.
+shows on your screen and nothing on your desktop is recorded. It runs against
+a private, throwaway calendar service filled with a sample week, with settings
+kept in memory and a made-up forecast, so your own calendars, settings and
+location never appear and nothing goes online.
 
     uv run tools/take-screenshots.py            # all of them
     uv run tools/take-screenshots.py week day   # some of them
@@ -26,48 +27,73 @@ OUT = ROOT / "docs" / "images"
 if not os.environ.get("DIN_SCREENSHOTS"):
     # Start again inside a private D-Bus session with throwaway folders.
     tmp = tempfile.mkdtemp(prefix="din-screenshots-")
-    env = dict(os.environ, DIN_SCREENSHOTS="1", GSETTINGS_BACKEND="memory", GTK_A11Y="none",
-               GDK_DEBUG="no-portals", ADW_DISABLE_PORTAL="1", LANGUAGE="en", LC_ALL="en_US.UTF-8",
-               XDG_CONFIG_HOME=f"{tmp}/config", XDG_DATA_HOME=f"{tmp}/data",
-               XDG_CACHE_HOME=f"{tmp}/cache", XDG_STATE_HOME=f"{tmp}/state",
-               PYTHONPATH=str(ROOT / "src"))
+    env = dict(
+        os.environ,
+        DIN_SCREENSHOTS="1",
+        GSETTINGS_BACKEND="memory",
+        GTK_A11Y="none",
+        GDK_DEBUG="no-portals",
+        ADW_DISABLE_PORTAL="1",
+        LANGUAGE="en",
+        LC_ALL="en_US.UTF-8",
+        XDG_CONFIG_HOME=f"{tmp}/config",
+        XDG_DATA_HOME=f"{tmp}/data",
+        XDG_CACHE_HOME=f"{tmp}/cache",
+        XDG_STATE_HOME=f"{tmp}/state",
+        PYTHONPATH=str(ROOT / "src"),
+    )
     for name in ("DISPLAY", "WAYLAND_DISPLAY"):
         env.pop(name, None)
     # A private D-Bus session and a headless GNOME compositor with its own virtual
     # monitor: nothing shows on your screen, and your desktop isn't involved.
-    os.execvpe("dbus-run-session", [
-        "dbus-run-session", "--", "mutter", "--headless", "--no-x11",
-        f"--wayland-display=din-screenshots-{os.getpid()}", "--virtual-monitor", "1600x1000",
-        "--", sys.executable, *sys.argv], env)
+    os.execvpe(
+        "dbus-run-session",
+        [
+            "dbus-run-session",
+            "--",
+            "mutter",
+            "--headless",
+            "--no-x11",
+            f"--wayland-display=din-screenshots-{os.getpid()}",
+            "--virtual-monitor",
+            "1600x1000",
+            "--",
+            sys.executable,
+            *sys.argv,
+        ],
+        env,
+    )
 
-from datetime import date, datetime, time, timedelta  # noqa: E402
+from datetime import date, datetime, time, timedelta
 
-import gi  # noqa: E402
+import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 gi.require_version("GdkPixbuf", "2.0")
 gi.require_version("Graphene", "1.0")
-from gi.repository import Adw, GdkPixbuf, Gio, GLib, Graphene, Gtk  # noqa: E402
+from types import SimpleNamespace
 
-from din.application import Application  # noqa: E402
-from din.draw import week_start  # noqa: E402
-from din.models import Event, Freq, Task  # noqa: E402
-from types import SimpleNamespace  # noqa: E402
+from gi.repository import Adw, GdkPixbuf, Gio, GLib, Graphene, Gtk
 
-from din import online, places, weather  # noqa: E402
-from din.places import PlaceDetails  # noqa: E402
-from din.weather import Conditions, WeatherService  # noqa: E402
+from din import online, places, weather
+from din.application import Application
+from din.draw import week_start
+from din.models import Event, Freq, Task
+from din.places import PlaceDetails
+from din.weather import Conditions, WeatherService
 
 # Nothing goes online: every web request fails, and the lookups the screenshots
 # show (the forecast, a place's opening hours) get made-up answers instead.
 online.get_json = lambda url, params, done, *args, **kwargs: GLib.idle_add(lambda: done(None))
 WeatherService.enabled = property(lambda self: True)
 GALLERY = SimpleNamespace(name="Art Gallery of Ontario", geo=(43.6536, -79.3925), osm="W29011574")
-places.details = lambda osm, done: done(PlaceDetails(
-    GALLERY.name, "Art gallery", "317 Dundas Street West, Toronto", "Mo-Su 10:30-21:00"))
-weather.forecast = lambda lat, lon, done: done(SimpleNamespace(
-    days={}, at=lambda when: Conditions(2, 14, day=False)))
+places.details = lambda osm, done: done(
+    PlaceDetails(GALLERY.name, "Art gallery", "317 Dundas Street West, Toronto", "Mo-Su 10:30-21:00")
+)
+weather.forecast = lambda lat, lon, done: done(
+    SimpleNamespace(days={}, at=lambda when: Conditions(2, 14, day=False))
+)
 
 # -- the sample week -------------------------------------------------------------
 
@@ -77,6 +103,7 @@ WEEKDAYS = [(d, 0) for d in range(5)]  # Monday to Friday
 
 def sample_events(first: date) -> list[tuple[str, Event]]:
     """first: the first day of this week. Days count from it."""
+
     def at(day: int, hour: int, minute: int = 0) -> datetime:
         return datetime.combine(first + timedelta(days=day), time(hour, minute))
 
@@ -93,8 +120,9 @@ def sample_events(first: date) -> list[tuple[str, Event]]:
     return [
         timed("Work", "Team standup", m(0), (9, 0), (9, 15), freq=Freq.WEEKLY, byday=WEEKDAYS),
         timed("Work", "Design review", m(0), (10, 30), (12, 0), location="Room 4"),
-        timed("Personal", "Lunch with Sam", m(0), (12, 30), (13, 30), location="Café Luna",
-              travel_minutes=15),
+        timed(
+            "Personal", "Lunch with Sam", m(0), (12, 30), (13, 30), location="Café Luna", travel_minutes=15
+        ),
         timed("Personal", "Dentist", m(1), (8, 0), (8, 45)),
         timed("Work", "Quarterly planning", m(1), (14, 0), (15, 30), location="Main office"),
         timed("Work", "1:1 with Alex", m(2), (11, 0), (12, 0)),
@@ -104,8 +132,16 @@ def sample_events(first: date) -> list[tuple[str, Event]]:
         timed("Work", "Team lunch", m(4), (12, 0), (13, 15), location="Noodle bar"),
         timed("Family", "Farmers market", m(5), (9, 30), (11, 30)),
         # Tomorrow, so it's still to come and the editor looks the place up.
-        timed("Personal", "Evening at the gallery", tomorrow, (19, 0), (22, 0), location=GALLERY.name,
-              geo=GALLERY.geo, place=GALLERY.osm),
+        timed(
+            "Personal",
+            "Evening at the gallery",
+            tomorrow,
+            (19, 0),
+            (22, 0),
+            location=GALLERY.name,
+            geo=GALLERY.geo,
+            place=GALLERY.osm,
+        ),
         timed("Family", "Mia’s birthday party", m(5), (15, 0), (18, 0), location="Home"),
         timed("Fitness", "Morning run", m(6) if m(6) < 7 else m(6) - 7, (8, 0), (9, 0), freq=Freq.WEEKLY),
         timed("Personal", "Book club", m(3) + 7, (19, 0), (21, 0), freq=Freq.WEEKLY, interval=2),
@@ -140,16 +176,19 @@ def seed(app) -> None:
     tasks = backend.add_local_calendar("To Do", "#3584e4", kind="tasks")
     backend.connect_calendar_sync(tasks)
     for title, days in SAMPLE_TASKS:
-        backend.plan_create_task(tasks, Task(title=title, due=date.today() + timedelta(days=days),
-                                             list=tasks))()
+        backend.plan_create_task(
+            tasks, Task(title=title, due=date.today() + timedelta(days=days), list=tasks)
+        )()
     window.config["default-calendar"] = uids["Work"]
     window.config["online"] = False  # no place or weather lookups
     window.config["world-clocks"] = ["Asia/Kolkata", "Europe/London"]
     window.config["dock"] = ["calendars", "next-event", "weather"]
+
     # A made-up forecast: nothing is looked up online.
     def day(d: date) -> Conditions:
         code, high, low = FORECAST[d.toordinal() % len(FORECAST)]
         return Conditions(code, high, low)
+
     window.weather.day = day
     window.weather.now = lambda: Conditions(1, 18)
     window.weather.emit("changed")
@@ -158,6 +197,7 @@ def seed(app) -> None:
 
 
 # -- the shots ---------------------------------------------------------------------
+
 
 def scroll_to_morning(w) -> None:
     """Start the day and week views at 7 AM, as Din does on screen. (It scrolls on
@@ -173,11 +213,13 @@ def scroll_to_morning(w) -> None:
 
 def show_view(name, monday: bool = False):
     """monday: show this week's Monday (a full day) rather than today."""
+
     def go(w):
         w.stack.set_visible_child_name(name)
         today = date.today()
         w.go_to(today - timedelta(days=today.weekday()) if monday else today)
         GLib.timeout_add(300, lambda: scroll_to_morning(w))  # once laid out
+
     return go
 
 
@@ -191,8 +233,11 @@ def edit(w):
     show_view("week")(w)
     w.config["online"] = True  # the lookups are made up (above)
     now = datetime.now()
-    occ = next(o for o in w.backend.occurrences(now, now + timedelta(days=3))
-               if o.event.title == "Evening at the gallery")
+    occ = next(
+        o
+        for o in w.backend.occurrences(now, now + timedelta(days=3))
+        if o.event.title == "Evening at the gallery"
+    )
     w.edit_occurrence(occ)
 
 
@@ -202,8 +247,14 @@ def copy_drag(w):
     grid = w.views["week"].grid
 
     def drag():  # once the week has been drawn, so its events can be found
-        hit = next((item for item in grid._hits.items
-                    if item[4] == "occ" and item[5][0].event.title == "Design review"), None)
+        hit = next(
+            (
+                item
+                for item in grid._hits.items
+                if item[4] == "occ" and item[5][0].event.title == "Design review"
+            ),
+            None,
+        )
         scrolled = w.views["week"].scroller.get_vadjustment().get_value() > 0
         if hit is None or not scrolled:
             return GLib.SOURCE_CONTINUE
@@ -286,7 +337,8 @@ def main() -> None:
             return GLib.SOURCE_REMOVE
         style, name = queue.pop(0)
         Adw.StyleManager.get_default().set_color_scheme(
-            Adw.ColorScheme.FORCE_DARK if style == "dark" else Adw.ColorScheme.FORCE_LIGHT)
+            Adw.ColorScheme.FORCE_DARK if style == "dark" else Adw.ColorScheme.FORCE_LIGHT
+        )
         width, height, setup, crop = SHOTS[name]
         reset(w)
         # A window shown again takes its default size; resizing a shown one may not.
@@ -346,6 +398,7 @@ def main() -> None:
             seed(app)
             GLib.timeout_add(3000, step)
             return GLib.SOURCE_REMOVE
+
         GLib.idle_add(go)
 
     app.connect("activate", started)

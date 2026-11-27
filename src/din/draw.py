@@ -16,11 +16,11 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 gi.require_version("PangoCairo", "1.0")
 gi.require_version("GdkPixbuf", "2.0")
-import cairo  # noqa: E402
-from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango, PangoCairo  # noqa: E402
+import cairo
+from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango, PangoCairo
 
-from .desktop import IN_FLATPAK, PORTAL  # noqa: E402
-from .i18n import _, ngettext, pgettext  # noqa: E402
+from .desktop import IN_FLATPAK, PORTAL
+from .i18n import _, ngettext, pgettext
 
 # -- locale & clock ----------------------------------------------------------
 
@@ -55,8 +55,16 @@ def _watch_portal_clock(clock: dict) -> None:
     namespace, key = "org.gnome.desktop.interface", "clock-format"
     try:
         bus = Gio.bus_get_sync(Gio.BusType.SESSION)
-        reply = bus.call_sync(*PORTAL, "org.freedesktop.portal.Settings", "Read",
-                              GLib.Variant("(ss)", (namespace, key)), None, Gio.DBusCallFlags.NONE, 1000, None)
+        reply = bus.call_sync(
+            *PORTAL,
+            "org.freedesktop.portal.Settings",
+            "Read",
+            GLib.Variant("(ss)", (namespace, key)),
+            None,
+            Gio.DBusCallFlags.NONE,
+            1000,
+            None,
+        )
     except GLib.Error:
         return
     value = reply.unpack()[0]
@@ -67,8 +75,15 @@ def _watch_portal_clock(clock: dict) -> None:
         if ns == namespace and name == key:
             clock["12h"] = new == "12h"
 
-    bus.signal_subscribe(PORTAL[0], "org.freedesktop.portal.Settings", "SettingChanged", PORTAL[1],
-                         None, Gio.DBusSignalFlags.NONE, changed)
+    bus.signal_subscribe(
+        PORTAL[0],
+        "org.freedesktop.portal.Settings",
+        "SettingChanged",
+        PORTAL[1],
+        None,
+        Gio.DBusSignalFlags.NONE,
+        changed,
+    )
 
 
 def uses_12h_clock() -> bool:
@@ -121,8 +136,9 @@ def first_weekday() -> int:
 def locale_first_weekday() -> int:
     """First day of the week for the user's locale."""
     try:
-        out = subprocess.run(["locale", "week-1stday", "first_weekday"],
-                             capture_output=True, text=True, timeout=2).stdout.split()
+        out = subprocess.run(
+            ["locale", "week-1stday", "first_weekday"], capture_output=True, text=True, timeout=2
+        ).stdout.split()
         base = datetime.strptime(out[0], "%Y%m%d").date()  # a Sunday in glibc locales
         return (base + timedelta(days=int(out[1]) - 1)).weekday()
     except (OSError, ValueError, IndexError, subprocess.SubprocessError):
@@ -274,12 +290,12 @@ def vline(cr, x, y0, y1, rgba: RGB):
 
 
 LAYOUTS_KEPT = 3000  # text layouts kept per widget
-ALIGNMENTS = {"left": Pango.Alignment.LEFT, "center": Pango.Alignment.CENTER,
-              "right": Pango.Alignment.RIGHT}
+ALIGNMENTS = {"left": Pango.Alignment.LEFT, "center": Pango.Alignment.CENTER, "right": Pango.Alignment.RIGHT}
 
 
-def _layout(widget: Gtk.Widget, s: str, font: Pango.FontDescription | None,
-            width: int = -1, align: str = "left") -> Pango.Layout:
+def _layout(
+    widget: Gtk.Widget, s: str, font: Pango.FontDescription | None, width: int = -1, align: str = "left"
+) -> Pango.Layout:
     """A laid out text, reused from earlier frames when possible: laying out text
     is much slower than drawing it. Font or display changes make a new one."""
     context = widget.get_pango_context()
@@ -300,8 +316,20 @@ def _layout(widget: Gtk.Widget, s: str, font: Pango.FontDescription | None,
     return layout
 
 
-def text(cr, widget: Gtk.Widget, s: str, x, y, w, h, rgba: RGB, *,
-         font: Pango.FontDescription | None = None, align="left", valign="center"):
+def text(
+    cr,
+    widget: Gtk.Widget,
+    s: str,
+    x,
+    y,
+    w,
+    h,
+    rgba: RGB,
+    *,
+    font: Pango.FontDescription | None = None,
+    align="left",
+    valign="center",
+):
     """Draw s inside the box (x, y, w, h), ellipsized to fit."""
     if w <= 0 or h <= 0:
         return
@@ -365,8 +393,20 @@ def event_chip(cr, widget, x, y, w, h, color: str, selected: bool, radius=6) -> 
     return ink
 
 
-def event_bar(cr, widget, x, y, w, h, color: str, label: str, selected: bool,
-              font: Pango.FontDescription, radius=6, warning: bool = False):
+def event_bar(
+    cr,
+    widget,
+    x,
+    y,
+    w,
+    h,
+    color: str,
+    label: str,
+    selected: bool,
+    font: Pango.FontDescription,
+    radius=6,
+    warning: bool = False,
+):
     """An event chip with its label on one line.
     warning: a badge at the end (its place is closed then, say)."""
     ink = event_chip(cr, widget, x, y, w, h, color, selected, radius)
@@ -419,7 +459,7 @@ def _icon_shape(widget: Gtk.Widget, name: str, size: int, scale: int):
     stride = cairo.ImageSurface.format_stride_for_width(cairo.FORMAT_A8, w)
     data = bytearray(stride * h)
     for row in range(h):
-        data[row * stride:row * stride + w] = pixels[row * rowstride + 3:row * rowstride + 4 * w:4]
+        data[row * stride : row * stride + w] = pixels[row * rowstride + 3 : row * rowstride + 4 * w : 4]
     return cairo.ImageSurface.create_for_data(data, cairo.FORMAT_A8, w, h, stride), data
 
 
@@ -438,8 +478,11 @@ def focus_ring(cr, x, y, w, h, pal: Palette):
 
 def spoken_event(occ) -> str:
     """How a screen reader reads an event: "Lunch, 12:30 PM to 1:30 PM, Café Luna"."""
-    when = (_("all day") if occ.is_banner else
-            _("{start} to {end}").format(start=fmt_time(occ.start), end=fmt_time(occ.end)))
+    when = (
+        _("all day")
+        if occ.is_banner
+        else _("{start} to {end}").format(start=fmt_time(occ.start), end=fmt_time(occ.end))
+    )
     parts = [occ.event.title, when]
     if occ.event.location:
         parts.append(occ.event.location)

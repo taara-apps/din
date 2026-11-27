@@ -6,24 +6,28 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta
 from pathlib import PurePosixPath
-from typing import Callable
 from urllib.parse import unquote, urlparse
 
-from . import resources  # noqa: F401  (registers the UI templates)
-from gi.repository import Adw, GLib, Gtk  # noqa: E402
+from gi.repository import Adw, GLib, Gtk
 
-from . import ical, places, weather  # noqa: E402
-from .draw import first_weekday, fmt_time  # noqa: E402
-from .i18n import N_, _, ngettext  # noqa: E402
-from .meetings import find_meeting  # noqa: E402
-from .models import EVENT_COLORS, Attendee, Event, Freq, Reply, Scope  # noqa: E402
-from .place_search import PlaceSearch  # noqa: E402
-from .places import OpeningHours, Place  # noqa: E402
-from .resources import RESOURCE_BASE  # noqa: E402
-from .style import color_css_class  # noqa: E402
+from . import (
+    ical,
+    places,
+    resources,  # noqa: F401  (registers the UI templates)
+    weather,
+)
+from .draw import first_weekday, fmt_time
+from .i18n import N_, _, ngettext
+from .meetings import find_meeting
+from .models import EVENT_COLORS, Attendee, Event, Freq, Reply, Scope
+from .place_search import PlaceSearch
+from .places import OpeningHours, Place
+from .resources import RESOURCE_BASE
+from .style import color_css_class
 
 # Labels are marked with N_() and translated where they're shown.
 REPEAT_CHOICES = [  # label, frequency
@@ -33,9 +37,17 @@ REPEAT_CHOICES = [  # label, frequency
     (N_("Monthly"), Freq.MONTHLY),
     (N_("Yearly"), Freq.YEARLY),
 ]
-TRAVEL_CHOICES = [(N_("None"), 0), (N_("5 minutes"), 5), (N_("10 minutes"), 10),
-                  (N_("15 minutes"), 15), (N_("30 minutes"), 30), (N_("45 minutes"), 45),
-                  (N_("1 hour"), 60), (N_("1½ hours"), 90), (N_("2 hours"), 120)]
+TRAVEL_CHOICES = [
+    (N_("None"), 0),
+    (N_("5 minutes"), 5),
+    (N_("10 minutes"), 10),
+    (N_("15 minutes"), 15),
+    (N_("30 minutes"), 30),
+    (N_("45 minutes"), 45),
+    (N_("1 hour"), 60),
+    (N_("1½ hours"), 90),
+    (N_("2 hours"), 120),
+]
 STOPS_CHOICES = [N_("Never"), N_("On a date"), N_("After a number of times")]
 
 REMINDER_CHOICES = [
@@ -123,6 +135,7 @@ REPLY_TEXTS = {  # an attendee's answer: what the row says, and its icon
 def open_uri(uri: str, parent: Gtk.Widget, fallback: str | None = None) -> None:
     """Open a link in the default app; try fallback if nothing handles it. Links
     that aren't web, email, phone, map or file links ask first."""
+
     def done(launcher, result):
         try:
             launcher.launch_finish(result)
@@ -136,8 +149,10 @@ def open_uri(uri: str, parent: Gtk.Widget, fallback: str | None = None) -> None:
     if (GLib.Uri.peek_scheme(uri) or "") in SAFE_SCHEMES:
         launch()
         return
-    alert = Adw.AlertDialog(heading=_("Open This Link?"),
-                            body=_("“{link}” opens in another app. Only open links you trust.").format(link=uri))
+    alert = Adw.AlertDialog(
+        heading=_("Open This Link?"),
+        body=_("“{link}” opens in another app. Only open links you trust.").format(link=uri),
+    )
     alert.add_response("cancel", _("_Cancel"))
     alert.add_response("open", _("_Open"))
     alert.set_close_response("cancel")
@@ -146,9 +161,14 @@ def open_uri(uri: str, parent: Gtk.Widget, fallback: str | None = None) -> None:
 
 
 # "The second Tuesday": ordinals with the weekday, so languages can reorder them.
-ORDINALS = {1: N_("The first {weekday}"), 2: N_("The second {weekday}"),
-            3: N_("The third {weekday}"), 4: N_("The fourth {weekday}"),
-            5: N_("The fifth {weekday}"), -1: N_("The last {weekday}")}
+ORDINALS = {
+    1: N_("The first {weekday}"),
+    2: N_("The second {weekday}"),
+    3: N_("The third {weekday}"),
+    4: N_("The fourth {weekday}"),
+    5: N_("The fifth {weekday}"),
+    -1: N_("The last {weekday}"),
+}
 
 
 def _week_of_month(d: date) -> tuple[int, bool]:
@@ -161,8 +181,7 @@ class DateButton(Gtk.MenuButton):
     """Shows a date; opens a calendar popover to change it."""
 
     def __init__(self, d: date, on_change: Callable[[], None]):
-        super().__init__(valign=Gtk.Align.CENTER, tooltip_text=_("Choose Date"),
-                         css_classes=["flat"])
+        super().__init__(valign=Gtk.Align.CENTER, tooltip_text=_("Choose Date"), css_classes=["flat"])
         self._on_change = on_change
         self._calendar = Gtk.Calendar()
         self._calendar.connect("day-selected", self._on_day_selected)
@@ -196,8 +215,7 @@ class TimeButton(Gtk.MenuButton):
     """Shows a time; opens hour and minute spinners to change it."""
 
     def __init__(self, t: time, on_change: Callable[[], None]):
-        super().__init__(valign=Gtk.Align.CENTER, tooltip_text=_("Choose Time"),
-                         css_classes=["flat"])
+        super().__init__(valign=Gtk.Align.CENTER, tooltip_text=_("Choose Time"), css_classes=["flat"])
         self._on_change = on_change
         self._hours = self._spinner(23, 1, _("Hour"))
         self._minutes = self._spinner(59, 5, _("Minute"))
@@ -212,9 +230,13 @@ class TimeButton(Gtk.MenuButton):
 
     @staticmethod
     def _spinner(upper: int, step: int, name: str) -> Gtk.SpinButton:
-        spin = Gtk.SpinButton(orientation=Gtk.Orientation.VERTICAL, numeric=True, wrap=True,
-                              adjustment=Gtk.Adjustment(upper=upper, step_increment=step),
-                              css_classes=["title-2", "numeric"])
+        spin = Gtk.SpinButton(
+            orientation=Gtk.Orientation.VERTICAL,
+            numeric=True,
+            wrap=True,
+            adjustment=Gtk.Adjustment(upper=upper, step_increment=step),
+            css_classes=["title-2", "numeric"],
+        )
         spin.update_property([Gtk.AccessibleProperty.LABEL], [name])
         spin.connect("output", lambda s: s.set_text(f"{int(s.get_value()):02d}") or True)
         return spin
@@ -282,12 +304,21 @@ class EventEditor(Adw.Dialog):
     delete_group: Adw.PreferencesGroup = Gtk.Template.Child()
     delete_row: Adw.ButtonRow = Gtk.Template.Child()
 
-    def __init__(self, event: Event, *, heading: str, calendars: list[CalendarChoice],
-                 on_save: Callable[[Event], None], on_delete: Callable[[], None] | None = None,
-                 calendar_color: str | None = None, new: bool = False,
-                 overlaps: Callable[[datetime, datetime], list[str]] | None = None,
-                 online: bool = False, near: tuple[float, float] | None = None,
-                 me: Callable[[str | None], str | None] | None = None):
+    def __init__(
+        self,
+        event: Event,
+        *,
+        heading: str,
+        calendars: list[CalendarChoice],
+        on_save: Callable[[Event], None],
+        on_delete: Callable[[], None] | None = None,
+        calendar_color: str | None = None,
+        new: bool = False,
+        overlaps: Callable[[datetime, datetime], list[str]] | None = None,
+        online: bool = False,
+        near: tuple[float, float] | None = None,
+        me: Callable[[str | None], str | None] | None = None,
+    ):
         """online: look up the location (suggestions, forecast, opening hours);
         near: where to look first. me(calendar uid): your email in that calendar's
         account, for invitations (None where it can't send any)."""
@@ -353,8 +384,12 @@ class EventEditor(Adw.Dialog):
         self._update_map_button()
         self._place_search = None
         if online and not self._readonly:
-            self._place_search = PlaceSearch(self.location_row, self._on_place_picked,
-                                             near=lambda: self._near, enabled=lambda: self._online)
+            self._place_search = PlaceSearch(
+                self.location_row,
+                self._on_place_picked,
+                near=lambda: self._near,
+                enabled=lambda: self._online,
+            )
         self.location_row.connect("changed", lambda *_args: self._on_location_typed())
         self.add_link_row.connect("activated", lambda _r: self._ask_link())
         self.attach_row.connect("activated", lambda _r: self._ask_file())
@@ -374,20 +409,40 @@ class EventEditor(Adw.Dialog):
         if self._readonly:
             self._make_readonly()
         else:
-            confirm_discard(self, self.result_event,
-                            _("Discard Event?") if new else _("Discard Changes?"),
-                            _("The new event won’t be added.") if new
-                            else _("Your changes to this event won’t be saved."))
+            confirm_discard(
+                self,
+                self.result_event,
+                _("Discard Event?") if new else _("Discard Changes?"),
+                _("The new event won’t be added.")
+                if new
+                else _("Your changes to this event won’t be saved."),
+            )
 
     def _make_readonly(self) -> None:
         """Nothing can be changed, but links and the map still open."""
         for row in (self.title_row, self.location_row):
             row.set_editable(False)
         self.notes_view.set_editable(False)
-        for widget in (self.all_day_row, self.start_row, self.end_row, self.tz_row, self.travel_row,
-                       self.travel_minutes_row, self.repeat_row, self.interval_row, self.weekday_row, self.monthly_row,
-                       self.ends_row, self.until_row, self.count_row, self.reminders_group,
-                       self.calendar_row, self.color_box, self.busy_row, self.private_row):
+        for widget in (
+            self.all_day_row,
+            self.start_row,
+            self.end_row,
+            self.tz_row,
+            self.travel_row,
+            self.travel_minutes_row,
+            self.repeat_row,
+            self.interval_row,
+            self.weekday_row,
+            self.monthly_row,
+            self.ends_row,
+            self.until_row,
+            self.count_row,
+            self.reminders_group,
+            self.calendar_row,
+            self.color_box,
+            self.busy_row,
+            self.private_row,
+        ):
             widget.set_sensitive(False)
         self.add_link_row.set_visible(False)
         self.attach_row.set_visible(False)
@@ -410,8 +465,9 @@ class EventEditor(Adw.Dialog):
         # The presets, then "Custom…", which shows a row to type any number of minutes.
         values = [v for _label, v in TRAVEL_CHOICES]
         self._travel_values = values
-        self.travel_row.set_model(Gtk.StringList.new(
-            [_(label) for label, _v in TRAVEL_CHOICES] + [_("Custom…")]))
+        self.travel_row.set_model(
+            Gtk.StringList.new([_(label) for label, _v in TRAVEL_CHOICES] + [_("Custom…")])
+        )
         if ev.travel_minutes in values:
             self.travel_row.set_selected(values.index(ev.travel_minutes))
         else:
@@ -447,8 +503,7 @@ class EventEditor(Adw.Dialog):
         if self._custom_rule:
             self.repeat_row.set_selected(len(REPEAT_CHOICES))
         else:
-            self.repeat_row.set_selected(
-                next(i for i, c in enumerate(REPEAT_CHOICES) if c[1] == ev.freq))
+            self.repeat_row.set_selected(next(i for i, c in enumerate(REPEAT_CHOICES) if c[1] == ev.freq))
         self.repeat_row.connect("notify::selected", lambda *_args: self._on_freq_changed())
         self.interval_row.set_value(ev.interval)
         self.interval_row.connect("notify::value", lambda *_args: self._update_repeat_rows())
@@ -459,8 +514,9 @@ class EventEditor(Adw.Dialog):
         for i in range(7):
             wd = (i + first_weekday()) % 7
             day = monday + timedelta(days=wd)
-            button = Gtk.ToggleButton(label=day.strftime("%a")[:2], active=wd in chosen,
-                                      tooltip_text=day.strftime("%A"))
+            button = Gtk.ToggleButton(
+                label=day.strftime("%a")[:2], active=wd in chosen, tooltip_text=day.strftime("%A")
+            )
             button.weekday = wd
             button.connect("toggled", lambda *_args: self._validate())
             self._weekday_buttons.append(button)
@@ -470,8 +526,7 @@ class EventEditor(Adw.Dialog):
         self.ends_row.set_model(Gtk.StringList.new([_(c) for c in STOPS_CHOICES]))
         self.ends_row.set_selected(2 if ev.count else 1 if ev.until else 0)
         self.ends_row.connect("notify::selected", lambda *_args: self._update_repeat_rows())
-        self._until_date = DateButton(ev.until or (ev.start + timedelta(days=90)).date(),
-                                      lambda: None)
+        self._until_date = DateButton(ev.until or (ev.start + timedelta(days=90)).date(), lambda: None)
         self.until_row.add_suffix(self._until_date)
         self.until_row.set_activatable_widget(self._until_date)
         self.count_row.set_value(ev.count or 10)
@@ -485,8 +540,12 @@ class EventEditor(Adw.Dialog):
         row = Adw.ComboRow(title=_("Reminder"), model=Gtk.StringList.new(labels))
         row.values = values
         row.set_selected(values.index(minutes))
-        remove = Gtk.Button(icon_name="list-remove-symbolic", valign=Gtk.Align.CENTER,
-                            tooltip_text=_("Remove Reminder"), css_classes=["flat"])
+        remove = Gtk.Button(
+            icon_name="list-remove-symbolic",
+            valign=Gtk.Align.CENTER,
+            tooltip_text=_("Remove Reminder"),
+            css_classes=["flat"],
+        )
         remove.connect("clicked", lambda _b: self._remove_reminder(row))
         row.add_suffix(remove)
         # Keep "Add Reminder" last.
@@ -499,20 +558,22 @@ class EventEditor(Adw.Dialog):
         self._reminder_rows.remove(row)
         self.reminders_group.remove(row)
 
-    def _setup_calendar(self, ev: Event, calendars: list[CalendarChoice],
-                        calendar_color: str | None) -> None:
+    def _setup_calendar(self, ev: Event, calendars: list[CalendarChoice], calendar_color: str | None) -> None:
         if ev.calendar and ev.calendar not in [c.uid for c in calendars]:
-            calendars = calendars + [CalendarChoice(ev.calendar, _("Read-only calendar"),
-                                                    calendar_color or EVENT_COLORS[-1][1])]
+            calendars = calendars + [
+                CalendarChoice(ev.calendar, _("Read-only calendar"), calendar_color or EVENT_COLORS[-1][1])
+            ]
         self._calendar_choices = calendars
         self.calendar_row.set_model(Gtk.StringList.new([c.name for c in calendars]))
         uids = [c.uid for c in calendars]
         self.calendar_row.set_selected(uids.index(ev.calendar) if ev.calendar in uids else 0)
 
         self._color = ev.color
-        default = Gtk.ToggleButton(tooltip_text=_("Calendar Color"), active=ev.color is None,
-                                   css_classes=["event-color", color_css_class(
-                                       calendar_color or EVENT_COLORS[0][1])])
+        default = Gtk.ToggleButton(
+            tooltip_text=_("Calendar Color"),
+            active=ev.color is None,
+            css_classes=["event-color", color_css_class(calendar_color or EVENT_COLORS[0][1])],
+        )
         default.connect("toggled", self._on_color_toggled, None)
         self._on_color_toggled(default, None)
         self.color_box.append(default)
@@ -520,9 +581,12 @@ class EventEditor(Adw.Dialog):
         if ev.color and ev.color not in (c[1] for c in colors):
             colors.append((N_("Custom"), ev.color))
         for name, hex_color in colors:
-            button = Gtk.ToggleButton(tooltip_text=_(name), active=hex_color == ev.color,
-                                      group=default,
-                                      css_classes=["event-color", color_css_class(hex_color)])
+            button = Gtk.ToggleButton(
+                tooltip_text=_(name),
+                active=hex_color == ev.color,
+                group=default,
+                css_classes=["event-color", color_css_class(hex_color)],
+            )
             button.connect("toggled", self._on_color_toggled, hex_color)
             self._on_color_toggled(button, hex_color)
             self.color_box.append(button)
@@ -537,20 +601,21 @@ class EventEditor(Adw.Dialog):
     def _can_invite(self) -> bool:
         """Only in an account that sends invitations, and only to your own events."""
         me = self._me()
-        return (not self._readonly and me is not None
-                and (self._organizer is None or self._organizer.is_(me)))
+        return not self._readonly and me is not None and (self._organizer is None or self._organizer.is_(me))
 
     def _show_guests(self) -> None:
         for row in self._guest_rows:
             self.guests_group.remove(row)
         self._guest_rows = []
         me, can_invite = self._me(), self._can_invite()
-        probe = Event("", datetime.now(), datetime.now(), organizer=self._organizer,
-                      attendees=self._attendees)
+        probe = Event(
+            "", datetime.now(), datetime.now(), organizer=self._organizer, attendees=self._attendees
+        )
         my_reply = probe.my_reply(me)
         self.guests_group.set_visible(bool(self._attendees) or can_invite)
         self.guests_group.set_description(
-            _("Your calendar’s account sends the invitations when you’re done.") if can_invite else None)
+            _("Your calendar’s account sends the invitations when you’re done.") if can_invite else None
+        )
 
         if my_reply is not None and not self._readonly:  # someone else invited you
             going = Adw.ActionRow(title=_("Going?"))
@@ -576,14 +641,19 @@ class EventEditor(Adw.Dialog):
             status = _(text) + (" · " + _("You") if person.is_(me) else "")
             row = self._person_row(person, status, icon)
             if can_invite:
-                remove = Gtk.Button(icon_name="list-remove-symbolic", valign=Gtk.Align.CENTER,
-                                    tooltip_text=_("Remove Guest"), css_classes=["flat"])
+                remove = Gtk.Button(
+                    icon_name="list-remove-symbolic",
+                    valign=Gtk.Align.CENTER,
+                    tooltip_text=_("Remove Guest"),
+                    css_classes=["flat"],
+                )
                 remove.connect("clicked", lambda _b, who=person: self._remove_guest(who))
                 row.add_suffix(remove)
             self._add_guest_row(row)
         if can_invite:
-            add = Adw.ButtonRow(title=_("_Add Guest…"), use_underline=True,
-                                start_icon_name="contact-new-symbolic")
+            add = Adw.ButtonRow(
+                title=_("_Add Guest…"), use_underline=True, start_icon_name="contact-new-symbolic"
+            )
             add.connect("activated", lambda _r: self._ask_guest())
             self._add_guest_row(add)
 
@@ -592,8 +662,12 @@ class EventEditor(Adw.Dialog):
         self._guest_rows.append(row)
 
     def _person_row(self, person: Attendee, status: str, icon: str) -> Adw.ActionRow:
-        row = Adw.ActionRow(title=person.label, subtitle=status, use_markup=False,
-                            tooltip_text=person.email if person.name else None)
+        row = Adw.ActionRow(
+            title=person.label,
+            subtitle=status,
+            use_markup=False,
+            tooltip_text=person.email if person.name else None,
+        )
         row.add_prefix(Gtk.Image(icon_name=icon))
         return row
 
@@ -611,12 +685,21 @@ class EventEditor(Adw.Dialog):
         self._show_guests()
 
     def _ask_guest(self) -> None:
-        dialog = Adw.AlertDialog(heading=_("Add Guest"),
-                                 body=_("They’ll get an invitation from your calendar’s account."))
-        email = Adw.EntryRow(title=_("_Email address"), use_underline=True, activates_default=True,
-                             input_purpose=Gtk.InputPurpose.EMAIL)
-        name = Adw.EntryRow(title=_("_Name (optional)"), use_underline=True, activates_default=True,
-                            input_purpose=Gtk.InputPurpose.NAME)
+        dialog = Adw.AlertDialog(
+            heading=_("Add Guest"), body=_("They’ll get an invitation from your calendar’s account.")
+        )
+        email = Adw.EntryRow(
+            title=_("_Email address"),
+            use_underline=True,
+            activates_default=True,
+            input_purpose=Gtk.InputPurpose.EMAIL,
+        )
+        name = Adw.EntryRow(
+            title=_("_Name (optional)"),
+            use_underline=True,
+            activates_default=True,
+            input_purpose=Gtk.InputPurpose.NAME,
+        )
         box = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE)
         box.append(email)
         box.append(name)
@@ -629,8 +712,7 @@ class EventEditor(Adw.Dialog):
 
         def valid() -> bool:
             address = email.get_text().strip()
-            return (EMAIL.fullmatch(address) is not None
-                    and not any(a.is_(address) for a in self._attendees))
+            return EMAIL.fullmatch(address) is not None and not any(a.is_(address) for a in self._attendees)
 
         dialog.set_response_enabled("add", False)
         email.connect("changed", lambda _e: dialog.set_response_enabled("add", valid()))
@@ -647,8 +729,15 @@ class EventEditor(Adw.Dialog):
     def _update_meeting(self) -> None:
         buffer = self.notes_view.get_buffer()
         notes = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False)
-        probe = Event(title="", start=datetime.now(), end=datetime.now(), url=self._event.url,
-                      location=self.location_row.get_text(), notes=notes, attachments=list(self._links))
+        probe = Event(
+            title="",
+            start=datetime.now(),
+            end=datetime.now(),
+            url=self._event.url,
+            location=self.location_row.get_text(),
+            notes=notes,
+            attachments=list(self._links),
+        )
         meeting = find_meeting(probe)
         self.meeting_row.set_visible(meeting is not None)
         if meeting:
@@ -665,21 +754,30 @@ class EventEditor(Adw.Dialog):
         place = self.location_row.get_text().strip()
         query = GLib.Uri.escape_string(place, None, False)
         # GNOME Maps if installed, otherwise OpenStreetMap in the browser.
-        open_uri(f"maps:q={query}", self,
-                 fallback=f"https://www.openstreetmap.org/search?query={query}")
+        open_uri(f"maps:q={query}", self, fallback=f"https://www.openstreetmap.org/search?query={query}")
 
     def _add_link_row(self, uri: str, removable: bool = True) -> None:
         title, subtitle = link_label(uri)
-        row = Adw.ActionRow(title=title, subtitle=subtitle, use_markup=False, activatable=True,
-                            tooltip_text=uri)
-        row.add_prefix(Gtk.Image(icon_name="mail-attachment-symbolic" if uri.startswith("file:")
-                                 else "insert-link-symbolic", accessible_role=Gtk.AccessibleRole.PRESENTATION))
+        row = Adw.ActionRow(
+            title=title, subtitle=subtitle, use_markup=False, activatable=True, tooltip_text=uri
+        )
+        row.add_prefix(
+            Gtk.Image(
+                icon_name="mail-attachment-symbolic" if uri.startswith("file:") else "insert-link-symbolic",
+                accessible_role=Gtk.AccessibleRole.PRESENTATION,
+            )
+        )
         row.connect("activated", lambda _r: open_uri(uri, self))
-        row.add_suffix(Gtk.Image(icon_name="adw-external-link-symbolic",
-                                 accessible_role=Gtk.AccessibleRole.PRESENTATION))
+        row.add_suffix(
+            Gtk.Image(icon_name="adw-external-link-symbolic", accessible_role=Gtk.AccessibleRole.PRESENTATION)
+        )
         if removable and not self._readonly:
-            remove = Gtk.Button(icon_name="list-remove-symbolic", valign=Gtk.Align.CENTER,
-                                tooltip_text=_("Remove Link"), css_classes=["flat"])
+            remove = Gtk.Button(
+                icon_name="list-remove-symbolic",
+                valign=Gtk.Align.CENTER,
+                tooltip_text=_("Remove Link"),
+                css_classes=["flat"],
+            )
             remove.connect("clicked", lambda _b: self._remove_link(row, uri))
             row.add_suffix(remove)
         # Keep the "add" buttons last.
@@ -698,8 +796,7 @@ class EventEditor(Adw.Dialog):
         self._update_meeting()
 
     def _ask_link(self) -> None:
-        dialog = Adw.AlertDialog(heading=_("Add Link"),
-                                 body=_("Add a web page or other link to the event."))
+        dialog = Adw.AlertDialog(heading=_("Add Link"), body=_("Add a web page or other link to the event."))
         entry = Adw.EntryRow(title=_("_Link"), use_underline=True, activates_default=True)
         box = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE)
         box.append(entry)
@@ -710,8 +807,9 @@ class EventEditor(Adw.Dialog):
         dialog.set_default_response("add")
         dialog.set_close_response("cancel")
         dialog.set_response_enabled("add", False)
-        entry.connect("changed", lambda e: dialog.set_response_enabled(
-            "add", normalize_link(e.get_text()) is not None))
+        entry.connect(
+            "changed", lambda e: dialog.set_response_enabled("add", normalize_link(e.get_text()) is not None)
+        )
 
         def on_response(_d, response):
             link = normalize_link(entry.get_text())
@@ -743,10 +841,15 @@ class EventEditor(Adw.Dialog):
             if end > start:
                 titles = self._overlaps(start, end)
         if titles:
-            text = (_("Overlaps with “{title}”").format(title=titles[0]) if len(titles) == 1
-                    else ngettext("Overlaps with “{title}” and {n} more",
-                                  "Overlaps with “{title}” and {n} more",
-                                  len(titles) - 1).format(title=titles[0], n=len(titles) - 1))
+            text = (
+                _("Overlaps with “{title}”").format(title=titles[0])
+                if len(titles) == 1
+                else ngettext(
+                    "Overlaps with “{title}” and {n} more",
+                    "Overlaps with “{title}” and {n} more",
+                    len(titles) - 1,
+                ).format(title=titles[0], n=len(titles) - 1)
+            )
             self.overlap_row.set_title(text)
         self.overlap_row.set_visible(bool(titles))
 
@@ -755,8 +858,11 @@ class EventEditor(Adw.Dialog):
     def _on_color_toggled(self, button: Gtk.ToggleButton, hex_color: str | None) -> None:
         # The "calendar color" swatch shows a calendar icon, and the chosen one a
         # check mark, so the choice doesn't rely on color alone.
-        icon = "object-select-symbolic" if button.get_active() else (
-            "x-office-calendar-symbolic" if hex_color is None else None)
+        icon = (
+            "object-select-symbolic"
+            if button.get_active()
+            else ("x-office-calendar-symbolic" if hex_color is None else None)
+        )
         button.set_child(Gtk.Image(icon_name=icon) if icon else None)
         if button.get_active():
             self._color = hex_color
@@ -854,8 +960,9 @@ class EventEditor(Adw.Dialog):
             if cond:
                 self.weather_icon.set_from_icon_name(cond.icon)
                 temperature = cond.range_text if all_day else cond.temperature_text
-                self.weather_row.set_title(_("{temperature}, {summary}").format(
-                    temperature=temperature, summary=cond.summary))
+                self.weather_row.set_title(
+                    _("{temperature}, {summary}").format(temperature=temperature, summary=cond.summary)
+                )
 
         def show_place(found) -> None:
             """What the place is and, for a business, whether it's open then."""
@@ -876,8 +983,13 @@ class EventEditor(Adw.Dialog):
             if found.hours:
                 summary = f"{summary}\n{found.hours}" if summary else found.hours
             self.hours_row.set_subtitle(summary)
-            self.hours_icon.set_from_icon_name({True: "object-select-symbolic", False: "dialog-warning-symbolic",
-                                                None: "dialog-information-symbolic"}[fine])
+            self.hours_icon.set_from_icon_name(
+                {
+                    True: "object-select-symbolic",
+                    False: "dialog-warning-symbolic",
+                    None: "dialog-information-symbolic",
+                }[fine]
+            )
             self.hours_row.set_visible(True)
 
         def located(lat: float, lon: float, osm: str) -> None:
@@ -892,6 +1004,7 @@ class EventEditor(Adw.Dialog):
         if self._geo:
             located(*self._geo, self._place)
         else:
+
             def matched(place) -> None:
                 if place is None:
                     self.weather_row.set_visible(False)
@@ -928,8 +1041,9 @@ class EventEditor(Adw.Dialog):
             self.tz_row.set_subtitle("")
             return
         start_local = ical.from_zone(self._start(), self._tzid)
-        self.tz_row.set_subtitle(_("Your time: {day} {time}").format(
-            day=start_local.strftime("%a"), time=fmt_time(start_local)))
+        self.tz_row.set_subtitle(
+            _("Your time: {day} {time}").format(day=start_local.strftime("%a"), time=fmt_time(start_local))
+        )
 
     def _freq(self) -> str | None:
         """The chosen frequency, or None for a kept custom rule."""
@@ -944,12 +1058,15 @@ class EventEditor(Adw.Dialog):
         d = self._start_date.get_date()
         n, is_last = _week_of_month(d)
         day = d.strftime("%A")
-        options = [(_("Day {n}").format(n=d.day), ("day", d.day)),
-                   (_(ORDINALS[n]).format(weekday=day), ("nth", n))]
+        options = [
+            (_("Day {n}").format(n=d.day), ("day", d.day)),
+            (_(ORDINALS[n]).format(weekday=day), ("nth", n)),
+        ]
         if is_last:
             options.append((_(ORDINALS[-1]).format(weekday=day), ("nth", -1)))
-        previous = (self._monthly_options[self.monthly_row.get_selected()][1]
-                    if self._monthly_options else None)
+        previous = (
+            self._monthly_options[self.monthly_row.get_selected()][1] if self._monthly_options else None
+        )
         self._monthly_options = options
         self.monthly_row.set_model(Gtk.StringList.new([o[0] for o in options]))
         keys = [o[1] for o in options]
@@ -988,8 +1105,7 @@ class EventEditor(Adw.Dialog):
             valid = self._end() >= self._start()
         (self.end_row.remove_css_class if valid else self.end_row.add_css_class)("error")
         self.end_row.set_subtitle("" if valid else _("Ends before it starts"))
-        weekly_ok = (self._freq() != Freq.WEEKLY
-                     or any(b.get_active() for b in self._weekday_buttons))
+        weekly_ok = self._freq() != Freq.WEEKLY or any(b.get_active() for b in self._weekday_buttons)
         self.save_button.set_sensitive(valid and weekly_ok and not self._readonly)
 
     def result_event(self) -> Event:
@@ -1007,15 +1123,23 @@ class EventEditor(Adw.Dialog):
         notes = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False)
         ev = self._event.clone(
             title=self.title_row.get_text().strip() or _("Untitled Event"),
-            start=start, end=end, all_day=all_day, tzid=tzid,
-            location=self.location_row.get_text().strip(), notes=notes.strip(), color=self._color,
+            start=start,
+            end=end,
+            all_day=all_day,
+            tzid=tzid,
+            location=self.location_row.get_text().strip(),
+            notes=notes.strip(),
+            color=self._color,
             reminders=sorted({r.values[r.get_selected()] for r in self._reminder_rows}),
             attachments=list(self._links),
             travel_minutes=0 if all_day else self._travel_minutes(),
-            geo=self._geo, place=self._place,
+            geo=self._geo,
+            place=self._place,
             calendar=self._calendar_choices[self.calendar_row.get_selected()].uid,
-            busy=self.busy_row.get_active(), private=self.private_row.get_active(),
-            organizer=self._organizer, attendees=[replace(a) for a in self._attendees],
+            busy=self.busy_row.get_active(),
+            private=self.private_row.get_active(),
+            organizer=self._organizer,
+            attendees=[replace(a) for a in self._attendees],
         )
         ev.uid, ev.raw = self._event.uid, self._event.raw
 
@@ -1033,8 +1157,15 @@ class EventEditor(Adw.Dialog):
         freq = self._freq()
         if freq is None:
             return None
-        rule = {"freq": freq, "interval": 1, "byday": [], "bymonthday": None,
-                "count": None, "until": None, "rrule_extra": ""}
+        rule = {
+            "freq": freq,
+            "interval": 1,
+            "byday": [],
+            "bymonthday": None,
+            "count": None,
+            "until": None,
+            "rrule_extra": "",
+        }
         if freq == Freq.NONE:
             return rule
         rule["interval"] = int(self.interval_row.get_value())
@@ -1065,8 +1196,7 @@ class EventEditor(Adw.Dialog):
         self._on_delete()
 
 
-def confirm_discard(dialog: Adw.Dialog, current: Callable[[], object], heading: str,
-                    body: str) -> None:
+def confirm_discard(dialog: Adw.Dialog, current: Callable[[], object], heading: str, body: str) -> None:
     """Cancel or Escape on a dialog with changes asks first ("Discard Event?").
     current: what the dialog would save now; compared with what it showed at first.
     Saving and deleting close with force_close(), so they never ask."""
@@ -1095,8 +1225,7 @@ SCOPE_TEXTS = {  # kind: (heading, body)
 }
 
 
-def ask_scope(parent: Gtk.Widget, kind: str, title: str,
-              callback: Callable[[str | None], None]) -> None:
+def ask_scope(parent: Gtk.Widget, kind: str, title: str, callback: Callable[[str | None], None]) -> None:
     """Ask which occurrences of a recurring event a change applies to.
 
     kind: "change", "move" or "delete". Calls callback with a Scope value, or
@@ -1109,8 +1238,9 @@ def ask_scope(parent: Gtk.Widget, kind: str, title: str,
     dialog.add_response(Scope.FUTURE, _("This and _Following"))
     dialog.add_response(Scope.THIS, _("_Only This Event"))
     dialog.set_response_appearance(
-        Scope.THIS, Adw.ResponseAppearance.DESTRUCTIVE if kind == "delete"
-        else Adw.ResponseAppearance.SUGGESTED)
+        Scope.THIS,
+        Adw.ResponseAppearance.DESTRUCTIVE if kind == "delete" else Adw.ResponseAppearance.SUGGESTED,
+    )
     dialog.set_default_response(Scope.THIS)
     dialog.set_close_response("cancel")
     dialog.connect("response", lambda _d, r: callback(None if r == "cancel" else r))

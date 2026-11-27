@@ -3,7 +3,6 @@
 
 """Settings in GSettings (in memory here, see conftest.py)."""
 
-
 import pytest
 
 from din import config as config_module
@@ -31,12 +30,17 @@ def test_defaults(config):
 
 def test_values_round_trip(config):
     values = {
-        "view": "week", "default-reminder": -1, "hour-zoom": 2, "default-calendar": "uid-1",
+        "view": "week",
+        "default-reminder": -1,
+        "hour-zoom": 2,
+        "default-calendar": "uid-1",
         "weather-place": {"name": "Montreal", "lat": 45.5, "lon": -73.6},
         "print-options": {"show": "both", "landscape": False},
-        "snoozed": [{"title": "Lunch", "body": "Today", "day": "2026-11-13", "id": "r1",
-                     "at": "2026-11-13T12:00:00"}],
-        "world-clocks": ["Asia/Kolkata"], "second-timezone": "",
+        "snoozed": [
+            {"title": "Lunch", "body": "Today", "day": "2026-11-13", "id": "r1", "at": "2026-11-13T12:00:00"}
+        ],
+        "world-clocks": ["Asia/Kolkata"],
+        "second-timezone": "",
     }
     for key, value in values.items():
         config[key] = value

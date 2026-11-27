@@ -9,8 +9,9 @@ one-time install of search-provider.ini (see tools/install-search-provider.sh).
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime
-from typing import TYPE_CHECKING, Callable
+from typing import TYPE_CHECKING
 
 from gi.repository import Gio, GLib
 
@@ -64,7 +65,8 @@ class SearchProvider:
     def register(self, connection: Gio.DBusConnection, app_path: str) -> None:
         info = Gio.DBusNodeInfo.new_for_xml(INTERFACE).interfaces[0]
         self._registration = connection.register_object(
-            app_path + OBJECT_PATH_SUFFIX, info, self._on_call, None, None)
+            app_path + OBJECT_PATH_SUFFIX, info, self._on_call, None, None
+        )
 
     def unregister(self, connection: Gio.DBusConnection) -> None:
         if self._registration:
@@ -76,11 +78,9 @@ class SearchProvider:
     def _on_call(self, _conn, _sender, _path, _iface, method, params, invocation):
         args = params.unpack()
         if method == "GetInitialResultSet":
-            self._when_loaded(lambda: invocation.return_value(
-                GLib.Variant("(as)", (self._search(args[0]),))))
+            self._when_loaded(lambda: invocation.return_value(GLib.Variant("(as)", (self._search(args[0]),))))
         elif method == "GetSubsearchResultSet":
-            self._when_loaded(lambda: invocation.return_value(
-                GLib.Variant("(as)", (self._search(args[1]),))))
+            self._when_loaded(lambda: invocation.return_value(GLib.Variant("(as)", (self._search(args[1]),))))
         elif method == "GetResultMetas":
             invocation.return_value(GLib.Variant("(aa{sv})", (self._metas(args[0]),)))
         elif method == "ActivateResult":
@@ -114,8 +114,7 @@ class SearchProvider:
         if len(self._results) > MAX_KEPT:  # results of older searches aren't needed
             self._results.clear()
         for occ in self.app.backend.search(" ".join(terms), datetime.now(), MAX_RESULTS):
-            ident = "\x1f".join((occ.event.calendar or "", occ.event.uid or "",
-                                 occ.start.isoformat()))
+            ident = "\x1f".join((occ.event.calendar or "", occ.event.uid or "", occ.start.isoformat()))
             self._results[ident] = occ
             ids.append(ident)
         return ids
@@ -131,10 +130,14 @@ class SearchProvider:
             if not occ.is_banner:
                 when = fmt_date_time(when, occ.start)
             description = when + (f" · {occ.event.location}" if occ.event.location else "")
-            metas.append({"id": GLib.Variant("s", ident),
-                          "name": GLib.Variant("s", occ.event.title),
-                          "description": GLib.Variant("s", description),
-                          "gicon": GLib.Variant("s", icon)})
+            metas.append(
+                {
+                    "id": GLib.Variant("s", ident),
+                    "name": GLib.Variant("s", occ.event.title),
+                    "description": GLib.Variant("s", description),
+                    "gicon": GLib.Variant("s", icon),
+                }
+            )
         return metas
 
     def _activate(self, ident: str, terms: list[str]) -> None:

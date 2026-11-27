@@ -11,10 +11,10 @@ import pytest
 if not os.environ.get("DIN_EDS_TEST"):
     pytest.skip("needs a private EDS session: run tests/run-eds-tests.sh", allow_module_level=True)
 
-from gi.repository import GLib  # noqa: E402
+from gi.repository import GLib
 
-from din.eds import Backend  # noqa: E402
-from din.models import Event, Freq, Scope  # noqa: E402
+from din.eds import Backend
+from din.models import Event, Freq, Scope
 
 RANGE = (datetime(2026, 9, 1), datetime(2026, 12, 1))
 
@@ -45,25 +45,40 @@ def occs(backend, cal, title=None):
 
 
 def test_create_and_read(backend, cal):
-    backend.create(cal.uid, Event("Lunch", datetime(2026, 9, 24, 12), datetime(2026, 9, 24, 13),
-                                  reminders=[10]))
+    backend.create(
+        cal.uid, Event("Lunch", datetime(2026, 9, 24, 12), datetime(2026, 9, 24, 13), reminders=[10])
+    )
     pump(backend, lambda: occs(backend, cal))
     [o] = occs(backend, cal)
     assert (o.event.title, o.start, o.event.reminders, o.color) == (
-        "Lunch", datetime(2026, 9, 24, 12), [10], "#3584e4")
+        "Lunch",
+        datetime(2026, 9, 24, 12),
+        [10],
+        "#3584e4",
+    )
 
 
 def standup(backend, cal):
-    backend.create(cal.uid, Event("Standup", datetime(2026, 9, 21, 9), datetime(2026, 9, 21, 9, 30),
-                                  freq=Freq.WEEKLY, byday=[(0, 0), (2, 0), (4, 0)], count=10))
+    backend.create(
+        cal.uid,
+        Event(
+            "Standup",
+            datetime(2026, 9, 21, 9),
+            datetime(2026, 9, 21, 9, 30),
+            freq=Freq.WEEKLY,
+            byday=[(0, 0), (2, 0), (4, 0)],
+            count=10,
+        ),
+    )
     pump(backend, lambda: len(occs(backend, cal)) == 10)
     return occs(backend, cal)
 
 
 def test_edit_only_this_occurrence(backend, cal):
     o = standup(backend, cal)[1]  # Wed Sep 23
-    edited = o.event.clone(title="Standup (moved)", start=o.start + timedelta(hours=1),
-                           end=o.end + timedelta(hours=1))
+    edited = o.event.clone(
+        title="Standup (moved)", start=o.start + timedelta(hours=1), end=o.end + timedelta(hours=1)
+    )
     backend.save(o, edited, Scope.THIS)
     pump(backend, lambda: occs(backend, cal, "Standup (moved)"))
     all_ = occs(backend, cal)
@@ -120,16 +135,36 @@ def _ics(numbers, edited=False) -> str:
     lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//test//EN"]
     for n in numbers:
         day = datetime(2026, 9, 1) + timedelta(hours=n)
-        lines += ["BEGIN:VEVENT", f"UID:bulk-{n}", f"SUMMARY:Bulk {n}", "DTSTAMP:20260101T000000Z",
-                  f"DTSTART:{day:%Y%m%dT%H%M%S}", f"DTEND:{day + timedelta(minutes=30):%Y%m%dT%H%M%S}",
-                  "END:VEVENT"]
-    lines += ["BEGIN:VEVENT", "UID:bulk-weekly", "SUMMARY:Weekly", "DTSTAMP:20260101T000000Z",
-              "DTSTART:20260901T080000", "DTEND:20260901T090000", "RRULE:FREQ=WEEKLY;COUNT=4",
-              "END:VEVENT"]
+        lines += [
+            "BEGIN:VEVENT",
+            f"UID:bulk-{n}",
+            f"SUMMARY:Bulk {n}",
+            "DTSTAMP:20260101T000000Z",
+            f"DTSTART:{day:%Y%m%dT%H%M%S}",
+            f"DTEND:{day + timedelta(minutes=30):%Y%m%dT%H%M%S}",
+            "END:VEVENT",
+        ]
+    lines += [
+        "BEGIN:VEVENT",
+        "UID:bulk-weekly",
+        "SUMMARY:Weekly",
+        "DTSTAMP:20260101T000000Z",
+        "DTSTART:20260901T080000",
+        "DTEND:20260901T090000",
+        "RRULE:FREQ=WEEKLY;COUNT=4",
+        "END:VEVENT",
+    ]
     if edited:  # the second one moved to the afternoon
-        lines += ["BEGIN:VEVENT", "UID:bulk-weekly", "SUMMARY:Weekly (moved)", "DTSTAMP:20260101T000000Z",
-                  "RECURRENCE-ID:20260908T080000", "DTSTART:20260908T150000", "DTEND:20260908T160000",
-                  "END:VEVENT"]
+        lines += [
+            "BEGIN:VEVENT",
+            "UID:bulk-weekly",
+            "SUMMARY:Weekly (moved)",
+            "DTSTAMP:20260101T000000Z",
+            "RECURRENCE-ID:20260908T080000",
+            "DTSTART:20260908T150000",
+            "DTEND:20260908T160000",
+            "END:VEVENT",
+        ]
     return "\r\n".join(lines + ["END:VCALENDAR", ""])
 
 
@@ -138,8 +173,12 @@ def test_import_many_and_again(backend, cal):
     pump(backend, lambda: any(o.event.title == "Weekly (moved)" for o in occs(backend, cal)))
     weekly = [(o.event.title, o.start) for o in occs(backend, cal) if "Weekly" in o.event.title]
     # The edited instance (in floating time, as some apps export) replaces the original.
-    assert weekly == [("Weekly", datetime(2026, 9, 1, 8)), ("Weekly (moved)", datetime(2026, 9, 8, 15)),
-                      ("Weekly", datetime(2026, 9, 15, 8)), ("Weekly", datetime(2026, 9, 22, 8))]
+    assert weekly == [
+        ("Weekly", datetime(2026, 9, 1, 8)),
+        ("Weekly (moved)", datetime(2026, 9, 8, 15)),
+        ("Weekly", datetime(2026, 9, 15, 8)),
+        ("Weekly", datetime(2026, 9, 22, 8)),
+    ]
     assert len(occs(backend, cal)) == 454
     # Importing again, with some new events: nothing doubles, the new ones arrive.
     assert backend.import_text(cal.uid, _ics(range(400, 500))) == 101
@@ -175,12 +214,16 @@ def test_reminders_fire_and_catch_up(backend, cal, tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
     now = datetime.now().replace(second=0, microsecond=0)
     # Due now, and one that came due an hour ago while "Din was closed".
-    backend.create(cal.uid, Event("Soon", now + timedelta(minutes=10), now + timedelta(minutes=40),
-                                  reminders=[10]))
-    backend.create(cal.uid, Event("Earlier", now - timedelta(minutes=30), now,
-                                  reminders=[30]))
-    pump(backend, lambda: len(backend.occurrences(now - timedelta(days=1), now + timedelta(days=1),
-                                                  calendars=[cal])) == 2)
+    backend.create(
+        cal.uid, Event("Soon", now + timedelta(minutes=10), now + timedelta(minutes=40), reminders=[10])
+    )
+    backend.create(cal.uid, Event("Earlier", now - timedelta(minutes=30), now, reminders=[30]))
+    pump(
+        backend,
+        lambda: (
+            len(backend.occurrences(now - timedelta(days=1), now + timedelta(days=1), calendars=[cal])) == 2
+        ),
+    )
     config = Config()
     config["reminders-checked"] = (now - timedelta(hours=2)).isoformat()
     app = FakeApp()
@@ -196,14 +239,17 @@ def test_subscribe_keeps_encoded_link(backend):
     url = "https://example.com/cal/en.usa%23holiday%40group/basic.ics?a=1%202"
     uid = backend.subscribe(url, "Encoded", "#3584e4")
     from gi.repository import EDataServer as E
+
     source = backend.registry.ref_source(uid)
     webdav = source.get_extension(E.SOURCE_EXTENSION_WEBDAV_BACKEND)
     assert webdav.dup_uri().to_string() == url  # no "#", no ":80"
 
 
 def test_tasks(backend):
-    from din.models import Task
     from datetime import date as d
+
+    from din.models import Task
+
     uid = backend.add_local_calendar("Chores", "#3a944a", kind="tasks")
     tl = backend.connect_calendar_sync(uid)
     assert tl.kind == "tasks" and tl in backend.writable_task_lists()

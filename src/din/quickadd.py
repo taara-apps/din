@@ -21,15 +21,53 @@ from datetime import date, datetime, time, timedelta
 
 from .models import Freq
 
-WEEKDAYS = {"monday": 0, "mon": 0, "tuesday": 1, "tue": 1, "tues": 1, "wednesday": 2, "wed": 2,
-            "thursday": 3, "thu": 3, "thur": 3, "thurs": 3, "friday": 4, "fri": 4,
-            "saturday": 5, "sat": 5, "sunday": 6, "sun": 6}
-MONTHS = {name: i + 1 for i, names in enumerate([
-    ("january", "jan"), ("february", "feb"), ("march", "mar"), ("april", "apr"), ("may",),
-    ("june", "jun"), ("july", "jul"), ("august", "aug"), ("september", "sep", "sept"),
-    ("october", "oct"), ("november", "nov"), ("december", "dec")]) for name in names}
-PARTS_OF_DAY = {"morning": time(9), "afternoon": time(14), "evening": time(18),
-                "tonight": time(19), "noon": time(12), "midnight": time(0)}
+WEEKDAYS = {
+    "monday": 0,
+    "mon": 0,
+    "tuesday": 1,
+    "tue": 1,
+    "tues": 1,
+    "wednesday": 2,
+    "wed": 2,
+    "thursday": 3,
+    "thu": 3,
+    "thur": 3,
+    "thurs": 3,
+    "friday": 4,
+    "fri": 4,
+    "saturday": 5,
+    "sat": 5,
+    "sunday": 6,
+    "sun": 6,
+}
+MONTHS = {
+    name: i + 1
+    for i, names in enumerate(
+        [
+            ("january", "jan"),
+            ("february", "feb"),
+            ("march", "mar"),
+            ("april", "apr"),
+            ("may",),
+            ("june", "jun"),
+            ("july", "jul"),
+            ("august", "aug"),
+            ("september", "sep", "sept"),
+            ("october", "oct"),
+            ("november", "nov"),
+            ("december", "dec"),
+        ]
+    )
+    for name in names
+}
+PARTS_OF_DAY = {
+    "morning": time(9),
+    "afternoon": time(14),
+    "evening": time(18),
+    "tonight": time(19),
+    "noon": time(12),
+    "midnight": time(0),
+}
 
 WD = "|".join(sorted(WEEKDAYS, key=len, reverse=True))
 MO = "|".join(sorted(MONTHS, key=len, reverse=True))
@@ -62,7 +100,7 @@ class _Text:
 
     def find(self, pattern: str):
         for m in re.finditer(pattern, self.lower):
-            if all(self.free[m.start():m.end()]):
+            if all(self.free[m.start() : m.end()]):
                 return m
         return None
 
@@ -71,7 +109,7 @@ class _Text:
             self.free[i] = False
 
     def rest(self) -> str:
-        return "".join(c if f else " " for c, f in zip(self.original, self.free))
+        return "".join(c if f else " " for c, f in zip(self.original, self.free, strict=False))
 
 
 def _parse_time(s: str, meridiem_hint: str | None = None) -> tuple[time, str | None] | None:
@@ -107,9 +145,14 @@ def _with_year(month: int, day: int, year: int | None, today: date) -> date | No
     return d
 
 
-def parse(text: str, now: datetime, default_duration: timedelta = timedelta(hours=1),
-          month_first: bool = True, default_day: date | None = None,
-          default_time: time | None = None) -> QuickEvent:
+def parse(
+    text: str,
+    now: datetime,
+    default_duration: timedelta = timedelta(hours=1),
+    month_first: bool = True,
+    default_day: date | None = None,
+    default_time: time | None = None,
+) -> QuickEvent:
     """default_day/default_time: the day or time slot focused in the calendar, used
     when the text names no date or time."""
     today = now.date()
@@ -126,12 +169,22 @@ def parse(text: str, now: datetime, default_duration: timedelta = timedelta(hour
         days = re.findall(WD, m.group(1))
         ev.freq, ev.byday = Freq.WEEKLY, sorted({(WEEKDAYS[d], 0) for d in days})
         t.take(m)
-    elif m := t.find(r"\bevery\s+(other\s+)?(day|weekday|week|month|year)\b|\b(daily|weekly|monthly|yearly|annually)\b"):
+    elif m := t.find(
+        r"\bevery\s+(other\s+)?(day|weekday|week|month|year)\b|\b(daily|weekly|monthly|yearly|annually)\b"
+    ):
         unit = m.group(2) or m.group(3)
-        ev.freq = {"day": Freq.DAILY, "daily": Freq.DAILY, "weekday": Freq.WEEKLY,
-                   "week": Freq.WEEKLY, "weekly": Freq.WEEKLY, "month": Freq.MONTHLY,
-                   "monthly": Freq.MONTHLY, "year": Freq.YEARLY, "yearly": Freq.YEARLY,
-                   "annually": Freq.YEARLY}[unit]
+        ev.freq = {
+            "day": Freq.DAILY,
+            "daily": Freq.DAILY,
+            "weekday": Freq.WEEKLY,
+            "week": Freq.WEEKLY,
+            "weekly": Freq.WEEKLY,
+            "month": Freq.MONTHLY,
+            "monthly": Freq.MONTHLY,
+            "year": Freq.YEARLY,
+            "yearly": Freq.YEARLY,
+            "annually": Freq.YEARLY,
+        }[unit]
         if unit == "weekday":
             ev.byday = [(d, 0) for d in range(5)]
         ev.interval = 2 if m.group(1) else 1
@@ -192,7 +245,9 @@ def parse(text: str, now: datetime, default_duration: timedelta = timedelta(hour
     elif m := t.find(rf"\b(?:on\s+)?({MO})\.?\s+(\d{{1,2}})(?:st|nd|rd|th)?(?:,?\s+(\d{{4}}))?\b"):
         day = _with_year(MONTHS[m.group(1)], int(m.group(2)), int(m.group(3) or 0) or None, today)
         t.take(m)
-    elif m := t.find(rf"\b(?:on\s+)?(?:the\s+)?(\d{{1,2}})(?:st|nd|rd|th)?\s+(?:of\s+)?({MO})\b(?:,?\s+(\d{{4}}))?"):
+    elif m := t.find(
+        rf"\b(?:on\s+)?(?:the\s+)?(\d{{1,2}})(?:st|nd|rd|th)?\s+(?:of\s+)?({MO})\b(?:,?\s+(\d{{4}}))?"
+    ):
         day = _with_year(MONTHS[m.group(2)], int(m.group(1)), int(m.group(3) or 0) or None, today)
         t.take(m)
     elif m := t.find(r"\b(?:on\s+)?(\d{1,2})[/.](\d{1,2})(?:[/.](\d{2,4}))?\b"):
@@ -215,7 +270,7 @@ def parse(text: str, now: datetime, default_duration: timedelta = timedelta(hour
     # until a comma or text already recognized (a date or time).
     for m in re.finditer(r"@\s*|\bat\s+(?=\S)", t.lower):
         name_start = m.end()
-        if not all(t.free[m.start():m.end()]) or name_start >= len(t.original):
+        if not all(t.free[m.start() : m.end()]) or name_start >= len(t.original):
             continue
         if not m.group().startswith("@") and not t.original[name_start].isupper():
             continue

@@ -27,3 +27,17 @@ dev = [
 
 [tool.pytest.ini_options]
 filterwarnings = ["ignore::DeprecationWarning:gi.*"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py313"
+
+[tool.ruff.lint]
+# pyflakes, pycodestyle, import order, pyupgrade, bugbear, unused noqa comments
+select = ["F", "E", "W", "I", "UP", "B", "RUF100"]
+ignore = [
+    "E402",   # gi.require_version() must come before importing from gi.repository
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["din"]

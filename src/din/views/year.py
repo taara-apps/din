@@ -9,10 +9,9 @@ from datetime import date, datetime, timedelta
 
 from gi.repository import GLib, Gtk
 
-from ..draw import (fill_rect, focus_ring, hex_rgb, is_weekend, line_height, text, week_start)
-from ..models import Occurrence
+from ..draw import fill_rect, focus_ring, hex_rgb, is_weekend, line_height, spoken_day, text, week_start
 from ..i18n import _, ngettext
-from ..draw import spoken_day
+from ..models import Occurrence
 from .canvas import Canvas, Hits
 
 MIN_MONTH_W = 168
@@ -20,6 +19,7 @@ MIN_MONTH_W = 168
 
 DOT, DOT_GAP, MAX_DOTS = 6, 3, 3  # event dots under a day: size, spacing, at most this many
 DOT_ROW = 8  # the room they take under the number
+
 
 class YearView(Gtk.ScrolledWindow):
     def __init__(self, host):
@@ -117,20 +117,42 @@ class _YearCanvas(Canvas):
             mx = 6 + (m % cols) * month_w + 6
             my = 6 + (m // cols) * block_h
             first = date(year, m + 1, 1)
-            text(cr, self, first.strftime("%B"), mx + 6, my + 6, month_w - 24, title_h - 6,
-                 pal.accent if first.month == today.month and year == today.year else pal.fg,
-                 font=heading)
+            text(
+                cr,
+                self,
+                first.strftime("%B"),
+                mx + 6,
+                my + 6,
+                month_w - 24,
+                title_h - 6,
+                pal.accent if first.month == today.month and year == today.year else pal.fg,
+                font=heading,
+            )
             busy = [d for d in sorted(self.view.colors) if d.year == year and d.month == m + 1]
-            accessible.append((
-                ngettext("{month}, {n} day with events", "{month}, {n} days with events",
-                         len(busy)).format(month=first.strftime("%B %Y"), n=len(busy)),
-                (mx, my, month_w, block_h),
-                [spoken_day(d, len(self.view.colors[d])) for d in busy]))
+            accessible.append(
+                (
+                    ngettext(
+                        "{month}, {n} day with events", "{month}, {n} days with events", len(busy)
+                    ).format(month=first.strftime("%B %Y"), n=len(busy)),
+                    (mx, my, month_w, block_h),
+                    [spoken_day(d, len(self.view.colors[d])) for d in busy],
+                )
+            )
             start = week_start(first)
             for c in range(7):
                 name = (start + timedelta(days=c)).strftime("%a")[:1]
-                text(cr, self, name, mx + c * cell_w, my + title_h, cell_w, names_h, pal.dim,
-                     font=caption_heading, align="center")
+                text(
+                    cr,
+                    self,
+                    name,
+                    mx + c * cell_w,
+                    my + title_h,
+                    cell_w,
+                    names_h,
+                    pal.dim,
+                    font=caption_heading,
+                    align="center",
+                )
             for i in range(42):
                 d = start + timedelta(days=i)
                 if d.month != first.month:

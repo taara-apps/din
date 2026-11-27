@@ -47,11 +47,21 @@ class AgendaView(Gtk.ScrolledWindow):
         # date -> (what the day shows, its section widget, its event rows)
         self._days: dict[date, tuple[tuple, Gtk.Widget, list[Adw.ActionRow]]] = {}
         self._generation = 0  # of set_occurrences calls, to stop building for older ones
-        self._box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12,
-                            margin_top=12, margin_bottom=24, margin_start=12, margin_end=12)
-        self._empty = Adw.StatusPage(icon_name="io.github.taara_apps.Din-symbolic", title=_("No Events"),
-                                     description=_("Nothing is planned for these 30 days."),
-                                     vexpand=True, css_classes=["compact"])
+        self._box = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL,
+            spacing=12,
+            margin_top=12,
+            margin_bottom=24,
+            margin_start=12,
+            margin_end=12,
+        )
+        self._empty = Adw.StatusPage(
+            icon_name="io.github.taara_apps.Din-symbolic",
+            title=_("No Events"),
+            description=_("Nothing is planned for these 30 days."),
+            vexpand=True,
+            css_classes=["compact"],
+        )
         stack = Gtk.Stack()
         stack.add_named(Adw.Clamp(child=self._box, maximum_size=720), "list")
         stack.add_named(self._empty, "empty")
@@ -86,12 +96,32 @@ class AgendaView(Gtk.ScrolledWindow):
         old, self._days, self._rows = self._days, {}, []
         todo = []
         for d in sorted(set(by_day) | set(tasks_by_day)):
-            shown = (today, twelve_hour, tuple(id(t) for t in tasks_by_day.get(d, [])), tuple(
-                (id(o.event), o.start, o.end, o.color, getattr(backend.calendar(o.event.calendar), "name", ""),
-                 self.host.place_warning(o)) for o in by_day.get(d, [])))
+            shown = (
+                today,
+                twelve_hour,
+                tuple(id(t) for t in tasks_by_day.get(d, [])),
+                tuple(
+                    (
+                        id(o.event),
+                        o.start,
+                        o.end,
+                        o.color,
+                        getattr(backend.calendar(o.event.calendar), "name", ""),
+                        self.host.place_warning(o),
+                    )
+                    for o in by_day.get(d, [])
+                ),
+            )
             day = old.get(d)
-            todo.append((d, shown, day if day and day[0] == shown else None,
-                         by_day.get(d, []), tasks_by_day.get(d, [])))
+            todo.append(
+                (
+                    d,
+                    shown,
+                    day if day and day[0] == shown else None,
+                    by_day.get(d, []),
+                    tasks_by_day.get(d, []),
+                )
+            )
         kept = {day[1] for _d, _shown, day, _o, _t in todo if day}
         child = self._box.get_first_child()
         while child:
@@ -103,8 +133,9 @@ class AgendaView(Gtk.ScrolledWindow):
         self._generation += 1
         self._build(self._generation, todo, None)
 
-    def _build(self, generation: int, todo: list, previous: Gtk.Widget | None,
-               ready: list[Gtk.Widget] | None = None) -> bool:
+    def _build(
+        self, generation: int, todo: list, previous: Gtk.Widget | None, ready: list[Gtk.Widget] | None = None
+    ) -> bool:
         """Put the days in todo in place, building the new ones. A long agenda is
         built a little at a time so the window keeps drawing: the first days
         appear at once, the rest are built between frames and shown together
@@ -162,23 +193,33 @@ class AgendaView(Gtk.ScrolledWindow):
         if warning:  # its place won't be open then
             details.append(warning)
         cal = self.host.backend.calendar(occ.event.calendar)
-        row = Adw.ActionRow(title=occ.event.title, subtitle=" · ".join(details),
-                            use_markup=False, activatable=True)
-        row.add_prefix(Gtk.Box(valign=Gtk.Align.CENTER,
-                               css_classes=["event-dot", color_css_class(occ.color)]))
+        row = Adw.ActionRow(
+            title=occ.event.title, subtitle=" · ".join(details), use_markup=False, activatable=True
+        )
+        row.add_prefix(
+            Gtk.Box(valign=Gtk.Align.CENTER, css_classes=["event-dot", color_css_class(occ.color)])
+        )
         if warning:
-            row.add_suffix(Gtk.Image(icon_name="dialog-warning-symbolic", tooltip_text=warning,
-                                     css_classes=["warning"]))
+            row.add_suffix(
+                Gtk.Image(icon_name="dialog-warning-symbolic", tooltip_text=warning, css_classes=["warning"])
+            )
         if cal:
-            row.add_suffix(Gtk.Label(label=cal.name, css_classes=["dim-label", "caption"],
-                                     ellipsize=Pango.EllipsizeMode.END, max_width_chars=18))
+            row.add_suffix(
+                Gtk.Label(
+                    label=cal.name,
+                    css_classes=["dim-label", "caption"],
+                    ellipsize=Pango.EllipsizeMode.END,
+                    max_width_chars=18,
+                )
+            )
         row.occurrence = occ
         focus = Gtk.EventControllerFocus()
         focus.connect("enter", lambda *_args: self.host.select(occ, d))
         row.add_controller(focus)
         click = Gtk.GestureClick(button=Gdk.BUTTON_SECONDARY)
-        click.connect("pressed", lambda _g, _n, x, y: (self.host.select(occ, d),
-                                                        self.host.show_context_menu(row, x, y)))
+        click.connect(
+            "pressed", lambda _g, _n, x, y: (self.host.select(occ, d), self.host.show_context_menu(row, x, y))
+        )
         row.add_controller(click)
         return row
 

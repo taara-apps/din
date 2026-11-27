@@ -15,7 +15,7 @@ from .i18n import _, ngettext
 
 
 def city_name(tzid: str) -> str:
-    """"America/New_York" → "New York"."""
+    """ "America/New_York" → "New York"."""
     return ical.zone_label(tzid).rsplit("/", 1)[-1]
 
 
@@ -25,7 +25,7 @@ def time_in(tzid: str, when: datetime | None = None) -> datetime:
 
 
 def abbreviation(tzid: str, when: datetime | None = None) -> str:
-    """"EDT", "CEST"… (or an offset like "+0530" when there's no abbreviation)."""
+    """ "EDT", "CEST"… (or an offset like "+0530" when there's no abbreviation)."""
     zone = GLib.TimeZone.new_identifier(tzid) or GLib.TimeZone.new_utc()
     stamp = int((when or datetime.now()).timestamp())
     return zone.get_abbreviation(zone.find_interval(GLib.TimeType.UNIVERSAL, stamp))
@@ -48,8 +48,5 @@ def describe(tzid: str, when: datetime | None = None) -> tuple[str, str]:
         diff = _("Same time")
     else:
         amount = f"{'+' if hours > 0 else '−'}{abs(hours):g}"
-        diff = ngettext("{amount} hour", "{amount} hours", max(1, round(abs(hours)))).format(
-            amount=amount)
+        diff = ngettext("{amount} hour", "{amount} hours", max(1, round(abs(hours)))).format(amount=amount)
     return fmt_time(there), f"{day} · {diff}"
-
-

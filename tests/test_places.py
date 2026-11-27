@@ -19,17 +19,35 @@ def feature(**props):
 
 
 def test_search_result():
-    place = parse_feature(feature(name="Café Luna", housenumber="12", street="Main Street", city="Montreal",
-                                  country="Canada", countrycode="CA", osm_type="N", osm_id=42,
-                                  osm_key="amenity"))
+    place = parse_feature(
+        feature(
+            name="Café Luna",
+            housenumber="12",
+            street="Main Street",
+            city="Montreal",
+            country="Canada",
+            countrycode="CA",
+            osm_type="N",
+            osm_id=42,
+            osm_key="amenity",
+        )
+    )
     assert place.label == "Café Luna, 12 Main Street, Montreal, Canada"
     assert (place.lat, place.lon, place.osm) == (45.5019, -73.5674, "N42")
     assert place.is_establishment
 
 
 def test_search_result_street_first_and_no_name():
-    place = parse_feature(feature(housenumber="5", street="Hauptstraße", city="Berlin", country="Germany",
-                                  countrycode="DE", osm_key="place"))
+    place = parse_feature(
+        feature(
+            housenumber="5",
+            street="Hauptstraße",
+            city="Berlin",
+            country="Germany",
+            countrycode="DE",
+            osm_key="place",
+        )
+    )
     assert place.name == "Hauptstraße 5" and place.address == "Berlin, Germany"
     assert not place.is_establishment
 
@@ -68,15 +86,20 @@ def test_best_match_prefers_the_named_business():
     street = parse_feature(feature(name="McDonald Street", osm_key="highway"))
     shop = parse_feature(feature(name="McDonald's", osm_key="amenity", osm_type="N", osm_id=7))
     assert places.best_match("McDonald's", [street, shop]) is shop
-    assert places.best_match("Starbucks, Queen St", [parse_feature(feature(name="Starbucks", osm_key="amenity"))])
+    assert places.best_match(
+        "Starbucks, Queen St", [parse_feature(feature(name="Starbucks", osm_key="amenity"))]
+    )
     assert places.best_match("12 Main Street", [street]) is street  # no business named: the first
 
 
 def test_answers_are_remembered_on_disk(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
     monkeypatch.setattr(places, "_found", {"costco": parse_feature(feature(name="Costco", osm_key="shop"))})
-    monkeypatch.setattr(places, "_details", {"W1": places.PlaceDetails("Costco", "Shop", "42 Overlea", "Mo-Fr 10:00-20:30"),
-                                             "W2": None})
+    monkeypatch.setattr(
+        places,
+        "_details",
+        {"W1": places.PlaceDetails("Costco", "Shop", "42 Overlea", "Mo-Fr 10:00-20:30"), "W2": None},
+    )
     monkeypatch.setattr(places, "_saved_at", {"details W2": 0})  # long ago: forgotten on loading
     places._save_cache()
     places._found.clear()

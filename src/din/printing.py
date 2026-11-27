@@ -16,12 +16,12 @@ from datetime import date, datetime, time, timedelta
 import gi
 
 gi.require_version("PangoCairo", "1.0")
-from gi.repository import GLib, Gtk, Pango, PangoCairo  # noqa: E402
+from gi.repository import GLib, Gtk, Pango, PangoCairo
 
-from .draw import fmt_time, hex_rgb, week_start  # noqa: E402
-from .i18n import _, ngettext  # noqa: E402
-from .layout import layout_columns  # noqa: E402
-from .models import Occurrence, days_covered, sort_occurrences  # noqa: E402
+from .draw import fmt_time, hex_rgb, week_start
+from .i18n import _, ngettext
+from .layout import layout_columns
+from .models import Occurrence, days_covered, sort_occurrences
 
 MARGIN = 36  # page margin
 GAP = 18  # between the calendar and the agenda
@@ -31,8 +31,14 @@ DIM = (0.4, 0.4, 0.4)  # secondary text
 INK = (0, 0, 0)
 IMAGE_DPI = 150  # "Save as Image" resolution
 # Paper, not screen: fixed fonts that print the same everywhere.
-FONTS = {"title": "Sans Bold 17", "heading": "Sans Bold 11", "text": "Sans 10",
-         "small": "Sans 8", "small-bold": "Sans Bold 8", "tiny": "Sans 7"}
+FONTS = {
+    "title": "Sans Bold 17",
+    "heading": "Sans Bold 11",
+    "text": "Sans 10",
+    "small": "Sans 8",
+    "small-bold": "Sans Bold 8",
+    "tiny": "Sans 7",
+}
 
 
 @dataclass
@@ -68,16 +74,18 @@ def period_title(period: str, first: date, last: date) -> str:
     if period == "day":
         return first.strftime(_("%A, %B %-d, %Y"))
     if period == "week":
-        return _("{first} – {last}").format(first=first.strftime(_("%b %-d")),
-                                             last=last.strftime(_("%b %-d, %Y")))
+        return _("{first} – {last}").format(
+            first=first.strftime(_("%b %-d")), last=last.strftime(_("%b %-d, %Y"))
+        )
     return first.strftime(_("%B %Y"))
 
 
 class Printout:
     """One printout: its pages, and drawing them."""
 
-    def __init__(self, period: str, first: date, last: date, occurrences: list[Occurrence],
-                 options: PrintOptions):
+    def __init__(
+        self, period: str, first: date, last: date, occurrences: list[Occurrence], options: PrintOptions
+    ):
         self.options = options
         self.period, self.first, self.last = period, first, last
         self.title = period_title(period, first, last)
@@ -149,7 +157,7 @@ class Printout:
                 taken.append(i)
                 used += heights[i]
             self.pages[-1].append(("agenda", box, taken))
-            rest = rest[len(taken):]
+            rest = rest[len(taken) :]
             if rest:  # later pages are all agenda
                 box = (left, MARGIN, content_w, height - 2 * MARGIN)
                 self.pages.append([])
@@ -167,15 +175,24 @@ class Printout:
             if kind == "title":
                 _show(cr, box[0], box[1], box[2], "title", self.title)
             elif kind == "calendar":
-                {"day": self._draw_day, "week": self._draw_week,
-                 "month": self._draw_month}[self.period](cr, *box)
+                {"day": self._draw_day, "week": self._draw_week, "month": self._draw_month}[self.period](
+                    cr, *box
+                )
             else:
                 self._draw_agenda(cr, box, rest[0])
         if len(self.pages) > 1:
             width, height = self.size
             label = _("Page {n} of {total}").format(n=number + 1, total=len(self.pages))
-            _show(cr, MARGIN, height - MARGIN * 0.75, width - 2 * MARGIN, "tiny", label,
-                  color=DIM, align="right")
+            _show(
+                cr,
+                MARGIN,
+                height - MARGIN * 0.75,
+                width - 2 * MARGIN,
+                "tiny",
+                label,
+                color=DIM,
+                align="right",
+            )
 
     def _draw_agenda(self, cr, box, indexes: list[int]) -> None:
         x, y, w, _h = box
@@ -225,7 +242,7 @@ class Printout:
                     continue
                 occs = self.days.get(d, [])
                 fits = max(0, int((ch - num_h - 4) // line_h))
-                shown = occs if len(occs) <= fits else occs[:max(fits - 1, 0)]
+                shown = occs if len(occs) <= fits else occs[: max(fits - 1, 0)]
                 ly = cy + num_h + 2
                 for occ in shown:
                     self._dot(cr, cx + 4, ly, line_h, occ)
@@ -233,8 +250,15 @@ class Printout:
                     ly += line_h
                 if len(shown) < len(occs):
                     more = len(occs) - len(shown)
-                    _show(cr, cx + 4, ly, cw - 8, "tiny",
-                          ngettext("{n} more", "{n} more", more).format(n=more), color=DIM)
+                    _show(
+                        cr,
+                        cx + 4,
+                        ly,
+                        cw - 8,
+                        "tiny",
+                        ngettext("{n} more", "{n} more", more).format(n=more),
+                        color=DIM,
+                    )
         _grid(cr, x, y + head_h, w, h - head_h, 7, weeks)
 
     def _draw_week(self, cr, x, y, w, h) -> None:
@@ -254,8 +278,15 @@ class Printout:
                 room_for_more = when_h + 4 if n < len(occs) - 1 else 0
                 if ly + item_h + room_for_more > bottom:
                     more = len(occs) - n
-                    _show(cr, cx + 4, ly, cw - 8, "tiny",
-                          ngettext("{n} more", "{n} more", more).format(n=more), color=DIM)
+                    _show(
+                        cr,
+                        cx + 4,
+                        ly,
+                        cw - 8,
+                        "tiny",
+                        ngettext("{n} more", "{n} more", more).format(n=more),
+                        color=DIM,
+                    )
                     break
                 self._block(cr, cx + 3, ly, cw - 6, item_h - 3, occ)
                 _show(cr, cx + 9, ly + 2, cw - 14, "small-bold", occ.event.title)
@@ -276,8 +307,7 @@ class Printout:
         day_start = datetime.combine(d, time())
         # From 7 to 19, or longer if events are earlier or later.
         first_hour = min([7] + [o.start.hour for o in timed if o.start.date() == d])
-        last_hour = max([19] + [min(24, int((o.end - day_start).total_seconds() // 3600) + 1)
-                                for o in timed])
+        last_hour = max([19] + [min(24, int((o.end - day_start).total_seconds() // 3600) + 1) for o in timed])
         hours, gutter = last_hour - first_hour, 44
         hour_h = h / hours
         for i in range(hours + 1):
@@ -302,7 +332,9 @@ class Printout:
     def _block(self, cr, x, y, w, h, occ: Occurrence) -> None:
         """An event's box: a light tint of its color with a bar at the side."""
         rgb = hex_rgb(occ.color)[:3] if self.options.colors else (0.5, 0.5, 0.5)
-        tint = 0.18 if self.options.colors else 0.08  # mixed with the white paper, so lines don't show through
+        tint = (
+            0.18 if self.options.colors else 0.08
+        )  # mixed with the white paper, so lines don't show through
         cr.set_source_rgb(*(1 - tint + tint * c for c in rgb))
         cr.rectangle(x, y, w, h)
         cr.fill()
@@ -342,8 +374,11 @@ def _show(cr, x, y, w, font: str, text: str, *, color=INK, align="left", after: 
     layout.set_markup(markup, -1)
     layout.set_width(int(max(w, 1) * Pango.SCALE))
     layout.set_ellipsize(Pango.EllipsizeMode.END)
-    layout.set_alignment({"left": Pango.Alignment.LEFT, "center": Pango.Alignment.CENTER,
-                          "right": Pango.Alignment.RIGHT}[align])
+    layout.set_alignment(
+        {"left": Pango.Alignment.LEFT, "center": Pango.Alignment.CENTER, "right": Pango.Alignment.RIGHT}[
+            align
+        ]
+    )
     cr.set_source_rgb(*color)
     cr.move_to(x, y)
     PangoCairo.show_layout(cr, layout)
@@ -377,7 +412,7 @@ def _when(occ: Occurrence) -> str:
 
 
 def _brief(occ: Occurrence, d: date) -> str:
-    """"9:00 AM Standup", for a month cell."""
+    """ "9:00 AM Standup", for a month cell."""
     if occ.is_banner or occ.start.date() != d:
         return occ.event.title
     return _("{time} {title}").format(time=fmt_time(occ.start), title=occ.event.title)
@@ -407,9 +442,11 @@ def render(printout: Printout, cr, number: int = 0) -> None:
 def save_image(printout: Printout, path: str) -> None:
     """Save as one PNG image, as tall as its content needs."""
     import cairo
+
     width, height = paper_size(printout.options.landscape)
-    height = printout.paginate(cairo.Context(cairo.ImageSurface(cairo.FORMAT_ARGB32, 1, 1)),
-                               width, height, grow=True)
+    height = printout.paginate(
+        cairo.Context(cairo.ImageSurface(cairo.FORMAT_ARGB32, 1, 1)), width, height, grow=True
+    )
     scale = IMAGE_DPI / 72
     surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, int(width * scale), int(height * scale))
     cr = cairo.Context(surface)
@@ -418,13 +455,15 @@ def save_image(printout: Printout, path: str) -> None:
     surface.write_to_png(path)
 
 
-def print_out(printout: Printout, parent: Gtk.Window, export_to: str | None = None
-              ) -> Gtk.PrintOperationResult:
+def print_out(
+    printout: Printout, parent: Gtk.Window, export_to: str | None = None
+) -> Gtk.PrintOperationResult:
     """Print through the print dialog (or straight to a PDF file, for tests)."""
     op = Gtk.PrintOperation(job_name=printout.title, embed_page_setup=True, unit=Gtk.Unit.POINTS)
     setup = Gtk.PageSetup()
-    setup.set_orientation(Gtk.PageOrientation.LANDSCAPE if printout.options.landscape
-                          else Gtk.PageOrientation.PORTRAIT)
+    setup.set_orientation(
+        Gtk.PageOrientation.LANDSCAPE if printout.options.landscape else Gtk.PageOrientation.PORTRAIT
+    )
     op.set_default_page_setup(setup)
 
     def begin(op, context):
@@ -432,8 +471,9 @@ def print_out(printout: Printout, parent: Gtk.Window, export_to: str | None = No
         op.set_n_pages(len(printout.pages))
 
     op.connect("begin-print", begin)
-    op.connect("draw-page", lambda _op, context, number: printout.draw_page(context.get_cairo_context(),
-                                                                            number))
+    op.connect(
+        "draw-page", lambda _op, context, number: printout.draw_page(context.get_cairo_context(), number)
+    )
     if export_to:
         op.set_export_filename(export_to)
         return op.run(Gtk.PrintOperationAction.EXPORT, parent)

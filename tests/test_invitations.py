@@ -41,12 +41,15 @@ def write(ev: Event, me: str | None = None) -> str:
 
 def test_reads_organizer_attendees_and_replies():
     ev = read(INVITE)
-    assert ev.organizer == Attendee("alex@example.com", "Alex Chen", Reply.YES) or \
-        (ev.organizer.email, ev.organizer.name) == ("alex@example.com", "Alex Chen")
+    assert ev.organizer == Attendee("alex@example.com", "Alex Chen", Reply.YES) or (
+        ev.organizer.email,
+        ev.organizer.name,
+    ) == ("alex@example.com", "Alex Chen")
     assert [(a.email, a.name, a.reply) for a in ev.attendees] == [
         ("alex@example.com", "Alex Chen", Reply.YES),
         ("sam@example.com", "Sam", Reply.NONE),
-        ("kim@example.com", "", Reply.NO)]
+        ("kim@example.com", "", Reply.NO),
+    ]
     assert not ev.busy and ev.private
     assert ev.my_reply("SAM@example.com") == Reply.NONE  # case doesn't matter
     assert ev.my_reply("alex@example.com") is None  # the organizer isn't asked
@@ -65,8 +68,12 @@ def test_replying_changes_only_your_answer_and_keeps_the_rest():
 
 
 def test_inviting_people_makes_you_the_organizer():
-    ev = Event("Lunch", datetime(2026, 11, 20, 12), datetime(2026, 11, 20, 13),
-               attendees=[Attendee("sam@example.com", "Sam")])
+    ev = Event(
+        "Lunch",
+        datetime(2026, 11, 20, 12),
+        datetime(2026, 11, 20, 13),
+        attendees=[Attendee("sam@example.com", "Sam")],
+    )
     text = ical.component_from_event(ev, me="me@example.com").as_ical_string()
     back = read(text)
     assert back.organizer.email == "me@example.com"
@@ -75,8 +82,17 @@ def test_inviting_people_makes_you_the_organizer():
 
 
 def test_removing_everyone_ends_your_meeting_but_not_someone_elses():
-    mine = read(write(Event("Lunch", datetime(2026, 11, 20, 12), datetime(2026, 11, 20, 13),
-                            attendees=[Attendee("sam@example.com")]), me="me@example.com"))
+    mine = read(
+        write(
+            Event(
+                "Lunch",
+                datetime(2026, 11, 20, 12),
+                datetime(2026, 11, 20, 13),
+                attendees=[Attendee("sam@example.com")],
+            ),
+            me="me@example.com",
+        )
+    )
     mine.raw = I.Component.new_from_string(write(mine, me="me@example.com"))
     mine.attendees = []
     assert "ORGANIZER" not in write(mine, me="me@example.com")
@@ -100,11 +116,21 @@ def test_finds_meeting_links():
         return (found.service, found.url) if found else None
 
     assert meeting(location="https://meet.google.com/abc-defg-hij") == (
-        "Google Meet", "https://meet.google.com/abc-defg-hij")
+        "Google Meet",
+        "https://meet.google.com/abc-defg-hij",
+    )
     assert meeting(notes="Join: https://us02web.zoom.us/j/8123456789?pwd=Ab12, passcode 1") == (
-        "Zoom", "https://us02web.zoom.us/j/8123456789?pwd=Ab12")
-    assert meeting(url="https://teams.microsoft.com/l/meetup-join/19%3ameeting_x%40thread.v2/0")[0] == "Microsoft Teams"
-    assert meeting(notes="See https://meet.jit.si/TaaraStandup.") == ("Jitsi Meet", "https://meet.jit.si/TaaraStandup")
+        "Zoom",
+        "https://us02web.zoom.us/j/8123456789?pwd=Ab12",
+    )
+    assert (
+        meeting(url="https://teams.microsoft.com/l/meetup-join/19%3ameeting_x%40thread.v2/0")[0]
+        == "Microsoft Teams"
+    )
+    assert meeting(notes="See https://meet.jit.si/TaaraStandup.") == (
+        "Jitsi Meet",
+        "https://meet.jit.si/TaaraStandup",
+    )
     assert meeting(location="Room 4", notes="https://zoom.us/") is None  # a home page, not a meeting
     assert meeting(location="Café Luna") is None
 
@@ -120,7 +146,15 @@ def test_guests_are_read_only_when_needed_and_never_dropped_on_save():
 
 def test_guest_email_check_rejects_what_does_not_belong_in_an_address():
     from din.editor import EMAIL
+
     assert EMAIL.fullmatch("sam.lee+work@example.co.uk")
-    for bad in ("sam@example", "sam example@x.com", "a;ROLE=CHAIR@x.com", "<sam@x.com>",
-                "sam@x.com,kim@y.com", 'sa"m@x.com', "mailto:sam@x.com"):
+    for bad in (
+        "sam@example",
+        "sam example@x.com",
+        "a;ROLE=CHAIR@x.com",
+        "<sam@x.com>",
+        "sam@x.com,kim@y.com",
+        'sa"m@x.com',
+        "mailto:sam@x.com",
+    ):
         assert not EMAIL.fullmatch(bad), bad

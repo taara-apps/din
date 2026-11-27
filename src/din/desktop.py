@@ -33,8 +33,7 @@ def _data_home() -> Path:
 
 LAUNCHER_PATH = _data_home() / "applications" / f"{APP_ID}.desktop"
 ICON_PATH = _data_home() / "icons" / "hicolor" / "scalable" / "apps" / f"{APP_ID}.svg"
-SYMBOLIC_ICON_PATH = (_data_home() / "icons" / "hicolor" / "symbolic" / "apps"
-                      / f"{APP_ID}-symbolic.svg")
+SYMBOLIC_ICON_PATH = _data_home() / "icons" / "hicolor" / "symbolic" / "apps" / f"{APP_ID}-symbolic.svg"
 AUTOSTART_PATH = _config_home() / "autostart" / f"{APP_ID}.desktop"
 # Lets GNOME Shell start Din for searches when it isn't running.
 DBUS_SERVICE_PATH = _data_home() / "dbus-1" / "services" / f"{APP_ID}.service"
@@ -88,16 +87,18 @@ def install() -> None:
     if _write_if_changed(LAUNCHER_PATH, _desktop_entry(background=False)):
         # So "Open With" lists Din for .ics files (the launcher's MimeType).
         try:
-            Gio.Subprocess.new(["update-desktop-database", "-q", str(LAUNCHER_PATH.parent)],
-                               Gio.SubprocessFlags.STDERR_SILENCE)
+            Gio.Subprocess.new(
+                ["update-desktop-database", "-q", str(LAUNCHER_PATH.parent)],
+                Gio.SubprocessFlags.STDERR_SILENCE,
+            )
         except GLib.Error:
             pass  # not installed: GNOME catches up on its own later
     _write_if_changed(ICON_PATH, files("din").joinpath("data/icon.svg").read_text())
-    _write_if_changed(SYMBOLIC_ICON_PATH,
-                      files("din").joinpath("data/icon-symbolic.svg").read_text())
-    _write_if_changed(DBUS_SERVICE_PATH, "[D-BUS Service]\n"
-                      f"Name={APP_ID}\n"
-                      f'Exec="{sys.executable}" -m din --gapplication-service\n')
+    _write_if_changed(SYMBOLIC_ICON_PATH, files("din").joinpath("data/icon-symbolic.svg").read_text())
+    _write_if_changed(
+        DBUS_SERVICE_PATH,
+        f'[D-BUS Service]\nName={APP_ID}\nExec="{sys.executable}" -m din --gapplication-service\n',
+    )
     if AUTOSTART_PATH.exists():
         set_autostart(True)  # also refreshes the command if the interpreter moved
 
@@ -128,12 +129,23 @@ def set_autostart(enabled: bool, config=None) -> None:
 def request_background(autostart: bool) -> None:
     """In a Flatpak: ask to keep running without a window, and whether to start at login."""
     from .i18n import _
-    options = {"reason": GLib.Variant("s", _("Din shows reminders while its window is closed")),
-               "autostart": GLib.Variant("b", autostart),
-               "commandline": GLib.Variant("as", ["din", f"--{BACKGROUND_OPTION}"])}
+
+    options = {
+        "reason": GLib.Variant("s", _("Din shows reminders while its window is closed")),
+        "autostart": GLib.Variant("b", autostart),
+        "commandline": GLib.Variant("as", ["din", f"--{BACKGROUND_OPTION}"]),
+    }
     try:
         Gio.bus_get_sync(Gio.BusType.SESSION).call(
-            *PORTAL, "org.freedesktop.portal.Background", "RequestBackground",
-            GLib.Variant("(sa{sv})", ("", options)), None, Gio.DBusCallFlags.NONE, -1, None, None)
+            *PORTAL,
+            "org.freedesktop.portal.Background",
+            "RequestBackground",
+            GLib.Variant("(sa{sv})", ("", options)),
+            None,
+            Gio.DBusCallFlags.NONE,
+            -1,
+            None,
+            None,
+        )
     except GLib.Error:
         pass  # no portal: nothing to ask

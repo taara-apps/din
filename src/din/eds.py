@@ -13,24 +13,28 @@ from __future__ import annotations
 
 from bisect import bisect_left
 from collections import defaultdict
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import Callable
 
 import gi
 
 gi.require_version("EDataServer", "1.2")
 gi.require_version("ECal", "2.0")
 gi.require_version("ICalGLib", "3.0")
-from gi.repository import ECal, EDataServer as E, GLib, GObject, ICalGLib as I  # noqa: E402
+from gi.repository import ECal, GLib, GObject
+from gi.repository import EDataServer as E
+from gi.repository import ICalGLib as I
 
-from . import ical  # noqa: E402
-from .models import (DEFAULT_COLOR, Event, Occurrence, Scope, Task, days_covered, overlaps,  # noqa: E402
-                     sort_occurrences)
+from . import ical
+from .models import DEFAULT_COLOR, Event, Occurrence, Scope, Task, days_covered, overlaps, sort_occurrences
 
-MOD_TYPES = {Scope.THIS: ECal.ObjModType.THIS, Scope.FUTURE: ECal.ObjModType.THIS_AND_FUTURE,
-             Scope.ALL: ECal.ObjModType.ALL}
+MOD_TYPES = {
+    Scope.THIS: ECal.ObjModType.THIS,
+    Scope.FUTURE: ECal.ObjModType.THIS_AND_FUTURE,
+    Scope.ALL: ECal.ObjModType.ALL,
+}
 FLAGS = ECal.OperationFlags.NONE
 EXPANDED_YEARS = 6  # years of instances kept per repeating event
 PREFETCH_SLICE_US = 6000  # idle work in slices this long, so drawing never waits for it
@@ -192,8 +196,13 @@ class Backend(GObject.Object):
         # One worker keeps writes in order.
         self._worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="din-eds")
         self._pending = 0
-        for signal in ("source-added", "source-removed", "source-changed",
-                       "source-enabled", "source-disabled"):
+        for signal in (
+            "source-added",
+            "source-removed",
+            "source-changed",
+            "source-enabled",
+            "source-disabled",
+        ):
             self.registry.connect(signal, lambda *_args: GLib.idle_add(self._sync_sources))
         self._sync_sources()
 
@@ -211,8 +220,7 @@ class Backend(GObject.Object):
                 if uid not in known:
                     cal = Calendar(source, kind)
                     known[uid] = cal
-                    ECal.Client.connect(source, SOURCE_TYPES[kind], 30, None,
-                                        self._on_connected, cal)
+                    ECal.Client.connect(source, SOURCE_TYPES[kind], 30, None, self._on_connected, cal)
         for cal in (*self.calendars.values(), *self.task_lists.values()):
             collection = self.registry.find_extension(cal.source, E.SOURCE_EXTENSION_COLLECTION)
             parent = self.registry.ref_source(cal.source.get_parent()) if cal.source.get_parent() else None
@@ -232,8 +240,9 @@ class Backend(GObject.Object):
             return
         cal.client.get_view("#t", None, self._on_view, cal)
         if cal.kind == "events":
-            cal.client.get_backend_property(ECal.BACKEND_PROPERTY_CAL_EMAIL_ADDRESS, None,
-                                            self._on_email, cal)
+            cal.client.get_backend_property(
+                ECal.BACKEND_PROPERTY_CAL_EMAIL_ADDRESS, None, self._on_email, cal
+            )
 
     def _on_email(self, client, result, cal: Calendar) -> None:
         try:
@@ -315,8 +324,11 @@ class Backend(GObject.Object):
     def refresh(self, done: Callable[[], None]) -> int:
         """Ask online calendars to sync now; done() once they all answered.
         Returns how many were asked (0: nothing to refresh)."""
-        clients = [c.client for c in self.calendars.values()
-                   if c.client is not None and c.client.check_refresh_supported()]
+        clients = [
+            c.client
+            for c in self.calendars.values()
+            if c.client is not None and c.client.check_refresh_supported()
+        ]
         waiting = [len(clients)]
 
         def finished(client, result):
@@ -376,9 +388,16 @@ class Backend(GObject.Object):
         # Keep the link percent-encoded: EDS rebuilds it as-is ("%23" must not become "#").
         uri = GLib.Uri.parse(url.replace("webcal://", "https://", 1), GLib.UriFlags.ENCODED)
         if uri.get_port() == -1:  # EDS would otherwise assume port 80, even for https
-            uri = GLib.Uri.build(GLib.UriFlags.ENCODED, uri.get_scheme(), uri.get_userinfo(),
-                                 uri.get_host(), 443 if uri.get_scheme() == "https" else 80,
-                                 uri.get_path(), uri.get_query(), uri.get_fragment())
+            uri = GLib.Uri.build(
+                GLib.UriFlags.ENCODED,
+                uri.get_scheme(),
+                uri.get_userinfo(),
+                uri.get_host(),
+                443 if uri.get_scheme() == "https" else 80,
+                uri.get_path(),
+                uri.get_query(),
+                uri.get_fragment(),
+            )
         source.get_extension(E.SOURCE_EXTENSION_WEBDAV_BACKEND).set_uri(uri)
         source.get_extension(E.SOURCE_EXTENSION_REFRESH).set_interval_minutes(60)
         self.registry.commit_source_sync(source, None)
@@ -404,8 +423,9 @@ class Backend(GObject.Object):
 
     # -- reading ------------------------------------------------------------------
 
-    def occurrences(self, start: datetime, end: datetime,
-                    calendars: list[Calendar] | None = None) -> list[Occurrence]:
+    def occurrences(
+        self, start: datetime, end: datetime, calendars: list[Calendar] | None = None
+    ) -> list[Occurrence]:
         self._check_expansion_zone()
         out: list[Occurrence] = []
         for cal in calendars if calendars is not None else self.calendars.values():
@@ -414,8 +434,10 @@ class Backend(GObject.Object):
             if cal.index is None:
                 cal.index = TimeIndex.of(cal.items)
             color = cal.color
-            out.extend(Occurrence(ev, ev.start, ev.end, color=ev.color or color)
-                       for ev in cal.index.events_in(start, end))
+            out.extend(
+                Occurrence(ev, ev.start, ev.end, color=ev.color or color)
+                for ev in cal.index.events_in(start, end)
+            )
             for group in cal.index.groups:
                 out.extend(self._group_occurrences(cal, group, start, end))
         return sort_occurrences(out)
@@ -471,6 +493,7 @@ class Backend(GObject.Object):
         running."""
         if self._prefetching:
             GLib.source_remove(self._prefetching)
+
         def work():
             """Small steps, a year at a time in the order given (nearest first): its
             repeating events one by one, then (for the Year view) its busy days."""
@@ -482,6 +505,7 @@ class Backend(GObject.Object):
                             yield cal, uid, master[0], year
                 if busy_days:
                     yield None, None, None, year
+
         todo = work()
 
         def step() -> bool:
@@ -582,8 +606,10 @@ class Backend(GObject.Object):
             if not cal.visible:
                 continue
             for group in cal.items.values():
-                if not any(all(w in f"{ev.title}\n{ev.location}\n{ev.notes}".casefold()
-                               for w in words) for _comp, ev in group.values()):
+                if not any(
+                    all(w in f"{ev.title}\n{ev.location}\n{ev.notes}".casefold() for w in words)
+                    for _comp, ev in group.values()
+                ):
                     continue
                 occs = list(self._group_occurrences(cal, group, start, end))
                 later = [o for o in occs if o.end > around]
@@ -626,8 +652,8 @@ class Backend(GObject.Object):
     def busy(self) -> bool:
         """Writing, or still loading a calendar."""
         return self._pending > 0 or any(
-            not c.loaded and not c.error
-            for c in (*self.calendars.values(), *self.task_lists.values()))
+            not c.loaded and not c.error for c in (*self.calendars.values(), *self.task_lists.values())
+        )
 
     @staticmethod
     def _add_zones(client: ECal.Client, tzids: list[str | None]) -> None:
@@ -647,6 +673,7 @@ class Backend(GObject.Object):
         def op() -> str:
             self._add_zones(client, tzids)
             return client.create_object_sync(comp, FLAGS, None)[1]
+
         return op
 
     def plan_save(self, occ: Occurrence, edited: Event, scope: str) -> Callable[[], None]:
@@ -668,8 +695,11 @@ class Backend(GObject.Object):
             _keep_exdates(master.raw, comp)
             mod = ECal.ObjModType.ALL
         else:
-            base = occ.event.raw if occ.event.raw.get_first_property(
-                I.PropertyKind.RECURRENCEID_PROPERTY) else self.series(occ).raw
+            base = (
+                occ.event.raw
+                if occ.event.raw.get_first_property(I.PropertyKind.RECURRENCEID_PROPERTY)
+                else self.series(occ).raw
+            )
             comp = ical.component_from_event(edited, base, me=me)
             if scope == Scope.THIS:
                 ical.strip_recurrence(comp)
@@ -679,12 +709,14 @@ class Backend(GObject.Object):
         def op() -> None:
             self._add_zones(client, tzids)
             client.modify_object_sync(comp, mod, FLAGS, None)
+
         return op
 
     def _plan_move_to_calendar(self, occ: Occurrence, edited: Event, old: Calendar):
         new = self.calendars[edited.calendar]
-        extras = [c.clone() for key, (c, _item) in old.items.get(occ.event.uid, {}).items()
-                  if key is not None]
+        extras = [
+            c.clone() for key, (c, _item) in old.items.get(occ.event.uid, {}).items() if key is not None
+        ]
         master = self.series(occ)
         if occ.is_instance:
             shift, duration = edited.start - occ.start, edited.duration
@@ -700,6 +732,7 @@ class Backend(GObject.Object):
             for extra in extras:
                 new.client.modify_object_sync(extra, ECal.ObjModType.THIS, FLAGS, None)
             old.client.remove_object_sync(uid, None, ECal.ObjModType.ALL, FLAGS, None)
+
         return op
 
     def plan_remove(self, occ: Occurrence, scope: str) -> Callable[[], None]:
@@ -724,8 +757,14 @@ class Backend(GObject.Object):
 
     def tasks(self) -> list[Task]:
         """Tasks from visible task lists: open ones by due date, then finished ones."""
-        out = [item for tl in self.task_lists.values() if tl.visible
-               for group in tl.items.values() for key, (_c, item) in group.items() if key is None]
+        out = [
+            item
+            for tl in self.task_lists.values()
+            if tl.visible
+            for group in tl.items.values()
+            for key, (_c, item) in group.items()
+            if key is None
+        ]
         far = datetime.max
 
         def due_key(t: Task):
@@ -737,8 +776,10 @@ class Backend(GObject.Object):
         return out
 
     def writable_task_lists(self) -> list[Calendar]:
-        return sorted((t for t in self.task_lists.values() if t.client and not t.readonly),
-                      key=lambda t: (t.account, t.name.lower()))
+        return sorted(
+            (t for t in self.task_lists.values() if t.client and not t.readonly),
+            key=lambda t: (t.account, t.name.lower()),
+        )
 
     def plan_create_task(self, list_uid: str, task: Task) -> Callable[[], str]:
         client = self.task_lists[list_uid].client
@@ -755,6 +796,7 @@ class Backend(GObject.Object):
         def move():  # to another task list
             target.client.create_object_sync(comp, FLAGS, None)
             old.client.remove_object_sync(task.uid, None, ECal.ObjModType.ALL, FLAGS, None)
+
         return move
 
     def plan_remove_task(self, task: Task) -> Callable[[], None]:
@@ -789,6 +831,7 @@ class Backend(GObject.Object):
                     client.create_object_sync(comp, FLAGS, None)
                 else:
                     client.modify_object_sync(comp, ECal.ObjModType.THIS, FLAGS, None)
+
         return op
 
     def restore(self, snap: tuple[str, str, list[str]]) -> None:
@@ -833,7 +876,7 @@ class Backend(GObject.Object):
             # If a batch fails, its events go one by one.
             def in_batches(comps, send_batch, send_one):
                 for i in range(0, len(comps), IMPORT_BATCH):
-                    batch = comps[i:i + IMPORT_BATCH]
+                    batch = comps[i : i + IMPORT_BATCH]
                     try:
                         send_batch(batch)
                     except GLib.Error:
@@ -854,9 +897,13 @@ class Backend(GObject.Object):
 
             in_batches(new, lambda batch: client.create_objects_sync(batch, FLAGS, None), create)
             in_batches(known, lambda batch: client.modify_objects_sync(batch, every, FLAGS, None), update)
-            in_batches(instances, lambda batch: client.modify_objects_sync(batch, this, FLAGS, None),
-                       lambda comp: client.modify_object_sync(comp, this, FLAGS, None))
+            in_batches(
+                instances,
+                lambda batch: client.modify_objects_sync(batch, this, FLAGS, None),
+                lambda comp: client.modify_object_sync(comp, this, FLAGS, None),
+            )
             return len(masters)
+
         return op
 
     def import_text(self, calendar_uid: str, text: str) -> int:

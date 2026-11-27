@@ -36,9 +36,11 @@ def color_css_class(hex_color: str) -> str:
 
 
 def _reload() -> None:
-    _provider.load_from_string("\n".join(
-        f".event-color-{c} {{ background: #{c}; color: {_foreground(c)}; }}"
-        for c in sorted(_colors)))
+    _provider.load_from_string(
+        "\n".join(
+            f".event-color-{c} {{ background: #{c}; color: {_foreground(c)}; }}" for c in sorted(_colors)
+        )
+    )
 
 
 def install() -> None:
@@ -46,4 +48,5 @@ def install() -> None:
         _colors.add(hex_color.lstrip("#").lower())
     _reload()
     Gtk.StyleContext.add_provider_for_display(
-        Gdk.Display.get_default(), _provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        Gdk.Display.get_default(), _provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+    )

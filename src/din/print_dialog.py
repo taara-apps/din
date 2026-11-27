@@ -6,8 +6,8 @@ or save it as an image."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import date
-from typing import Callable
 
 import cairo
 from gi.repository import Adw, Gio, GLib, Gtk
@@ -18,8 +18,12 @@ from .printing import PrintOptions, Printout
 from .resources import RESOURCE_BASE
 
 SHOW = [("both", N_("Calendar and agenda")), ("calendar", N_("Calendar")), ("agenda", N_("Agenda"))]
-POSITIONS = [("left", N_("Left of the agenda")), ("right", N_("Right of the agenda")),
-             ("top", N_("Above the agenda")), ("bottom", N_("Below the agenda"))]
+POSITIONS = [
+    ("left", N_("Left of the agenda")),
+    ("right", N_("Right of the agenda")),
+    ("top", N_("Above the agenda")),
+    ("bottom", N_("Below the agenda")),
+]
 PERIODS = [("day", N_("Day")), ("week", N_("Week")), ("month", N_("Month"))]
 ORIENTATIONS = [(False, N_("Portrait")), (True, N_("Landscape"))]
 
@@ -43,9 +47,14 @@ class PrintDialog(Adw.Dialog):
     colors_row: Adw.SwitchRow = Gtk.Template.Child()
     image_row: Adw.ButtonRow = Gtk.Template.Child()
 
-    def __init__(self, around: date, options: PrintOptions,
-                 occurrences: Callable[[date, date], list], on_change: Callable[[PrintOptions], None],
-                 toast: Callable[[str], None]):
+    def __init__(
+        self,
+        around: date,
+        options: PrintOptions,
+        occurrences: Callable[[date, date], list],
+        on_change: Callable[[PrintOptions], None],
+        toast: Callable[[str], None],
+    ):
         """around: a day in the period to print. occurrences(first, last): the
         events to print. on_change: remembers the options."""
         super().__init__()
@@ -53,10 +62,12 @@ class PrintDialog(Adw.Dialog):
         self._on_change, self._toast = on_change, toast
         self._page = 0
         self._printout: Printout | None = None
-        for row, choices, value in ((self.show_row, SHOW, options.show),
-                                    (self.position_row, POSITIONS, options.calendar_at),
-                                    (self.period_row, PERIODS, options.period),
-                                    (self.orientation_row, ORIENTATIONS, options.landscape)):
+        for row, choices, value in (
+            (self.show_row, SHOW, options.show),
+            (self.position_row, POSITIONS, options.calendar_at),
+            (self.period_row, PERIODS, options.period),
+            (self.orientation_row, ORIENTATIONS, options.landscape),
+        ):
             row.set_model(Gtk.StringList.new([_(label) for _value, label in choices]))
             row.set_selected(next((i for i, (v, _label) in enumerate(choices) if v == value), 0))
             row.connect("notify::selected", lambda *_args: self._update())
@@ -74,12 +85,14 @@ class PrintDialog(Adw.Dialog):
         self._update()
 
     def options(self) -> PrintOptions:
-        return PrintOptions(show=SHOW[self.show_row.get_selected()][0],
-                            calendar_at=POSITIONS[self.position_row.get_selected()][0],
-                            period=PERIODS[self.period_row.get_selected()][0],
-                            landscape=ORIENTATIONS[self.orientation_row.get_selected()][0],
-                            checkboxes=self.checkboxes_row.get_active(),
-                            colors=self.colors_row.get_active())
+        return PrintOptions(
+            show=SHOW[self.show_row.get_selected()][0],
+            calendar_at=POSITIONS[self.position_row.get_selected()][0],
+            period=PERIODS[self.period_row.get_selected()][0],
+            landscape=ORIENTATIONS[self.orientation_row.get_selected()][0],
+            checkboxes=self.checkboxes_row.get_active(),
+            colors=self.colors_row.get_active(),
+        )
 
     def printout(self) -> Printout:
         o = self.options()
@@ -92,8 +105,7 @@ class PrintDialog(Adw.Dialog):
         self.checkboxes_row.set_sensitive(o.show != "calendar")
         self._printout = self.printout()
         width, height = printing.paper_size(o.landscape)
-        self._printout.paginate(cairo.Context(cairo.ImageSurface(cairo.FORMAT_ARGB32, 1, 1)),
-                                width, height)
+        self._printout.paginate(cairo.Context(cairo.ImageSurface(cairo.FORMAT_ARGB32, 1, 1)), width, height)
         self._page = min(self._page, len(self._printout.pages) - 1)
         self._update_pages()
         self._on_change(o)
@@ -133,8 +145,12 @@ class PrintDialog(Adw.Dialog):
         png = Gtk.FileFilter(name=_("PNG images"), mime_types=["image/png"])
         filters = Gio.ListStore.new(Gtk.FileFilter)
         filters.append(png)
-        dialog = Gtk.FileDialog(title=_("Save as Image"), initial_name=f"{printout.title}.png",
-                                filters=filters, default_filter=png)
+        dialog = Gtk.FileDialog(
+            title=_("Save as Image"),
+            initial_name=f"{printout.title}.png",
+            filters=filters,
+            default_filter=png,
+        )
 
         def chosen(dialog, result):
             try:
