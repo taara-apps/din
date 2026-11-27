@@ -1,22 +1,32 @@
 # SPDX-FileCopyrightText: 2026 Nave Kuhar
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Evolution Data Server backend: the same calendars GNOME Calendar and the
-GNOME Shell clock menu use, including online accounts (Google, Microsoft 365,
-Nextcloud, CalDAV/iCloud) configured in GNOME Settings.
+"""All of Din's calendars, in one place.
 
-Each calendar keeps a live cache of its components (via an ECalClientView) and
-we expand recurrences ourselves, handling individually edited instances.
+Calendars on this computer are Din's own .ics files (see localstore). Online
+accounts (Google, Microsoft 365, Nextcloud, CalDAV/iCloud, set up in GNOME
+Settings), subscriptions and task lists come from Evolution Data Server, the
+same service GNOME Calendar and the GNOME Shell clock menu use.
+
+The first time it runs, Din copies the calendars Evolution keeps on this
+computer into its own files (Evolution's copies are left as they were).
+
+Each calendar keeps a live cache of its components and we expand recurrences
+ourselves, handling individually edited instances.
 """
 
 from __future__ import annotations
 
+import sys
+import uuid
 from bisect import bisect_left
 from collections import defaultdict
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack, nullcontext
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from pathlib import Path
 
 import gi
 
@@ -28,6 +38,7 @@ from gi.repository import EDataServer as E
 from gi.repository import ICalGLib as I
 
 from . import ical
+from .localstore import LocalStore, tzids_of
 from .models import DEFAULT_COLOR, Event, Occurrence, Scope, Task, days_covered, overlaps, sort_occurrences
 
 MOD_TYPES = {
@@ -40,6 +51,7 @@ EXPANDED_YEARS = 6  # years of instances kept per repeating event
 PREFETCH_SLICE_US = 6000  # idle work in slices this long, so drawing never waits for it
 LONG_EVENT = timedelta(days=7)  # events at least this long are checked one by one
 IMPORT_BATCH = 200  # events sent to the calendar service at once when importing
+SUBSCRIPTION_REFRESH_MINUTES = 24 * 60  # subscriptions are refreshed daily
 
 
 EXTENSIONS = {"events": E.SOURCE_EXTENSION_CALENDAR, "tasks": E.SOURCE_EXTENSION_TASK_LIST}
@@ -119,6 +131,58 @@ class Calendar:
 
 
 @dataclass
+class LocalCalendar(Calendar):
+    """One of Din's own calendars: an .ics file in Din's data folder. Its name and
+    color are stored in the file; whether it's shown, in Din's state file."""
+
+    source: E.Source | None = None
+    path: Path | None = None
+    details: dict = field(default_factory=dict)  # name, color, visible
+
+    @property
+    def uid(self) -> str:
+        return self.path.stem
+
+    @property
+    def name(self) -> str:
+        return self.details.get("name") or self.path.stem
+
+    @property
+    def color(self) -> str:
+        return self.details.get("color") or DEFAULT_COLOR
+
+    @property
+    def visible(self) -> bool:
+        return self.details.get("visible", True)
+
+    @property
+    def backend_name(self) -> str:
+        return "local"
+
+    @property
+    def removable(self) -> bool:
+        return True
+
+    @property
+    def account(self) -> str:
+        return ""
+
+
+@dataclass
+class ImportPlan:
+    """An import, ready to run (call it; it returns how many events it read),
+    with what undoing it needs: the events it adds, and the ones it replaces
+    as they were before."""
+
+    op: Callable[[], int]
+    snapshots: list  # Backend.snapshot()s: empty for added events, the old version for replaced ones
+    replaced: int
+
+    def __call__(self) -> int:
+        return self.op()
+
+
+@dataclass
 class Expansion:
     """A repeating event's instances in one year, sorted by start."""
 
@@ -185,17 +249,22 @@ class Backend(GObject.Object):
         "calendars-changed": (GObject.SignalFlags.RUN_LAST, None, ()),
     }
 
-    def __init__(self):
+    def __init__(self, local_root: Path | None = None):
+        """local_root: Din's data folder (tests use a temporary one)."""
         super().__init__()
         self.registry = E.SourceRegistry.new_sync(None)
+        self.local = LocalStore(local_root)
         self.calendars: dict[str, Calendar] = {}
         self.task_lists: dict[str, Calendar] = {}
         self._changed_pending = False
         self._expansion_zone = ical.local_tzid()  # expansions are in this time zone
         self._prefetching = 0  # the idle source working out repeating events ahead
-        # One worker keeps writes in order.
+        # One worker keeps writes in order. It also reads Din's own files, so file
+        # work never blocks the window.
         self._worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="din-eds")
         self._pending = 0
+        self._local_ready = False  # Din's own calendars are read (Evolution's wait for that)
+        self._migrating: set[str] = set()  # Evolution calendars being copied into Din's files
         for signal in (
             "source-added",
             "source-removed",
@@ -204,15 +273,19 @@ class Backend(GObject.Object):
             "source-disabled",
         ):
             self.registry.connect(signal, lambda *_args: GLib.idle_add(self._sync_sources))
-        self._sync_sources()
+        self.run(self._read_local, self._on_local_read)
 
     # -- calendars -------------------------------------------------------------------
 
     def _sync_sources(self) -> bool:
+        if not self._local_ready:
+            return GLib.SOURCE_REMOVE  # called again once Din's own calendars are read
         for kind, known in (("events", self.calendars), ("tasks", self.task_lists)):
             wanted = {s.get_uid(): s for s in self.registry.list_enabled(EXTENSIONS[kind])}
+            if kind == "events":
+                self._skip_copied(wanted)
             for uid in list(known):
-                if uid not in wanted:
+                if uid not in wanted and not isinstance(known[uid], LocalCalendar):
                     cal = known.pop(uid)
                     if cal.view:
                         cal.view.stop()
@@ -222,6 +295,8 @@ class Backend(GObject.Object):
                     known[uid] = cal
                     ECal.Client.connect(source, SOURCE_TYPES[kind], 30, None, self._on_connected, cal)
         for cal in (*self.calendars.values(), *self.task_lists.values()):
+            if cal.source is None:
+                continue
             collection = self.registry.find_extension(cal.source, E.SOURCE_EXTENSION_COLLECTION)
             parent = self.registry.ref_source(cal.source.get_parent()) if cal.source.get_parent() else None
             cal._account_name = (collection or parent).get_display_name() if (collection or parent) else ""
@@ -229,6 +304,151 @@ class Backend(GObject.Object):
         self.emit("calendars-changed")
         self._queue_changed()
         return GLib.SOURCE_REMOVE
+
+    # -- Din's own calendars ----------------------------------------------------------
+
+    def _read_local(self) -> list[LocalCalendar]:
+        """On the worker: the state file and every calendar file."""
+        self.local.load_state()
+        return [self._open_local(path) for path in self.local.paths()]
+
+    def _open_local(self, path: Path) -> LocalCalendar:
+        """On the worker: one calendar file, ready to be shown."""
+        cal = LocalCalendar(path=path)
+        client = self.local.open(
+            path,
+            lambda added, removed, reset: GLib.idle_add(self._on_file_change, cal, added, removed, reset),
+        )
+        cal.client = client
+        cal.error = client.error
+        cal.details = {
+            "name": client.file.name,
+            "color": client.file.color,
+            "visible": path.stem not in self.local.state["hidden"],
+        }
+        cal._first = _events_of(client.file.items())
+        return cal
+
+    def _add_local(self, cal: LocalCalendar) -> None:
+        """Show a calendar file that was just read."""
+        old = self.calendars.get(cal.uid)
+        if old is not None and old.view:  # Evolution's copy, now replaced by Din's own
+            old.view.stop()
+        self.calendars[cal.uid] = cal
+        self._store(cal, cal.__dict__.pop("_first", []), clone=False)
+        cal.loaded = True
+
+    def _on_local_read(self, cals: list[LocalCalendar] | None, error: GLib.Error | None) -> None:
+        if error is not None:
+            print(f"Din: couldn't read calendars: {error.message}", file=sys.stderr)
+        for cal in cals or []:
+            self._add_local(cal)
+        self._local_ready = True
+        if not self.local.state["migration-done"]:
+            self._start_migration()
+        self._sync_sources()
+
+    def _on_file_change(self, cal: LocalCalendar, added, removed, reset: bool) -> bool:
+        """A calendar file changed: Din wrote it, or (reset) another program did."""
+        if self.calendars.get(cal.uid) is not cal:
+            return GLib.SOURCE_REMOVE  # removed meanwhile
+        if reset:
+            cal.items.clear()
+            cal.expansions.clear()
+        if removed:
+            self._forget(cal, [ECal.ComponentId.new(uid, rid) for uid, rid in removed])
+        self._store(cal, _events_of(added), clone=False)
+        return GLib.SOURCE_REMOVE
+
+    # -- copying Evolution's calendars on this computer, once ---------------------------
+
+    def _skip_copied(self, wanted: dict) -> None:
+        """Evolution's calendars on this computer that Din copied are shown from Din's
+        own files instead. While one is being copied it isn't shown at all, so nothing
+        is added to it after its copy was taken. Ones made later (in GNOME Calendar,
+        say) show as they are."""
+        for uid, source in list(wanted.items()):
+            if _is_local_source(source) and (
+                uid in self.local.state["migrated"]
+                or uid in self._migrating
+                or isinstance(self.calendars.get(uid), LocalCalendar)
+            ):
+                del wanted[uid]
+
+    def _start_migration(self) -> None:
+        sources = [
+            s
+            for s in self.registry.list_enabled(E.SOURCE_EXTENSION_CALENDAR)
+            if _is_local_source(s) and s.get_uid() not in self.local.state["migrated"]
+        ]
+        if not sources:
+            self._finish_migration()
+            return
+        for source in sources:
+            self._migrating.add(source.get_uid())
+            ECal.Client.connect(
+                source, ECal.ClientSourceType.EVENTS, 30, None, self._on_copy_connected, source
+            )
+
+    def _on_copy_connected(self, _source, result, source: E.Source) -> None:
+        uid = source.get_uid()
+        try:
+            client = ECal.Client.connect_finish(result)
+        except GLib.Error as e:
+            self._copied(uid, None, e)
+            return
+        ext = source.get_extension(E.SOURCE_EXTENSION_CALENDAR)
+        name, color, visible = source.get_display_name(), ext.get_color() or DEFAULT_COLOR, ext.get_selected()
+
+        def copy() -> LocalCalendar:
+            comps = [
+                c.get_icalcomponent().clone() for c in client.get_object_list_as_comps_sync("#t", None)[1]
+            ]
+            zones = []
+            for tzid in sorted(set().union(*(tzids_of(c) for c in comps))) if comps else []:
+                try:
+                    vtz = client.get_timezone_sync(tzid, None)[1].get_component()
+                except GLib.Error:
+                    continue
+                if vtz is not None:
+                    zones.append(vtz)
+            path = self.local.path_for(uid)
+            if not path.exists():  # never replace a file (one copied before, say)
+                self.local.create(uid, name, color, comps, zones)
+            if not visible and uid not in self.local.state["hidden"]:
+                self.local.state["hidden"].append(uid)
+            if uid not in self.local.state["migrated"]:
+                self.local.state["migrated"].append(uid)
+            self.local.save_state()
+            return self._open_local(path)
+
+        self.run(copy, lambda cal, error: self._copied(uid, cal, error))
+
+    def _copied(self, uid: str, cal: LocalCalendar | None, error: GLib.Error | None) -> None:
+        self._migrating.discard(uid)
+        if error is not None:
+            # Evolution's copy stays in use; Din tries again next time it starts.
+            print(f"Din: couldn't copy calendar {uid}: {error.message}", file=sys.stderr)
+        else:
+            self._add_local(cal)
+        if not self._migrating:
+            self._finish_migration()
+        self._sync_sources()
+
+    def _finish_migration(self) -> None:
+        """Done when every calendar was copied; failed ones are tried next time Din starts."""
+        uids = [
+            s.get_uid()
+            for s in self.registry.list_enabled(E.SOURCE_EXTENSION_CALENDAR)
+            if _is_local_source(s)
+        ]
+
+        def save() -> None:  # on the worker, like every change to the state file
+            if all(uid in self.local.state["migrated"] for uid in uids):
+                self.local.state["migration-done"] = True
+                self.local.save_state()
+
+        self.run(save, lambda *_args: None)
 
     def _on_connected(self, _source, result, cal: Calendar) -> None:
         try:
@@ -272,9 +492,9 @@ class Backend(GObject.Object):
         self.emit("calendars-changed")
         self._queue_changed()
 
-    def _store(self, cal: Calendar, comps) -> None:
+    def _store(self, cal: Calendar, comps, clone: bool = True) -> None:
         for comp in comps:
-            comp = comp.clone()
+            comp = comp.clone() if clone else comp
             rid = comp.get_recurrenceid()
             key = None if rid.is_null_time() else self._rid_key(cal, comp)
             if cal.kind == "tasks":
@@ -355,26 +575,78 @@ class Backend(GObject.Object):
         return (self.calendars.get(uid) or self.task_lists.get(uid)) if uid else None
 
     def set_visible(self, cal: Calendar, visible: bool) -> None:
-        # The same flag GNOME Calendar and the Shell clock menu use.
-        cal._ext.set_selected(visible)
-        cal.source.write(None, None, None)
+        if isinstance(cal, LocalCalendar):
+            cal.details["visible"] = visible
+
+            def save() -> None:
+                hidden = [u for u in self.local.state["hidden"] if u != cal.uid]
+                self.local.state["hidden"] = hidden if visible else [*hidden, cal.uid]
+                self.local.save_state()
+
+            self.run(save, self._report("show or hide a calendar"))
+        else:
+            # The same flag GNOME Calendar and the Shell clock menu use.
+            cal._ext.set_selected(visible)
+            cal.source.write(None, None, None)
         self._queue_changed()
 
     def set_color(self, cal: Calendar, color: str) -> None:
-        cal._ext.set_color(color)
-        cal.source.write(None, None, None)
+        if isinstance(cal, LocalCalendar):
+            cal.details["color"] = color
+            client = cal.client
+            self.run(lambda: client.set_details(color=color), self._report("change a calendar's color"))
+        else:
+            cal._ext.set_color(color)
+            cal.source.write(None, None, None)
         cal.busy.clear()  # the dots are in its color
+        self.emit("calendars-changed")
         self._queue_changed()
 
+    def rename_calendar(self, cal: Calendar, name: str) -> None:
+        if isinstance(cal, LocalCalendar):
+            cal.details["name"] = name
+            client = cal.client
+            self.run(lambda: client.set_details(name=name), self._report("rename a calendar"))
+        else:
+            cal.source.set_display_name(name)
+            cal.source.write(None, None, None)
+        self.emit("calendars-changed")
+
     def add_local_calendar(self, name: str, color: str, kind: str = "events") -> str:
-        """A new calendar (or task list) stored on this computer."""
+        """A new calendar stored on this computer, as one of Din's own files
+        (task lists are kept by Evolution)."""
+        if kind != "events":
+            return self.add_eds_calendar(name, color, kind)
+        calendar_id = str(uuid.uuid4())
+        placeholder = LocalCalendar(
+            path=self.local.path_for(calendar_id), details={"name": name, "color": color, "visible": True}
+        )
+        self.calendars[calendar_id] = placeholder
+
+        def create() -> LocalCalendar:
+            return self._open_local(self.local.create(calendar_id, name, color))
+
+        def created(cal: LocalCalendar | None, error: GLib.Error | None) -> None:
+            if error is not None:
+                placeholder.error = error.message
+            elif self.calendars.get(calendar_id) is placeholder:
+                self._add_local(cal)
+            self.notify("busy")
+            self.emit("calendars-changed")
+
+        self.run(create, created)
+        self.emit("calendars-changed")
+        return calendar_id
+
+    def add_eds_calendar(self, name: str, color: str, kind: str = "events") -> str:
+        """A calendar or task list kept by Evolution on this computer."""
         source = E.Source.new(None, None)
         source.set_parent("local-stub")
         source.set_display_name(name)
         ext = source.get_extension(EXTENSIONS[kind])
         ext.set_backend_name("local")
         ext.set_color(color)
-        self.registry.commit_source_sync(source, None)
+        self._commit(source)
         return source.get_uid()
 
     def subscribe(self, url: str, name: str, color: str) -> str:
@@ -399,12 +671,47 @@ class Backend(GObject.Object):
                 uri.get_fragment(),
             )
         source.get_extension(E.SOURCE_EXTENSION_WEBDAV_BACKEND).set_uri(uri)
-        source.get_extension(E.SOURCE_EXTENSION_REFRESH).set_interval_minutes(60)
-        self.registry.commit_source_sync(source, None)
+        source.get_extension(E.SOURCE_EXTENSION_REFRESH).set_interval_minutes(SUBSCRIPTION_REFRESH_MINUTES)
+        self._commit(source)
         return source.get_uid()
 
+    def _commit(self, source: E.Source) -> None:
+        """Save a new Evolution source without waiting for the service."""
+
+        def done(registry, result):
+            try:
+                registry.commit_source_finish(result)
+            except GLib.Error as e:
+                print(f"Din: couldn't add {source.get_display_name()}: {e.message}", file=sys.stderr)
+
+        self.registry.commit_source(source, None, done)
+
     def remove_calendar(self, cal: Calendar) -> None:
-        cal.source.remove_sync(None)
+        """Din's own calendars go to backups/removed (never deleted); Evolution's are
+        removed from Evolution."""
+        if isinstance(cal, LocalCalendar):
+            self.calendars.pop(cal.uid, None)
+            path = cal.path
+            self.run(lambda: self.local.remove(path), self._report("remove a calendar"))
+            self.emit("calendars-changed")
+            self._queue_changed()
+            return
+
+        def done(source, result):
+            try:
+                source.remove_finish(result)
+            except GLib.Error as e:
+                print(f"Din: couldn't remove {cal.name}: {e.message}", file=sys.stderr)
+
+        cal.source.remove(None, done)
+
+    @staticmethod
+    def _report(what: str):
+        def done(_result, error):
+            if error is not None:
+                print(f"Din: couldn't {what}: {error.message}", file=sys.stderr)
+
+        return done
 
     def connect_calendar_sync(self, uid: str, timeout_s: int = 10) -> Calendar | None:
         """Wait until a calendar (e.g. one we just created) is connected and loaded.
@@ -648,11 +955,20 @@ class Backend(GObject.Object):
         on_done(result, error)
         return GLib.SOURCE_REMOVE
 
+    @property
+    def starting(self) -> bool:
+        """Still reading Din's own calendars, or copying Evolution's the first time."""
+        return not self._local_ready or bool(self._migrating)
+
     @GObject.Property(type=bool, default=False)
     def busy(self) -> bool:
         """Writing, or still loading a calendar."""
-        return self._pending > 0 or any(
-            not c.loaded and not c.error for c in (*self.calendars.values(), *self.task_lists.values())
+        return (
+            self._pending > 0
+            or not self._local_ready
+            or any(
+                not c.loaded and not c.error for c in (*self.calendars.values(), *self.task_lists.values())
+            )
         )
 
     @staticmethod
@@ -834,6 +1150,20 @@ class Backend(GObject.Object):
 
         return op
 
+    def plan_restore_all(self, snaps: list) -> Callable[[], None]:
+        """Restore several snapshots; Din's own files are written once per calendar."""
+        ops = [(self.calendar(snap[0]), self.plan_restore(snap)) for snap in snaps]
+
+        def op() -> None:
+            clients = {id(cal.client): cal.client for cal, _op in ops if cal is not None and cal.client}
+            with ExitStack() as stack:
+                for client in clients.values():
+                    stack.enter_context(getattr(client, "batch", nullcontext)())
+                for _cal, restore in ops:
+                    restore()
+
+        return op
+
     def restore(self, snap: tuple[str, str, list[str]]) -> None:
         self.plan_restore(snap)()
 
@@ -850,8 +1180,12 @@ class Backend(GObject.Object):
                         zones.append(cal.resolve_zone(tzid))
         return ical.calendar_text(comps, zones)
 
-    def plan_import(self, calendar_uid: str, text: str) -> Callable[[], int]:
-        """Raises ValueError (on the UI thread) if text isn't an iCalendar file."""
+    def plan_import(self, calendar_uid: str, text: str) -> ImportPlan:
+        """Raises ValueError (on the UI thread) if text isn't an iCalendar file.
+
+        Events the calendar already has (restoring a backup, say) are replaced, so
+        the plan keeps their current version: undoing the import brings them back,
+        and removes the events it added."""
         cal = self.calendars[calendar_uid]
         client = cal.client
         events, vtimezones = ical.parse_calendar(text)
@@ -862,8 +1196,18 @@ class Backend(GObject.Object):
         known = [c for c in masters if c.get_uid() in cal.items]
         new = [c for c in masters if c.get_uid() not in cal.items]
         every, this = ECal.ObjModType.ALL, ECal.ObjModType.THIS
+        touched = sorted({c.get_uid() for c in events})
+        snapshots = [
+            self.snapshot(calendar_uid, uid) if uid in cal.items else (calendar_uid, uid, [])
+            for uid in touched
+        ]
+        replaced = len({c.get_uid() for c in events if c.get_uid() in cal.items})
 
         def op() -> int:
+            with getattr(client, "batch", nullcontext)():
+                return send()
+
+        def send() -> int:
             for vtz in vtimezones:
                 zone = I.Timezone.new()
                 if zone.set_component(vtz):
@@ -904,10 +1248,23 @@ class Backend(GObject.Object):
             )
             return len(masters)
 
-        return op
+        return ImportPlan(op, snapshots, replaced)
 
     def import_text(self, calendar_uid: str, text: str) -> int:
         return self.plan_import(calendar_uid, text)()
+
+
+def _events_of(comps) -> list[I.Component]:
+    """Only the events: a calendar file can hold other apps' tasks and notes too."""
+    return [c for c in comps if c.isa() == I.ComponentKind.VEVENT_COMPONENT]
+
+
+def _is_local_source(source: E.Source) -> bool:
+    """One of Evolution's calendars kept on this computer."""
+    return (
+        source.has_extension(E.SOURCE_EXTENSION_CALENDAR)
+        and source.get_extension(E.SOURCE_EXTENSION_CALENDAR).get_backend_name() == "local"
+    )
 
 
 def _keep_exdates(source: I.Component | None, target: I.Component) -> None:

@@ -30,6 +30,7 @@ import os
 import shutil
 import uuid
 from collections.abc import Callable
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
@@ -138,6 +139,20 @@ def plain_tzids(comp: I.Component) -> None:
         plain_tzids(child)
 
 
+def tzids_of(comp: I.Component) -> set[str]:
+    """The time zones a component's times use (as written, before plain_tzids)."""
+    out = set()
+    prop = comp.get_first_property(I.PropertyKind.ANY_PROPERTY)
+    while prop:
+        param = prop.get_first_parameter(I.ParameterKind.TZID_PARAMETER)
+        if param is not None and param.get_tzid():
+            out.add(param.get_tzid())
+        prop = comp.get_next_property(I.PropertyKind.ANY_PROPERTY)
+    for child in _children(comp):
+        out |= tzids_of(child)
+    return out
+
+
 def _x_value(root: I.Component, name: str) -> str | None:
     prop = root.get_first_property(I.PropertyKind.X_PROPERTY)
     while prop:
@@ -234,14 +249,19 @@ def read_calendar(path: Path) -> I.Component:
 
 
 class FileClient:
-    """A calendar file, used like an ECal.Client by the backend's write operations."""
+    """A calendar file, used like an ECal.Client by the backend's write operations.
+
+    Every change checks first and changes second, so a refused change leaves
+    nothing half done. Changes inside batch() are written once, at the end."""
 
     def __init__(self, file: CalendarFile, listener: Listener | None = None, error: str | None = None):
         self.file = file
         self.listener = listener
         self.error = error  # set when the file couldn't be read: never write to it then
         self._zones: dict[str, I.Timezone] = {}
-        self._dirty = False  # a time zone was added; written with the next change
+        self._depth = 0  # nested batch() calls
+        self._added: list[I.Component] = []
+        self._removed: list[tuple[str, str | None]] = []
         self._read_zones()
 
     # What the backend asks of every client.
@@ -259,22 +279,18 @@ class FileClient:
         return True, zone
 
     def add_timezone_sync(self, zone: I.Timezone, _cancellable=None) -> None:
-        self._check_writable()
-        tzid = ical.plain_tzid(zone.get_tzid())
-        if not tzid or tzid == "UTC" or tzid in self._zones:
-            return
-        vtz = zone.get_component()
-        if vtz is None:
-            return
-        vtz = vtz.clone()
-        plain_tzids(vtz)
-        self.file.root.add_component(vtz)
-        self._read_zones()
-        self._dirty = True
+        with self.batch():
+            tzid = ical.plain_tzid(zone.get_tzid())
+            vtz = zone.get_component()
+            if not tzid or tzid == "UTC" or tzid in self._zones or vtz is None:
+                return
+            vtz = vtz.clone()
+            plain_tzids(vtz)
+            self.file.root.add_component(vtz)
+            self._read_zones()
 
     def create_object_sync(self, comp: I.Component, _flags=None, _cancellable=None):
-        uid = self._create([comp])[0]
-        return True, uid
+        return True, self._create([comp])[0]
 
     def create_objects_sync(self, comps: list[I.Component], _flags=None, _cancellable=None):
         return True, self._create(comps)
@@ -287,73 +303,102 @@ class FileClient:
     def modify_objects_sync(
         self, comps: list[I.Component], mod: ECal.ObjModType, _flags=None, _cancellable=None
     ) -> None:
-        self._begin()
-        added, removed = [], []
-        for comp in comps:
-            a, r = self._modify(comp.clone(), mod)
-            added += a
-            removed += r
-        self._commit(added, removed)
+        with self.batch():
+            comps = [c.clone() for c in comps]
+            for comp in comps:  # all or nothing: check before changing anything
+                if (
+                    comp.get_recurrenceid().is_null_time()
+                    and self._master(self._group(comp.get_uid())) is None
+                ):
+                    raise _error(Gio.IOErrorEnum.NOT_FOUND, f"No event {comp.get_uid()}")
+            for comp in comps:
+                self._note(*self._modify(comp, mod))
 
     def remove_object_sync(
         self, uid: str, rid: str | None, mod: ECal.ObjModType, _flags=None, _cancellable=None
     ) -> None:
-        self._begin()
-        group = self._group(uid)
-        if not group:
-            raise _error(Gio.IOErrorEnum.NOT_FOUND, f"No event {uid}")
-        master = self._master(group)
-        if not rid or mod == ECal.ObjModType.ALL:
-            for comp in group:
+        with self.batch():
+            group = self._group(uid)
+            if not group:
+                raise _error(Gio.IOErrorEnum.NOT_FOUND, f"No event {uid}")
+            master = self._master(group)
+            if not rid or mod == ECal.ObjModType.ALL:
+                for comp in group:
+                    self.file.root.remove_component(comp)
+                self._note([], [(uid, None)])
+                return
+            when = self._rid_time(rid, master)
+            removed = []
+            for comp in list(self._detached(group, when, mod == ECal.ObjModType.THIS_AND_FUTURE)):
                 self.file.root.remove_component(comp)
-            self._commit([], [(uid, None)])
-            return
-        when = self._rid_time(rid, master)
-        added, removed = [], []
-        for comp in self._detached(group, when, mod == ECal.ObjModType.THIS_AND_FUTURE):
-            self.file.root.remove_component(comp)
-            removed.append((uid, ical.rid_string(comp.get_recurrenceid())))
-        if master is not None and ical.is_recurring(master):
-            ECal.util_remove_instances_ex(master, when, mod, self._tz_cb, None)
-            added.append(master)
-        self._commit(added, removed)
+                removed.append((uid, ical.rid_string(comp.get_recurrenceid())))
+            changed = []
+            if master is not None and ical.is_recurring(master):
+                ECal.util_remove_instances_ex(master, when, mod, self._tz_cb, None)
+                changed.append(master)
+            self._note(changed, removed)
 
     # Calendar details, stored in the file itself.
 
     def set_details(self, name: str | None = None, color: str | None = None) -> None:
-        self._begin()
-        if name is not None:
-            self.file.name = name
-        if color is not None:
-            self.file.color = color
-        self._commit([], [])
+        with self.batch():
+            if name is not None:
+                self.file.name = name
+            if color is not None:
+                self.file.color = color
+
+    @contextmanager
+    def batch(self):
+        """Changes made inside are written to the file once, at the end."""
+        if self._depth == 0:
+            self._begin()
+        self._depth += 1
+        done = False
+        try:
+            yield self
+            done = True
+        finally:
+            self._depth -= 1
+            if self._depth == 0:
+                added, removed = self._added, self._removed
+                self._added, self._removed = [], []
+                if done:
+                    self.file.save()
+                    if self.listener and (added or removed):
+                        self.listener([c.clone() for c in added], removed, False)
+                else:
+                    self._discard()
 
     # -- inside -----------------------------------------------------------------
-
-    def _check_writable(self) -> None:
-        if self.error is not None:
-            raise _error(Gio.IOErrorEnum.READ_ONLY, self.error)
 
     def _begin(self) -> None:
         """Before changing anything: if another program changed the file since
         Din read it, read it again (and tell the backend), so its changes stay."""
-        self._check_writable()
+        if self.error is not None:
+            raise _error(Gio.IOErrorEnum.READ_ONLY, self.error)
         if self.file.changed_on_disk():
-            try:
-                self.file.reload()
-            except (OSError, ValueError) as e:
-                self.error = str(e)
-                raise _error(Gio.IOErrorEnum.READ_ONLY, self.error) from e
-            self._read_zones()
-            self._dirty = False
+            self._reread()
             if self.listener:
                 self.listener([c.clone() for c in self.file.items()], [], True)
 
-    def _commit(self, added: list[I.Component], removed: list[tuple[str, str | None]]) -> None:
-        self.file.save()
-        self._dirty = False
-        if self.listener and (added or removed):
-            self.listener([c.clone() for c in added], removed, False)
+    def _reread(self) -> None:
+        try:
+            self.file.reload()
+        except (OSError, ValueError) as e:
+            self.error = str(e)
+            raise _error(Gio.IOErrorEnum.READ_ONLY, self.error) from e
+        self._read_zones()
+
+    def _discard(self) -> None:
+        """Something failed halfway: forget unsaved changes by reading the file again."""
+        try:
+            self._reread()
+        except GLib.Error:
+            pass  # now read-only, with the reason in self.error
+
+    def _note(self, added: list[I.Component], removed: list[tuple[str, str | None]]) -> None:
+        self._added += added
+        self._removed += removed
 
     def _read_zones(self) -> None:
         zones = {}
@@ -381,8 +426,12 @@ class FileClient:
         return next((c for c in group if c.get_recurrenceid().is_null_time()), None)
 
     def _key(self, comp: I.Component) -> int:
+        return ical.time_key(self._rid_of(comp))
+
+    def _rid_of(self, comp: I.Component) -> I.Time:
+        """An edited occurrence's recurrence id, with its time zone."""
         t, _tzid = ical.prop_time(comp, I.PropertyKind.RECURRENCEID_PROPERTY, self._resolve)
-        return ical.time_key(t)
+        return t
 
     def _rid_time(self, rid: str, master: I.Component | None) -> I.Time:
         """A recurrence id from its text, in the series' time zone."""
@@ -404,30 +453,29 @@ class FileClient:
                 yield comp
 
     def _create(self, comps: list[I.Component]) -> list[str]:
-        self._begin()
-        new = []
-        for comp in comps:
-            comp = comp.clone()
-            if not comp.get_uid():
-                comp.set_uid(str(uuid.uuid4()))
-            group = self._group(comp.get_uid())
-            rid = comp.get_recurrenceid()
-            if rid.is_null_time():
-                if self._master(group) is not None:
+        with self.batch():
+            new, seen = [], set()
+            for comp in comps:  # all or nothing: check before changing anything
+                comp = comp.clone()
+                if not comp.get_uid():
+                    comp.set_uid(str(uuid.uuid4()))
+                rid = comp.get_recurrenceid()
+                key = (comp.get_uid(), None if rid.is_null_time() else self._key(comp))
+                group = self._group(comp.get_uid())
+                exists = (
+                    self._master(group) is not None
+                    if rid.is_null_time()
+                    else any(True for _c in self._detached(group, self._rid_of(comp), False))
+                )
+                if exists or key in seen:
                     raise _error(Gio.IOErrorEnum.EXISTS, f"Event {comp.get_uid()} already exists")
-            elif any(True for _c in self._detached(group, self._rid_of(comp), False)):
-                raise _error(Gio.IOErrorEnum.EXISTS, f"Event {comp.get_uid()} already exists")
-            new.append(comp)
-        for comp in new:
-            plain_tzids(comp)
-            self.file.root.add_component(comp)
-        self._commit(new, [])
-        return [c.get_uid() for c in new]
-
-    def _rid_of(self, comp: I.Component) -> I.Time:
-        """An edited occurrence's recurrence id, with its time zone."""
-        t, _tzid = ical.prop_time(comp, I.PropertyKind.RECURRENCEID_PROPERTY, self._resolve)
-        return t
+                seen.add(key)
+                new.append(comp)
+            for comp in new:
+                plain_tzids(comp)
+                self.file.root.add_component(comp)
+            self._note(new, [])
+            return [c.get_uid() for c in new]
 
     def _modify(self, comp: I.Component, mod: ECal.ObjModType):
         uid = comp.get_uid()
@@ -436,8 +484,6 @@ class FileClient:
         rid = comp.get_recurrenceid()
         plain_tzids(comp)
         if rid.is_null_time():  # the whole series (or a one-off event)
-            if master is None:
-                raise _error(Gio.IOErrorEnum.NOT_FOUND, f"No event {uid}")
             self.file.root.remove_component(master)
             self.file.root.add_component(comp)
             return [comp], []
@@ -475,14 +521,15 @@ def _remove_all(comp: I.Component, kind) -> None:
 
 class LocalStore:
     """Din's data folder: calendars/, backups/ and state.json (which calendars
-    are hidden, and which calendars were already copied from Evolution)."""
+    are hidden, which calendars were copied from Evolution, and whether that
+    one-time copy is finished)."""
 
     def __init__(self, root: Path | None = None):
         self.root = root or data_dir()
         self.calendars = self.root / CALENDARS_DIR
         self.backups = self.root / BACKUPS_DIR
         self.state_path = self.root / STATE_FILE
-        self.state: dict = {"hidden": [], "migrated": []}
+        self.state: dict = {"hidden": [], "migrated": [], "migration-done": False}
 
     def load_state(self) -> None:
         try:
@@ -493,6 +540,7 @@ class LocalStore:
             for key in ("hidden", "migrated"):
                 if isinstance(state.get(key), list):
                     self.state[key] = [str(v) for v in state[key]]
+            self.state["migration-done"] = state.get("migration-done") is True
 
     def save_state(self) -> None:
         atomic_write(self.state_path, json.dumps(self.state, indent=2) + "\n")

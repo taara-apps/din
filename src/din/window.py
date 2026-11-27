@@ -1826,8 +1826,7 @@ class Window(Adw.ApplicationWindow):
         ]
         target.append((label, current))
         self.history.save()
-        for snap in snapshots:
-            self.backend.run(self.backend.plan_restore(snap), self._restored)
+        self.backend.run(self.backend.plan_restore_all(snapshots), self._restored)
         self.selection = []
         self._update_actions()
 
@@ -1863,14 +1862,43 @@ class Window(Adw.ApplicationWindow):
                 self.toast(_("Only calendar files (.ics) can be added"))
             return False
 
-        def next_file(_message: str | None = None) -> None:
-            if _message:
-                self.toast(_message)
+        def next_file() -> None:
             if calendars:
-                import_file(self.backend, self, calendars.pop(0), self.default_calendar(), next_file)
+                import_file(
+                    self.backend,
+                    self,
+                    calendars.pop(0),
+                    self.default_calendar(),
+                    lambda plan, name: self.import_events(plan, name, next_file),
+                    next_file,
+                )
 
         next_file()
         return True
+
+    def import_events(self, plan, file_name: str, then=None) -> None:
+        """Run an import (see Backend.plan_import); Undo removes what it added and
+        brings back what it replaced."""
+
+        def done(results) -> None:
+            count = results[0]
+            if plan.replaced:
+                message = ngettext(
+                    "{n} event imported, {m} updated", "{n} events imported, {m} updated", count
+                ).format(n=count, m=plan.replaced)
+            else:
+                message = ngettext("{n} event imported", "{n} events imported", count).format(n=count)
+            self.toast(message, undo=True)
+            if then:
+                then()
+
+        self._write(
+            [plan],
+            _("Import “{file}”").format(file=file_name),
+            plan.snapshots,
+            done,
+            failure=_("Couldn’t import the events"),
+        )
 
     def toast(self, title: str, undo: bool = False) -> None:
         toast = Adw.Toast(title=title, timeout=5, use_markup=False)

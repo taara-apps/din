@@ -159,6 +159,42 @@ def test_name_and_color_live_in_the_file(store):
     assert (again.name, again.color) == ("Home", "#e62d42")
 
 
+def test_a_batch_is_written_once(store):
+    recorder = Recorder()
+    client = new_client(store, listener=recorder)
+    with client.batch():
+        for n in range(5):
+            client.create_object_sync(
+                ical.component_from_event(
+                    Event(f"E{n}", datetime(2026, 10, n + 1, 8), datetime(2026, 10, n + 1, 9))
+                )
+            )
+        assert "BEGIN:VEVENT" not in client.file.path.read_text()  # nothing written yet
+    assert client.file.path.read_text().count("BEGIN:VEVENT") == 5
+    assert len(recorder.calls) == 1 and len(recorder.calls[0][0]) == 5
+
+
+def test_a_refused_change_changes_nothing(store):
+    client = new_client(store)
+    _ok, uid = client.create_object_sync(weekly())
+    before = client.file.path.read_bytes()
+    fresh = ical.component_from_event(Event("New", datetime(2026, 10, 1, 8), datetime(2026, 10, 1, 9)))
+    with pytest.raises(GLib.Error):
+        client.create_objects_sync([fresh, comps(client, uid)[0]])  # the second one exists
+    with pytest.raises(GLib.Error):
+        client.modify_objects_sync([comps(client, uid)[0], fresh], ALL)  # the second one doesn't
+    assert client.file.path.read_bytes() == before
+    assert [c.get_summary() for c in comps(client)] == ["S"]
+
+
+def test_a_failed_batch_forgets_its_changes(store):
+    client = new_client(store)
+    with pytest.raises(RuntimeError), client.batch():
+        client.create_object_sync(weekly())
+        raise RuntimeError("something unexpected")
+    assert comps(client) == [] and "BEGIN:VEVENT" not in client.file.path.read_text()
+
+
 # -- the same meaning as Evolution's file backend -----------------------------------
 
 

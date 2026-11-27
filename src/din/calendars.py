@@ -11,7 +11,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from . import ical
 from .draw import fmt_date_time
-from .eds import Backend, Calendar
+from .eds import Backend, Calendar, ImportPlan
 from .i18n import _, ngettext
 from .models import EVENT_COLORS
 from .style import color_css_class
@@ -73,6 +73,7 @@ class CalendarsPage(Adw.PreferencesPage):
         super().__init__(title=_("Calendars"), icon_name="x-office-calendar-symbolic", name="calendars")
         self.backend = backend
         self.window = window
+        self._toast = toast
         self._groups: list[Adw.PreferencesGroup] = []
         # Follow calendar changes only while shown: a page that is never shown (or
         # whose dialog is closed) must not stay connected, rebuilding itself forever.
@@ -111,7 +112,7 @@ class CalendarsPage(Adw.PreferencesPage):
             (
                 _("_Import Events…"),
                 "document-open-symbolic",
-                lambda *_args: import_flow(backend, self, window.default_calendar(), toast),
+                lambda *_args: import_flow(backend, self, window.default_calendar(), window.import_events),
             ),
             (
                 _("_Export Events…"),
@@ -202,21 +203,7 @@ class CalendarsPage(Adw.PreferencesPage):
         )
 
     def _confirm_remove(self, cal: Calendar) -> None:
-        local = cal.backend_name == "local"
-        dialog = Adw.AlertDialog(
-            heading=_("Remove Calendar?"),
-            body=(
-                _("“{name}” and all its events will be permanently deleted.")
-                if local
-                else _("You will no longer be subscribed to “{name}”.")
-            ).format(name=cal.name),
-        )
-        dialog.add_response("cancel", _("_Cancel"))
-        dialog.add_response("remove", _("_Remove"))
-        dialog.set_response_appearance("remove", Adw.ResponseAppearance.DESTRUCTIVE)
-        dialog.set_close_response("cancel")
-        dialog.connect("response", lambda _d, r: r == "remove" and self.backend.remove_calendar(cal))
-        dialog.present(self)
+        confirm_remove(self.backend, self, cal, self._toast)
 
 
 def _entry_dialog(
@@ -300,7 +287,7 @@ def subscribe_dialog(backend: Backend, parent: Gtk.Widget) -> None:
         _("Subscribe to Calendar"),
         _(
             "Add a read-only calendar from a link, such as public holidays or a sports "
-            "schedule. It’s refreshed every hour."
+            "schedule. It’s refreshed once a day."
         ),
         [(_("_Link"), ""), (_("_Name"), "")],
         _("_Subscribe"),
@@ -360,7 +347,10 @@ def _calendar_picker(choices: list[tuple[str, str]], selected: int = 0) -> Adw.C
 
 
 def import_flow(
-    backend: Backend, parent: Gtk.Window, default_uid: str | None, on_done: Callable[[str], None]
+    backend: Backend,
+    parent: Gtk.Window,
+    default_uid: str | None,
+    on_import: Callable[[ImportPlan, str], None],
 ) -> None:
     """Pick an .ics file, pick a calendar, import."""
     filters = Gio.ListStore.new(Gtk.FileFilter)
@@ -375,7 +365,7 @@ def import_flow(
             file = dialog.open_finish(result)
         except GLib.Error:
             return  # cancelled
-        import_file(backend, parent, file, default_uid, on_done)
+        import_file(backend, parent, file, default_uid, on_import)
 
     file_dialog.open(parent, None, on_file)
 
@@ -396,7 +386,8 @@ def import_file(
     parent: Gtk.Widget,
     file: Gio.File,
     default_uid: str | None,
-    on_done: Callable[[str], None],
+    on_import: Callable[[ImportPlan, str], None],
+    on_cancel: Callable[[], None] | None = None,
 ) -> None:
     """Add the events in an .ics file (an invitation from an email, a file
     opened from Files or dropped on the window) to a calendar of your choice.
@@ -409,7 +400,7 @@ def import_file(
         except GLib.Error as e:
             show_error(parent, e.message, _("Couldn’t Open File"))
             return
-        _ask_import(backend, parent, file, text, default_uid, on_done)
+        _ask_import(backend, parent, file, text, default_uid, on_import, on_cancel)
 
     file.load_contents_async(None, loaded)
 
@@ -420,7 +411,8 @@ def _ask_import(
     file: Gio.File,
     text: str,
     default_uid: str | None,
-    on_done: Callable[[str], None],
+    on_import: Callable[[ImportPlan, str], None],
+    on_cancel: Callable[[], None] | None = None,
 ) -> None:
     # Counting is enough to choose the dialog; only a single event is parsed (to
     # say what it is). The import parses the file once more, as it always did.
@@ -466,9 +458,11 @@ def _ask_import(
 
     def on_response(_d, response):
         if response != "import":
+            if on_cancel:
+                on_cancel()
             return
         try:
-            op = backend.plan_import(uids[picker.get_selected()], text)
+            plan = backend.plan_import(uids[picker.get_selected()], text)
         except ValueError:
             show_error(
                 parent,
@@ -476,17 +470,69 @@ def _ask_import(
                 _("Couldn’t Import Events"),
             )
             return
-
-        def imported(count, error):
-            if error is not None:
-                show_error(parent, error.message, _("Couldn’t Import Events"))
-            else:
-                on_done(ngettext("Imported {n} event", "Imported {n} events", count).format(n=count))
-
-        backend.run(op, imported)
+        on_import(plan, file.get_basename())
 
     alert.connect("response", on_response)
     alert.present(parent)
+
+
+def confirm_remove(
+    backend: Backend, parent: Gtk.Widget, cal: Calendar, on_done: Callable[[str], None]
+) -> None:
+    """Removing a calendar can't be undone, so it asks first, and offers to export
+    the calendar instead."""
+    local = cal.backend_name == "local"
+    dialog = Adw.AlertDialog(
+        heading=_("Remove Calendar?"),
+        body=(
+            _("“{name}” and all its events will be removed from Din. You can export them first.")
+            if local
+            else _("You will no longer be subscribed to “{name}”.")
+        ).format(name=cal.name),
+    )
+    dialog.add_response("cancel", _("_Cancel"))
+    if local:
+        dialog.add_response("export", _("_Export…"))
+    dialog.add_response("remove", _("_Remove"))
+    dialog.set_response_appearance("remove", Adw.ResponseAppearance.DESTRUCTIVE)
+    dialog.set_close_response("cancel")
+
+    def on_response(_d, response):
+        if response == "remove":
+            backend.remove_calendar(cal)
+        elif response == "export":
+            export_calendars(backend, parent, [cal], cal.name, on_done)
+
+    dialog.connect("response", on_response)
+    dialog.present(parent)
+
+
+def export_calendars(
+    backend: Backend, parent: Gtk.Widget, cals: list[Calendar], name: str, on_done: Callable[[str], None]
+) -> None:
+    """Choose a file, then save the calendars' events in it, without blocking the window."""
+    file_dialog = Gtk.FileDialog(
+        title=_("Export Events"), initial_name=f"{GLib.filename_display_name(name)}.ics"
+    )
+
+    def on_file(dialog, result):
+        try:
+            file = dialog.save_finish(result)
+        except GLib.Error:
+            return  # cancelled
+
+        def saved(source, result):
+            try:
+                source.replace_contents_finish(result)
+            except GLib.Error as e:
+                show_error(parent, e.message, _("Couldn’t Save File"))
+                return
+            on_done(_("Exported to “{file}”").format(file=file.get_basename()))
+
+        data = GLib.Bytes.new(backend.export_text(cals).encode())
+        file.replace_contents_bytes_async(data, None, False, Gio.FileCreateFlags.NONE, None, saved)
+
+    file_dialog.save(parent, None, on_file)
 
 
 def export_flow(backend: Backend, parent: Gtk.Window, on_done: Callable[[str], None]) -> None:
@@ -508,25 +554,7 @@ def export_flow(backend: Backend, parent: Gtk.Window, on_done: Callable[[str], N
             return
         index = picker.get_selected()
         chosen = cals if index == 0 else [cals[index - 1]]
-        name = _("Din Backup") if index == 0 else chosen[0].name
-        file_dialog = Gtk.FileDialog(
-            title=_("Export Events"), initial_name=f"{GLib.filename_display_name(name)}.ics"
-        )
-
-        def on_file(dialog, result):
-            try:
-                file = dialog.save_finish(result)
-            except GLib.Error:
-                return
-            text = backend.export_text(chosen)
-            try:
-                file.replace_contents(text.encode(), None, False, Gio.FileCreateFlags.NONE, None)
-            except GLib.Error as e:
-                show_error(parent, e.message, _("Couldn’t Save File"))
-                return
-            on_done(_("Exported to “{file}”").format(file=file.get_basename()))
-
-        file_dialog.save(parent, None, on_file)
+        export_calendars(backend, parent, chosen, _("Din Backup") if index == 0 else chosen[0].name, on_done)
 
     alert.connect("response", on_response)
     alert.present(parent)

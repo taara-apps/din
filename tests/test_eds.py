@@ -1,7 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Nave Kuhar
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Integration tests for the EDS backend. Run via tests/run-eds-tests.sh."""
+"""Integration tests for the backend: Din's own calendar files and Evolution's
+calendars, through the same code. Run via tests/run-eds-tests.sh."""
 
 import os
 from datetime import datetime, timedelta
@@ -13,7 +14,7 @@ if not os.environ.get("DIN_EDS_TEST"):
 
 from gi.repository import GLib
 
-from din.eds import Backend
+from din.eds import Backend, LocalCalendar
 from din.models import Event, Freq, Scope
 
 RANGE = (datetime(2026, 9, 1), datetime(2026, 12, 1))
@@ -33,10 +34,23 @@ def backend():
     return Backend()
 
 
+@pytest.fixture(params=["file", "eds"])
+def kind(request):
+    """Every calendar test runs twice: on one of Din's own files, and on an
+    Evolution calendar (like an online account's)."""
+    return request.param
+
+
+def new_calendar(backend, kind, name, color):
+    add = backend.add_local_calendar if kind == "file" else backend.add_eds_calendar
+    cal = backend.connect_calendar_sync(add(name, color))
+    assert isinstance(cal, LocalCalendar) == (kind == "file")
+    return cal
+
+
 @pytest.fixture
-def cal(backend, request):
-    uid = backend.add_local_calendar(request.node.name[:40], "#3584e4")
-    return backend.connect_calendar_sync(uid)
+def cal(backend, kind, request):
+    return new_calendar(backend, kind, request.node.name[:40], "#3584e4")
 
 
 def occs(backend, cal, title=None):
@@ -113,8 +127,8 @@ def test_delete_one_occurrence_then_undo(backend, cal):
     pump(backend, lambda: len(occs(backend, cal)) == 10)
 
 
-def test_move_to_other_calendar(backend, cal):
-    other = backend.connect_calendar_sync(backend.add_local_calendar("Other", "#e62d42"))
+def test_move_to_other_calendar(backend, cal, kind):
+    other = new_calendar(backend, kind, "Other", "#e62d42")
     backend.create(cal.uid, Event("Dentist", datetime(2026, 10, 1, 8), datetime(2026, 10, 1, 9)))
     pump(backend, lambda: occs(backend, cal))
     o = occs(backend, cal)[0]
@@ -126,7 +140,7 @@ def test_move_to_other_calendar(backend, cal):
 def test_export_import_roundtrip(backend, cal):
     standup(backend, cal)
     text = backend.export_text([cal])
-    target = backend.connect_calendar_sync(backend.add_local_calendar("Imported", "#9141ac"))
+    target = new_calendar(backend, "file", "Imported", "#9141ac")
     assert backend.import_text(target.uid, text) == 1
     pump(backend, lambda: len(occs(backend, target)) == 10)
 
@@ -191,9 +205,13 @@ def test_hidden_calendar_is_skipped(backend, cal):
     backend.create(cal.uid, Event("Secret", datetime(2026, 9, 24, 12), datetime(2026, 9, 24, 13)))
     pump(backend, lambda: occs(backend, cal))
     backend.set_visible(cal, False)
-    assert not [o for o in backend.occurrences(*RANGE) if o.event.title == "Secret"]
+    assert not [
+        o for o in backend.occurrences(*RANGE) if o.event.title == "Secret" and o.event.calendar == cal.uid
+    ]
     backend.set_visible(cal, True)
-    assert [o for o in backend.occurrences(*RANGE) if o.event.title == "Secret"]
+    assert [
+        o for o in backend.occurrences(*RANGE) if o.event.title == "Secret" and o.event.calendar == cal.uid
+    ]
 
 
 class FakeApp:
@@ -240,6 +258,7 @@ def test_subscribe_keeps_encoded_link(backend):
     uid = backend.subscribe(url, "Encoded", "#3584e4")
     from gi.repository import EDataServer as E
 
+    pump(backend, lambda: backend.registry.ref_source(uid) is not None)  # saved in the background
     source = backend.registry.ref_source(uid)
     webdav = source.get_extension(E.SOURCE_EXTENSION_WEBDAV_BACKEND)
     assert webdav.dup_uri().to_string() == url  # no "#", no ":80"
@@ -265,3 +284,86 @@ def test_tasks(backend):
     pump(backend, lambda: not any(t.uid == task_uid for t in backend.tasks()))
     backend.restore(snap)  # undo brings back the unfinished task
     pump(backend, lambda: any(t.uid == task_uid and not t.done for t in backend.tasks()))
+
+
+# -- Din's own files, the import's undo and the one-time copy from Evolution -----------
+
+
+def test_import_replacing_an_event_can_be_undone(backend, cal):
+    backend.create(cal.uid, Event("Original", datetime(2026, 9, 24, 12), datetime(2026, 9, 24, 13)))
+    pump(backend, lambda: occs(backend, cal))
+    [o] = occs(backend, cal)
+    new_event = "\r\n".join(
+        [
+            "BEGIN:VEVENT",
+            "UID:added-by-import",
+            "SUMMARY:Added",
+            "DTSTAMP:20260101T000000Z",
+            "DTSTART:20260925T080000",
+            "DTEND:20260925T090000",
+            "END:VEVENT",
+            "END:VCALENDAR",
+        ]
+    )
+    newer = backend.export_text([cal]).replace("SUMMARY:Original", "SUMMARY:From backup")
+    newer = newer.replace("END:VCALENDAR", new_event)
+    plan = backend.plan_import(cal.uid, newer)
+    assert plan.replaced == 1
+    assert plan() == 2
+    pump(backend, lambda: {x.event.title for x in occs(backend, cal)} == {"From backup", "Added"})
+    backend.plan_restore_all(plan.snapshots)()
+    pump(backend, lambda: [x.event.title for x in occs(backend, cal)] == ["Original"])
+    assert occs(backend, cal)[0].event.uid == o.event.uid
+
+
+def test_own_calendar_is_a_file_with_a_backup(backend):
+    cal = new_calendar(backend, "file", "On Disk", "#3a944a")
+    assert cal.path.parent == backend.local.calendars and cal.path.exists()
+    backend.create(cal.uid, Event("One", datetime(2026, 9, 24, 12), datetime(2026, 9, 24, 13)))
+    backend.create(cal.uid, Event("Two", datetime(2026, 9, 25, 12), datetime(2026, 9, 25, 13)))
+    pump(backend, lambda: len(occs(backend, cal)) == 2)
+    text = cal.path.read_text()
+    assert "X-WR-CALNAME:On Disk" in text and "SUMMARY:Two" in text
+    backup = (backend.local.backups / cal.path.name).read_text()
+    assert "SUMMARY:One" in backup and "SUMMARY:Two" not in backup  # the version before
+    backend.set_visible(cal, False)
+    backend.rename_calendar(cal, "Renamed")
+    pump(backend, lambda: "X-WR-CALNAME:Renamed" in cal.path.read_text())
+    backend.remove_calendar(cal)
+    pump(backend, lambda: not cal.path.exists())
+    assert cal.uid not in backend.calendars
+    assert any(p.name.startswith(cal.uid) for p in (backend.local.backups / "removed").iterdir())
+
+
+def test_evolution_calendars_are_copied_once(backend, tmp_path):
+    old = new_calendar(backend, "eds", "Old Personal", "#e66100")
+    backend.create(
+        old.uid, Event("Kept", datetime(2026, 9, 24, 12), datetime(2026, 9, 24, 13), tzid="Europe/London")
+    )
+    pump(backend, lambda: occs(backend, old))
+    backend.set_visible(old, False)
+
+    fresh = Backend(local_root=tmp_path / "din")
+    pump(fresh, lambda: isinstance(fresh.calendars.get(old.uid), LocalCalendar) and not fresh._migrating)
+    copy = fresh.calendars[old.uid]
+    assert (copy.name, copy.color, copy.visible) == ("Old Personal", "#e66100", False)
+    assert [o.event.title for o in fresh.occurrences(*RANGE, calendars=[copy])] == ["Kept"]
+    text = copy.path.read_text()
+    assert "TZID:Europe/London" in text and "freeassociation" not in text
+    assert fresh.registry.ref_source(old.uid) is not None  # Evolution's copy is left as it was
+    pump(
+        fresh,
+        lambda: (
+            fresh.local.state_path.exists() and '"migration-done": true' in fresh.local.state_path.read_text()
+        ),
+    )
+
+    # Later calendars made in Evolution aren't copied: they show from Evolution.
+    later = fresh.add_eds_calendar("Made Later", "#3584e4")
+    pump(fresh, lambda: later in fresh.calendars and fresh.calendars[later].loaded)
+    assert not isinstance(fresh.calendars[later], LocalCalendar)
+    # Starting again copies nothing twice.
+    again = Backend(local_root=tmp_path / "din")
+    pump(again, lambda: again._local_ready and old.uid in again.calendars)
+    assert isinstance(again.calendars[old.uid], LocalCalendar)
+    assert sorted(p.name for p in again.local.paths()) == sorted(p.name for p in fresh.local.paths())

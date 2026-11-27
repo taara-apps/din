@@ -395,14 +395,17 @@ def main() -> None:
         app._screenshots_started = True
 
         def go():
+            if app.backend.starting:  # Din's own calendars aren't read yet
+                return GLib.SOURCE_CONTINUE
             seed(app)
             GLib.timeout_add(3000, step)
             return GLib.SOURCE_REMOVE
 
-        GLib.idle_add(go)
+        GLib.timeout_add(100, go)
 
     app.connect("activate", started)
     app.run([])
 
 
-main()
+if __name__ == "__main__":
+    main()
