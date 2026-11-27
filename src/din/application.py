@@ -39,6 +39,44 @@ from .search_provider import SearchProvider
 from .window import VIEWS, Window
 
 
+def _add_donate_row(about: Adw.AboutDialog, parent: Gtk.Window) -> bool:
+    """Donate to Taara, on the About dialog's main page under Report an Issue.
+
+    libadwaita has no API for rows on that page (add_link() only reaches the
+    Details page), so this finds the list that holds Report an Issue and adds a
+    row like it. Returns False if that list isn't there, so the caller can fall
+    back to add_link()."""
+    report = GLib.dgettext("libadwaita", "_Report an Issue")
+
+    def lists(widget: Gtk.Widget):
+        child = widget.get_first_child()
+        while child is not None:
+            if isinstance(child, Gtk.ListBox):
+                yield child
+            yield from lists(child)
+            child = child.get_next_sibling()
+
+    # The dialog's content: not part of the dialog's widget tree until it's shown.
+    for listbox in lists(about.get_child() or about):
+        rows = []
+        row = listbox.get_first_child()
+        while row is not None:
+            rows.append(row)
+            row = row.get_next_sibling()
+        if any(isinstance(r, Adw.PreferencesRow) and r.get_title() == report for r in rows):
+            donate = Adw.ActionRow(title=_("_Donate to Taara"), use_underline=True, activatable=True)
+            donate.add_suffix(
+                Gtk.Image(
+                    icon_name="adw-external-link-symbolic", accessible_role=Gtk.AccessibleRole.PRESENTATION
+                )
+            )
+            donate.set_tooltip_text(DONATE_URL)
+            donate.connect("activated", lambda _r: Gtk.UriLauncher.new(DONATE_URL).launch(parent, None, None))
+            listbox.append(donate)
+            return True
+    return False
+
+
 class Application(Adw.Application):
     def __init__(self):
         super().__init__(
@@ -216,8 +254,8 @@ class Application(Adw.Application):
         about.set_developers(["Nave Kuhar"])
         about.set_copyright("© 2026 Nave Kuhar")
         about.set_translator_credits(_("translator-credits"))
-        # On the dialog's Details page: libadwaita has no way to add a row to its main page.
-        about.add_link(_("Donate to Taara"), DONATE_URL)
+        if not _add_donate_row(about, self.window):
+            about.add_link(_("Donate to Taara"), DONATE_URL)  # libadwaita's layout changed: Details page
         about.present(self.window)
 
     def _show_preferences(self, page_name: str | None = None) -> None:
