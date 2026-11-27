@@ -370,6 +370,11 @@ class MonthView(Canvas):
         if kind == "more":
             self.host.show_day_events(self, d, _box)
 
+    def on_click(self, x, y):
+        kind, payload, box = self._hits.find(x, y)
+        if kind == "occ":
+            self.host.show_event(payload[0], self, box)
+
     def on_double(self, x, y):
         kind, payload, _box = self._hits.find(x, y)
         self._move = None

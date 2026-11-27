@@ -12,6 +12,7 @@ from gi.repository import Gdk, GLib, Graphene, Gtk
 from ..draw import Palette, event_bar, stroke_rect
 
 MAX_COPY_HEIGHT = 120  # the faded copy under the pointer is at most this tall
+DRAG_THRESHOLD = 6  # pixels the pointer moves before a click counts as a drag
 CONTROL_KEYS = (Gdk.KEY_Control_L, Gdk.KEY_Control_R)
 
 if TYPE_CHECKING:
@@ -50,6 +51,9 @@ class Canvas(Gtk.Overlay):
 
         click = Gtk.GestureClick(button=0)
         click.connect("pressed", self._on_pressed)
+        click.connect("released", self._on_released)
+        self._plain_click = False  # one primary click, no Ctrl or Shift: may open the event popover
+        self._dragged = False
         self.add_controller(click)
 
         drag = Gtk.GestureDrag(button=Gdk.BUTTON_PRIMARY)
@@ -136,12 +140,19 @@ class Canvas(Gtk.Overlay):
         state = gesture.get_current_event_state()
         extend = state & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.SHIFT_MASK)
         self.press_mode = "extend" if extend else "replace"
+        self._plain_click = n_press == 1 and not extend and gesture.get_current_button() == Gdk.BUTTON_PRIMARY
+        self._dragged = False
         if gesture.get_current_button() == Gdk.BUTTON_SECONDARY:
             self._context(x, y)
         elif n_press == 2:
             self.on_double(x, y)
         elif n_press == 1:
             self.on_press(x, y)
+
+    def _on_released(self, _gesture, n_press, x, y):
+        if self._plain_click and n_press == 1 and not self._dragged:
+            self.on_click(x, y)
+        self._plain_click = False
 
     def _context(self, x, y):
         self.press_mode = "context"
@@ -157,6 +168,8 @@ class Canvas(Gtk.Overlay):
         self._drag_to(dx, dy)
 
     def _drag_to(self, dx, dy):
+        if abs(dx) > DRAG_THRESHOLD or abs(dy) > DRAG_THRESHOLD:
+            self._dragged = True  # a drag, not a click: no popover
         self._drag_offset = (dx, dy)
         x, y = self._origin[0] + dx, self._origin[1] + dy
         self.on_drag_update(x, y, dx, dy)
@@ -227,6 +240,9 @@ class Canvas(Gtk.Overlay):
     def on_press(self, x, y): ...
 
     def on_double(self, x, y): ...
+
+    def on_click(self, x, y):
+        """A plain click, released without dragging: views open the event popover."""
 
     def on_hover(self, x, y): ...
 

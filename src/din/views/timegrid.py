@@ -600,6 +600,13 @@ class _Header(Canvas):
         _kind, occ, _box = self._hits.find(x, y)
         self.host.select(occ, d, self.press_mode)
 
+    def on_click(self, x, y):
+        if y < self.view.metrics().name_h:
+            return
+        _kind, occ, box = self._hits.find(x, y)
+        if occ:
+            self.host.show_event(occ, self, box, Gtk.PositionType.BOTTOM)
+
     def on_double(self, x, y):
         self._move = None
         if y < self.view.metrics().name_h:
@@ -979,6 +986,13 @@ class _Grid(Canvas):
             return
         occ, _edge = self._hit(x, y)
         self.host.select(occ, self._slot_at(x, y), self.press_mode)
+
+    def on_click(self, x, y):
+        if x < self.view.metrics().gutter:
+            return
+        _kind, payload, box = self._hits.find(x, y, reverse=True)
+        if payload:
+            self.host.show_event(payload[0], self, box)
 
     def on_double(self, x, y):
         self._create = self._move = None

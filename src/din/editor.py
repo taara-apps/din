@@ -84,7 +84,7 @@ def fmt_date(d: date) -> str:
     return d.strftime(_("%a, %b %-d") if d.year == date.today().year else _("%a, %b %-d, %Y"))
 
 
-def _reminder_label(minutes: int) -> str:
+def reminder_label(minutes: int) -> str:
     for label, value in REMINDER_CHOICES:
         if value == minutes:
             return _(label)
@@ -536,7 +536,7 @@ class EventEditor(Adw.Dialog):
         labels = [_(label) for label, _v in REMINDER_CHOICES]
         if minutes not in values:
             values.append(minutes)
-            labels.append(_reminder_label(minutes))
+            labels.append(reminder_label(minutes))
         row = Adw.ComboRow(title=_("Reminder"), model=Gtk.StringList.new(labels))
         row.values = values
         row.set_selected(values.index(minutes))

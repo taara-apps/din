@@ -183,7 +183,7 @@ class AgendaView(Gtk.ScrolledWindow):
 
     def _on_row_activated(self, _list, row) -> None:
         if hasattr(row, "occurrence"):
-            self.host.edit_occurrence(row.occurrence)
+            self.host.show_event(row.occurrence, row, None, Gtk.PositionType.BOTTOM)
 
     def _row(self, occ: Occurrence, d: date) -> Adw.ActionRow:
         details = [when_text(occ, d)]

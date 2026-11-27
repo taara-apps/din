@@ -24,8 +24,9 @@ from . import (
 from .config import Config
 from .dock import Dock
 from .draw import Theme, fmt_date_time, fmt_time, set_first_weekday, spoken_event
-from .editor import CalendarChoice, EventEditor, ask_scope
+from .editor import CalendarChoice, EventEditor, ask_scope, open_uri, reminder_label
 from .eds import Backend
+from .eventpopover import EventDetails, EventPopover
 from .history import History
 from .i18n import _, ngettext
 from .meetings import find_meeting
@@ -241,6 +242,7 @@ class Window(Adw.ApplicationWindow):
             self.maximize()
         self._apply_first_weekday()
 
+        self._event_popover: Gtk.Popover | None = None
         self.narrow = False  # below 550sp: month dots and the day's events listed underneath
         self.views = {
             "day": TimeGridView(self, "day"),
@@ -923,7 +925,7 @@ class Window(Adw.ApplicationWindow):
     def _on_day_row_activated(self, _list, row) -> None:
         if hasattr(row, "occurrence"):
             self.select(row.occurrence, as_date(self.target))
-            self.edit_occurrence(row.occurrence)
+            self.show_event(row.occurrence, row, None, Gtk.PositionType.BOTTOM)
 
     def show_day_events(self, widget: Gtk.Widget, day: date, rect: tuple) -> None:
         """ "+N more" in the month view: a popover with all of that day's events."""
@@ -1482,7 +1484,69 @@ class Window(Adw.ApplicationWindow):
             ev.count, ev.until, ev.rrule_extra = s.count, s.until, s.rrule_extra
         return ev
 
+    # -- the event popover ----------------------------------------------------------
+
+    def show_event(
+        self,
+        occ: Occurrence,
+        widget: Gtk.Widget,
+        rect: tuple | None = None,
+        position: Gtk.PositionType = Gtk.PositionType.RIGHT,
+    ) -> None:
+        """Clicking an event: its details in a popover beside it (EventPopover).
+        rect: the event's box in widget's coordinates; None points at the widget."""
+        self._close_event_popover()
+        ev = occ.event
+        cal = self.backend.calendar(ev.calendar)
+        series = self.backend.series(occ) if occ.is_instance else ev
+        repeats = describe_repeat(series.freq, series.interval, series.byday) if series.is_recurring else ""
+        details = EventDetails(
+            title=ev.title,
+            color=occ.color,
+            when=describe_when(occ.start, occ.end, occ.is_banner),
+            repeats=repeats,
+            location=ev.location,
+            reminder=", ".join(reminder_label(m) for m in sorted(set(ev.reminders))),
+            calendar=cal.name if cal else "",
+            notes=ev.notes,
+            readonly=ev.readonly,
+        )
+        popover = EventPopover(
+            details,
+            on_edit=lambda: self.edit_occurrence(occ),
+            on_delete=None if ev.readonly else lambda: self.delete_occurrence(occ),
+            open_link=self._open_link,
+        )
+        popover.set_parent(widget)
+        popover.set_position(position)
+        if rect is not None:
+            area = Gdk.Rectangle()
+            area.x, area.y, area.width, area.height = (int(v) for v in rect)
+            popover.set_pointing_to(area)
+        popover.connect("closed", lambda p: GLib.idle_add(self._release_event_popover, p))
+        self._event_popover = popover
+        popover.popup()
+
+    def _open_link(self, uri: str) -> None:
+        if uri.startswith("maps:q="):  # an address: GNOME Maps, or OpenStreetMap in the browser
+            query = uri.removeprefix("maps:q=")
+            open_uri(uri, self, fallback=f"https://www.openstreetmap.org/search?query={query}")
+        else:
+            open_uri(uri, self)
+
+    def _close_event_popover(self) -> None:
+        if self._event_popover is not None:
+            self._event_popover.popdown()
+
+    def _release_event_popover(self, popover: Gtk.Popover) -> bool:
+        if popover.get_parent() is not None:
+            popover.unparent()
+        if self._event_popover is popover:
+            self._event_popover = None
+        return GLib.SOURCE_REMOVE
+
     def edit_occurrence(self, occ: Occurrence) -> None:
+        self._close_event_popover()
         # Show the clicked occurrence's own times in the editor.
         draft = self._with_series_rule(occ, occ.event.clone(start=occ.start, end=occ.end))
         draft.uid, draft.raw, draft.readonly = occ.event.uid, occ.event.raw, occ.event.readonly
