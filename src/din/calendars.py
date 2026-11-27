@@ -370,9 +370,16 @@ def import_flow(
     file_dialog.open(parent, None, on_file)
 
 
+CALENDAR_SUFFIXES = (".ics", ".ical", ".ifb", ".vcs")
+
+
+def looks_like_calendar(file: Gio.File) -> bool:
+    """By its name only, so it's instant (for files still being dragged)."""
+    return (file.get_basename() or "").lower().endswith(CALENDAR_SUFFIXES)
+
+
 def is_calendar_file(file: Gio.File) -> bool:
-    name = (file.get_basename() or "").lower()
-    if name.endswith((".ics", ".ical", ".ifb", ".vcs")):
+    if looks_like_calendar(file):
         return True
     try:
         info = file.query_info("standard::content-type", Gio.FileQueryInfoFlags.NONE, None)

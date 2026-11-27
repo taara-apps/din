@@ -338,6 +338,44 @@
                   </object>
                 </child>
                 <child type="top">
+                  <!-- Progress: a big import, with a count, a bar and Stop. -->
+                  <object class="GtkRevealer" id="progress_revealer">
+                    <property name="child">
+                      <object class="GtkBox">
+                        <property name="spacing">12</property>
+                        <property name="margin-top">6</property>
+                        <property name="margin-bottom">6</property>
+                        <property name="margin-start">12</property>
+                        <property name="margin-end">12</property>
+                        <child>
+                          <object class="GtkBox">
+                            <property name="orientation">vertical</property>
+                            <property name="spacing">6</property>
+                            <property name="hexpand">True</property>
+                            <property name="valign">center</property>
+                            <child>
+                              <object class="GtkLabel" id="progress_label">
+                                <property name="xalign">0</property>
+                                <property name="ellipsize">end</property>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="GtkProgressBar" id="progress_bar"/>
+                            </child>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkButton" id="progress_stop">
+                            <property name="label" translatable="yes">_Stop</property>
+                            <property name="use-underline">True</property>
+                            <property name="valign">center</property>
+                          </object>
+                        </child>
+                      </object>
+                    </property>
+                  </object>
+                </child>
+                <child type="top">
                   <object class="AdwBanner" id="banner">
                     <!-- Its title can hold a calendar's name, from an account or a subscription. -->
                     <property name="use-markup">False</property>

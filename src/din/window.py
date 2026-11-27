@@ -51,6 +51,7 @@ VIEWS = [  # name, shortcut, icon (for the bottom switcher), in the order of the
     ("agenda", "<Control>5", "view-list-symbolic"),
 ]
 UPCOMING_DAYS = 14
+PROGRESS_FROM = 200  # imports bigger than this show a progress row
 SIDEBAR_ROWS = 5  # upcoming events and open tasks shown before "Show More"
 LOCAL_BACKENDS = ("local", "contacts", "weather")
 DROP_WAIT_MS = 5000  # longest to show a saved drop the calendar hasn’t reported yet
@@ -182,6 +183,10 @@ class Window(Adw.ApplicationWindow):
     clocks_list: Gtk.ListBox = Gtk.Template.Child()
     view_toggles: Adw.ToggleGroup = Gtk.Template.Child()
     view_bar: Adw.ViewSwitcherBar = Gtk.Template.Child()
+    progress_revealer: Gtk.Revealer = Gtk.Template.Child()
+    progress_label: Gtk.Label = Gtk.Template.Child()
+    progress_bar: Gtk.ProgressBar = Gtk.Template.Child()
+    progress_stop: Gtk.Button = Gtk.Template.Child()
     narrow_breakpoint: Adw.Breakpoint = Gtk.Template.Child()
     tiny_breakpoint: Adw.Breakpoint = Gtk.Template.Child()
     narrow_short_breakpoint: Adw.Breakpoint = Gtk.Template.Child()
@@ -266,8 +271,30 @@ class Window(Adw.ApplicationWindow):
         self.upcoming.set_header_func(self._upcoming_header)
         self.connect("notify::current-breakpoint", lambda *_args: self._on_breakpoint())
         # .ics files dropped on the window are added like opened ones.
+        # While they're dragged over the window, a dashed outline says what happens (DropTarget).
+        self.drop_overlay = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL,
+            spacing=12,
+            can_target=False,
+            visible=False,
+            css_classes=["drop-overlay"],
+        )
+        self.drop_overlay.append(
+            Gtk.Image(
+                icon_name="x-office-calendar-symbolic", pixel_size=64, vexpand=True, valign=Gtk.Align.END
+            )
+        )
+        self.drop_overlay.append(
+            Gtk.Label(
+                label=_("Drop to Add Events"), vexpand=True, valign=Gtk.Align.START, css_classes=["title-2"]
+            )
+        )
+        self.views_overlay.add_overlay(self.drop_overlay)
         drop = Gtk.DropTarget.new(Gdk.FileList, Gdk.DragAction.COPY)
-        drop.connect("drop", lambda _t, files, _x, _y: self.open_files(files.get_files()))
+        drop.set_preload(True)  # to see the files while they're dragged over
+        drop.connect("notify::value", self._on_drag_value)
+        drop.connect("leave", lambda *_args: self.drop_overlay.set_visible(False))
+        drop.connect("drop", self._on_drop)
         self.add_controller(drop)
         self.banner.connect(
             "button-clicked", lambda *_args: self.get_application().activate_action("calendars")
@@ -1238,12 +1265,14 @@ class Window(Adw.ApplicationWindow):
         on_success=None,
         failure: str | None = None,
         drops: list[Drop] = (),
+        on_failure=None,
     ) -> None:
         """Run backend operations off the UI thread, in order; record undo on success.
 
         label: names the change in the history. snapshots: what to restore on
-        undo, or a function of the ops' results. failure: the toast if it fails.
-        drops: dragged events shown in place until this write is saved.
+        undo, or a function of the ops' results. failure: the toast if it fails,
+        and on_failure is called then. drops: dragged events shown in place until
+        this write is saved.
         """
 
         def run_all():
@@ -1253,6 +1282,8 @@ class Window(Adw.ApplicationWindow):
             if error is not None:
                 print(f"Din: {label} failed: {error.message}", file=sys.stderr)
                 self.toast(failure or _("Couldn’t save the change"))
+                if on_failure:
+                    on_failure()
                 self._forget_drops(drops)
                 self.refresh()
                 return
@@ -1984,6 +2015,21 @@ class Window(Adw.ApplicationWindow):
         else:
             self.toast(_("There are no online calendars to refresh"))
 
+    def _on_drag_value(self, target: Gtk.DropTarget, _param) -> None:
+        """Only a drag with calendar files shows the overlay (judged by their names:
+        nothing is read until they're dropped)."""
+        from .calendars import looks_like_calendar
+
+        value = target.get_value()
+        usable = value is not None and any(looks_like_calendar(f) for f in value.get_files())
+        if value is not None and not usable:
+            target.reject()
+        self.drop_overlay.set_visible(usable)
+
+    def _on_drop(self, _target, files, _x, _y) -> bool:
+        self.drop_overlay.set_visible(False)
+        return self.open_files(files.get_files())
+
     def open_files(self, files) -> bool:
         """Add the events in .ics files, one file at a time (an invitation, a backup…)."""
         from .calendars import import_file, is_calendar_file
@@ -2012,7 +2058,24 @@ class Window(Adw.ApplicationWindow):
         """Run an import (see Backend.plan_import); Undo removes what it added and
         brings back what it replaced."""
 
+        if plan.total > PROGRESS_FROM:  # a big file: show how it's going, with Stop
+            self.progress_bar.set_fraction(0)
+            self.progress_label.set_label(
+                ngettext(
+                    "Importing {n} event from “{file}”", "Importing {n} events from “{file}”", plan.total
+                ).format(n=plan.total, file=file_name)
+            )
+            self._stop_handler = self.progress_stop.connect("clicked", lambda _b: plan.stop.set())
+            self.progress_revealer.set_reveal_child(True)
+            plan.progress = lambda n, total: GLib.idle_add(self._import_progress, n, total)
+
+        def finished() -> None:
+            if plan.total > PROGRESS_FROM:
+                self.progress_revealer.set_reveal_child(False)
+                self.progress_stop.disconnect(self._stop_handler)
+
         def done(results) -> None:
+            finished()
             count = results[0]
             if plan.replaced:
                 message = ngettext(
@@ -2030,7 +2093,12 @@ class Window(Adw.ApplicationWindow):
             plan.snapshots,
             done,
             failure=_("Couldn’t import the events"),
+            on_failure=finished,
         )
+
+    def _import_progress(self, done: int, total: int) -> bool:
+        self.progress_bar.set_fraction(done / total if total else 1)
+        return GLib.SOURCE_REMOVE
 
     def toast(self, title: str, undo: bool = False) -> None:
         toast = Adw.Toast(title=title, timeout=5, use_markup=False)

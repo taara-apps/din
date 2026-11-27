@@ -18,6 +18,7 @@ ourselves, handling individually edited instances.
 from __future__ import annotations
 
 import sys
+import threading
 import uuid
 from bisect import bisect_left
 from collections import defaultdict
@@ -174,12 +175,16 @@ class ImportPlan:
     with what undoing it needs: the events it adds, and the ones it replaces
     as they were before."""
 
-    op: Callable[[], int]
+    op: Callable[[ImportPlan], int]
     snapshots: list  # Backend.snapshot()s: empty for added events, the old version for replaced ones
     replaced: int
+    total: int = 0  # events (and edited occurrences) in the file
+    # Set from the UI: called on the worker as (done, total) after each batch.
+    progress: Callable[[int, int], None] | None = None
+    stop: threading.Event = field(default_factory=threading.Event)  # set to stop after this batch
 
     def __call__(self) -> int:
-        return self.op()
+        return self.op(self)
 
 
 @dataclass
@@ -1203,11 +1208,12 @@ class Backend(GObject.Object):
         ]
         replaced = len({c.get_uid() for c in events if c.get_uid() in cal.items})
 
-        def op() -> int:
+        def op(plan: ImportPlan) -> int:
             with getattr(client, "batch", nullcontext)():
-                return send()
+                return send(plan)
 
-        def send() -> int:
+        def send(plan: ImportPlan) -> int:
+            done = [0, 0]  # components sent, of them events (not edited occurrences)
             for vtz in vtimezones:
                 zone = I.Timezone.new()
                 if zone.set_component(vtz):
@@ -1218,14 +1224,20 @@ class Backend(GObject.Object):
 
             # In batches: one at a time is slow, as a calendar may save after each.
             # If a batch fails, its events go one by one.
-            def in_batches(comps, send_batch, send_one):
+            def in_batches(comps, send_batch, send_one, whole_events=True):
                 for i in range(0, len(comps), IMPORT_BATCH):
+                    if plan.stop.is_set():
+                        return
                     batch = comps[i : i + IMPORT_BATCH]
                     try:
                         send_batch(batch)
                     except GLib.Error:
                         for comp in batch:
                             send_one(comp)
+                    done[0] += len(batch)
+                    done[1] += len(batch) if whole_events else 0
+                    if plan.progress:
+                        plan.progress(done[0], len(events))
 
             def create(comp):
                 try:
@@ -1245,10 +1257,11 @@ class Backend(GObject.Object):
                 instances,
                 lambda batch: client.modify_objects_sync(batch, this, FLAGS, None),
                 lambda comp: client.modify_object_sync(comp, this, FLAGS, None),
+                whole_events=False,
             )
-            return len(masters)
+            return done[1]
 
-        return ImportPlan(op, snapshots, replaced)
+        return ImportPlan(op, snapshots, replaced, total=len(events))
 
     def import_text(self, calendar_uid: str, text: str) -> int:
         return self.plan_import(calendar_uid, text)()

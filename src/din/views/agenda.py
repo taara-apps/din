@@ -10,6 +10,7 @@ from datetime import date, datetime, time, timedelta
 
 from gi.repository import Adw, Gdk, GLib, Gtk, Pango
 
+from .. import APP_ID
 from ..draw import fmt_time, uses_12h_clock
 from ..i18n import _
 from ..models import Occurrence, days_covered
@@ -56,9 +57,9 @@ class AgendaView(Gtk.ScrolledWindow):
             margin_end=12,
         )
         self._empty = Adw.StatusPage(
-            icon_name="io.github.taara_apps.Din-symbolic",
-            title=_("No Events"),
-            description=_("Nothing is planned for these 30 days."),
+            icon_name=f"{APP_ID}-symbolic",
+            title=_("No Upcoming Events"),
+            description=_("Nothing is planned for the next 30 days."),
             vexpand=True,
             css_classes=["compact"],
         )

@@ -86,3 +86,14 @@ row.drop-below { box-shadow: inset 0 -2px var(--accent-bg-color); }
 /* Empty states (no events, no results) use libadwaita's compact status page, with a
    smaller icon: at full size it towers over a calendar window. */
 statuspage.compact image.icon { -gtk-icon-size: 64px; }
+
+/* DropTarget: .ics files dragged over the window. A dashed outline in the accent
+   color around the views, with an icon and "Drop to Add Events". */
+.drop-overlay {
+  margin: 12px;
+  border: 2px dashed var(--accent-color);
+  border-radius: 12px;
+  /* Nearly opaque, so the text stays readable over the events. */
+  background-color: alpha(var(--view-bg-color), 0.94);
+  color: var(--accent-color);
+}

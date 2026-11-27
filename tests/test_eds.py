@@ -367,3 +367,18 @@ def test_evolution_calendars_are_copied_once(backend, tmp_path):
     pump(again, lambda: again._local_ready and old.uid in again.calendars)
     assert isinstance(again.calendars[old.uid], LocalCalendar)
     assert sorted(p.name for p in again.local.paths()) == sorted(p.name for p in fresh.local.paths())
+
+
+def test_import_reports_progress_and_stops_between_batches(backend, cal):
+    plan = backend.plan_import(cal.uid, _ics(range(450)))
+    seen = []
+
+    def progress(done, total):
+        seen.append((done, total))
+        plan.stop.set()  # Stop, pressed after the first batch
+
+    plan.progress = progress
+    assert plan.total == 451
+    assert plan() == 200  # only the first batch went in
+    assert seen == [(200, 451)]
+    pump(backend, lambda: len(occs(backend, cal)) == 200)
