@@ -56,6 +56,13 @@
               </object>
             </child>
             <child>
+              <object class="AdwSwitchRow" id="show_year_view">
+                <property name="title" translatable="yes">Show _Year View</property>
+                <property name="subtitle" translatable="yes">A whole year at a glance, next to the other views</property>
+                <property name="use-underline">True</property>
+              </object>
+            </child>
+            <child>
               <object class="AdwComboRow" id="second_timezone">
                 <property name="title" translatable="yes">Second _time zone</property>
                 <property name="subtitle" translatable="yes">Shown next to the hours in the day and week views</property>

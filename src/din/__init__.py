@@ -9,6 +9,7 @@ APP_ID = "io.github.taara_apps.Din"
 PROFILE = "default"  # or "development"
 WEBSITE = "https://taara-apps.github.io/din/"
 ISSUE_URL = "https://github.com/taara-apps/din/issues"
+DONATE_URL = "https://ko-fi.com/taaraapps"  # Donate to Taara, in the primary menu
 
 
 def main() -> int:
@@ -20,4 +21,4 @@ def main() -> int:
     return run()
 
 
-__all__ = ["APP_ID", "ISSUE_URL", "PROFILE", "VERSION", "WEBSITE", "main"]
+__all__ = ["APP_ID", "DONATE_URL", "ISSUE_URL", "PROFILE", "VERSION", "WEBSITE", "main"]

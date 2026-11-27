@@ -42,12 +42,12 @@ from .views.canvas import DragLayer
 from .views.timegrid import ZOOM_STEP
 from .weather import WeatherService
 
-VIEWS = [  # name, shortcut (in the order of the view buttons)
-    ("day", "<Control>1"),
-    ("week", "<Control>2"),
-    ("month", "<Control>3"),
-    ("year", "<Control>4"),
-    ("agenda", "<Control>5"),
+VIEWS = [  # name, shortcut, icon (for the bottom switcher), in the order of the view toggles
+    ("day", "<Control>1", "view-paged-symbolic"),
+    ("week", "<Control>2", "view-dual-symbolic"),
+    ("month", "<Control>3", "view-grid-symbolic"),
+    ("year", "<Control>4", "view-app-grid-symbolic"),  # only when turned on in Preferences
+    ("agenda", "<Control>5", "view-list-symbolic"),
 ]
 UPCOMING_DAYS = 14
 SIDEBAR_ROWS = 5  # upcoming events and open tasks shown before "Show More"
@@ -75,6 +75,10 @@ EVENT_SHORTCUTS = [
     ("Page_Up", "win.previous"),
     ("Page_Down", "win.next"),
 ]
+
+
+def _toggles(group: Adw.ToggleGroup) -> list[Adw.Toggle]:
+    return [group.get_toggle(i) for i in range(group.get_n_toggles())]
 
 
 def as_date(target: date | datetime) -> date:
@@ -176,12 +180,13 @@ class Window(Adw.ApplicationWindow):
     tasks_list: Gtk.ListBox = Gtk.Template.Child()
     clocks_list: Gtk.ListBox = Gtk.Template.Child()
     view_toggles: Adw.ToggleGroup = Gtk.Template.Child()
-    view_toggles_narrow: Adw.ToggleGroup = Gtk.Template.Child()
+    view_bar: Adw.ViewSwitcherBar = Gtk.Template.Child()
     narrow_breakpoint: Adw.Breakpoint = Gtk.Template.Child()
     tiny_breakpoint: Adw.Breakpoint = Gtk.Template.Child()
     narrow_short_breakpoint: Adw.Breakpoint = Gtk.Template.Child()
     tiny_short_breakpoint: Adw.Breakpoint = Gtk.Template.Child()
-    new_event_button: Gtk.MenuButton = Gtk.Template.Child()
+    new_event_button: Gtk.Button = Gtk.Template.Child()
+    new_event_end_button: Gtk.Button = Gtk.Template.Child()
     quick_add_popover: Gtk.Popover = Gtk.Template.Child()
     quick_add_entry: Gtk.Entry = Gtk.Template.Child()
     quick_add_preview: Gtk.Label = Gtk.Template.Child()
@@ -236,6 +241,7 @@ class Window(Adw.ApplicationWindow):
             self.maximize()
         self._apply_first_weekday()
 
+        self.narrow = False  # below 550sp: month dots and the day's events listed underneath
         self.views = {
             "day": TimeGridView(self, "day"),
             "week": TimeGridView(self, "week"),
@@ -243,13 +249,11 @@ class Window(Adw.ApplicationWindow):
             "year": YearView(self),
             "agenda": AgendaView(self),
         }
-        for name, *_rest in VIEWS:
-            self.stack.add_named(self.views[name], name)
-        # One round toggle group in the header, a second one in the bottom bar on
-        # narrow windows; both follow the view stack.
-        for group in (self.view_toggles, self.view_toggles_narrow):
-            for name, *_rest in VIEWS:
-                group.add(Adw.Toggle(name=name, label=self.views[name].page_title()))
+        for name, _accel, icon in VIEWS:
+            self.stack.add_titled_with_icon(self.views[name], name, self.views[name].page_title(), icon)
+        # The round toggle group in the header; very narrow windows show the same
+        # views in the bottom bar (view_bar) instead. Both follow the view stack.
+        self._fill_view_toggles()
 
         self.calendar = MiniCalendar(self._on_calendar_day, self._days_with_events)
         self.calendar_box.append(self.calendar)
@@ -258,7 +262,6 @@ class Window(Adw.ApplicationWindow):
         self.day_list.connect("row-activated", self._on_day_row_activated)
         self.upcoming.connect("row-activated", self._on_upcoming_activated)
         self.upcoming.set_header_func(self._upcoming_header)
-        self.narrow = False  # below 550sp: month dots and the day's events listed underneath
         self.connect("notify::current-breakpoint", lambda *_args: self._on_breakpoint())
         # .ics files dropped on the window are added like opened ones.
         drop = Gtk.DropTarget.new(Gdk.FileList, Gdk.DragAction.COPY)
@@ -327,6 +330,8 @@ class Window(Adw.ApplicationWindow):
 
         # Quick add: type "Lunch with Sam tomorrow 1pm" and press Enter.
         self.quick_add_popover.set_default_widget(self.quick_add_button)
+        # Attached to whichever New Event button is showing, and let go when it closes.
+        self.quick_add_popover.connect("closed", lambda p: GLib.idle_add(self._release_quick_add))
         self.quick_add_popover.connect("show", lambda *_args: self._reset_quick_add())
         self.quick_add_entry.connect("changed", lambda *_args: self._update_quick_add())
         self.quick_add_entry.connect("activate", lambda *_args: self._quick_add())  # Enter
@@ -340,12 +345,17 @@ class Window(Adw.ApplicationWindow):
             )
         self.split_view.add_controller(shortcuts)
         self._install_actions()
+        self._fill_view_toggles()  # now that the actions exist: Ctrl+4 only with the Year view
 
-        mode = config["view"] if config["view"] in self.views else "month"
+        mode = config["view"] if config["view"] in self._shown_views() else "month"
+        self._opening = True  # a window that opens very narrow starts in the agenda
+        self.connect("map", lambda *_args: GLib.idle_add(self._opened))
+        # Remember whether the sidebar was open (not while it's an overlay).
+        self.split_view.set_show_sidebar(config["sidebar"])
+        self.split_view.connect("notify::show-sidebar", lambda *_args: self._remember_sidebar())
         self.stack.set_visible_child_name(mode)
         flags = GObject.BindingFlags.SYNC_CREATE | GObject.BindingFlags.BIDIRECTIONAL
-        for group in (self.view_toggles, self.view_toggles_narrow):
-            self.stack.bind_property("visible-child-name", group, "active-name", flags)
+        self.stack.bind_property("visible-child-name", self.view_toggles, "active-name", flags)
         self.stack.connect("notify::visible-child-name", self._on_view_changed)
         self.calendar_bar.set_visible(config["footbar"])
         self._lists_until = datetime.max  # when the sidebar lists go out of date
@@ -462,9 +472,8 @@ class Window(Adw.ApplicationWindow):
         """Preferences changed: redraw everything with the new settings."""
         self._apply_first_weekday()
         weather.set_unit(self.config["temperature-unit"])
-        for group in (self.view_toggles, self.view_toggles_narrow):
-            for name, *_rest in VIEWS:  # "Week" can become "3 Days"
-                group.get_toggle_by_name(name).set_label(self.views[name].page_title())
+        self._fill_view_toggles()
+        self._update_view_titles()
         self.calendar_bar.set_visible(self.config["footbar"])
         self.refresh()
         self._refresh_lists()
@@ -828,16 +837,54 @@ class Window(Adw.ApplicationWindow):
     # -- narrow windows ---------------------------------------------------------------
 
     def _on_breakpoint(self) -> None:
-        narrow = self.get_current_breakpoint() in (
-            self.narrow_breakpoint,
-            self.tiny_breakpoint,
-            self.narrow_short_breakpoint,
-            self.tiny_short_breakpoint,
-        )
+        current = self.get_current_breakpoint()
+        tiny = current in (self.tiny_breakpoint, self.tiny_short_breakpoint)
+        narrow = tiny or current in (self.narrow_breakpoint, self.narrow_short_breakpoint)
+        if tiny and self._opening:
+            self.stack.set_visible_child_name("agenda")  # the best view on a very narrow window
         if narrow != self.narrow:
-            self.narrow = narrow
+            self.narrow = narrow  # month dots with the day's events underneath; 3-day week
+            self._update_view_titles()
             self.views["month"].queue_draw()
-            self._refresh_day_list()
+            self.views["week"]._redraw()
+            self.refresh()
+
+    def _opened(self) -> bool:
+        self._opening = False
+        return GLib.SOURCE_REMOVE
+
+    def _remember_sidebar(self) -> None:
+        if not self.split_view.get_collapsed():
+            self.config["sidebar"] = self.split_view.get_show_sidebar()
+
+    # -- the views ----------------------------------------------------------------------
+
+    def _shown_views(self) -> list[str]:
+        """The views in the toggles: Year only when turned on in Preferences."""
+        return [name for name, *_rest in VIEWS if name != "year" or self.config["show-year-view"]]
+
+    def _fill_view_toggles(self) -> None:
+        shown = self._shown_views()
+        mode = self.mode if self.mode in shown else "month"
+        if [t.get_name() for t in _toggles(self.view_toggles)] != shown:
+            # Emptying the group clears its choice, which the binding would pass on to
+            # the views: put back the view that was showing afterwards.
+            self.view_toggles.remove_all()
+            for name in shown:
+                self.view_toggles.add(Adw.Toggle(name=name, label=self.views[name].page_title()))
+        self.stack.get_page(self.views["year"]).set_visible("year" in shown)
+        self.stack.set_visible_child_name(mode)
+        self.view_toggles.set_active_name(mode)
+        if action := self.lookup_action("view-year"):
+            action.set_enabled("year" in shown)
+
+    def _update_view_titles(self) -> None:
+        """ "Week" becomes "3 Days" on narrow windows, or with the Week View setting."""
+        for name, *_rest in VIEWS:
+            title = self.views[name].page_title()
+            self.stack.get_page(self.views[name]).set_title(title)
+            if toggle := self.view_toggles.get_toggle_by_name(name):
+                toggle.set_label(title)
 
     def _refresh_day_list(self) -> None:
         """Narrow month view: dots in the grid, and the focused day's events listed here."""
@@ -1284,8 +1331,26 @@ class Window(Adw.ApplicationWindow):
         ).present(self)
 
     def new_event(self) -> None:
-        """Ctrl+N, Enter, the + button: the quick add popover."""
-        self.new_event_button.popup()
+        """Ctrl+N, Enter, the + button: the quick add popover, under whichever
+        New Event button shows (the sidebar's, or the header's when it's hidden)."""
+        button = (
+            self.new_event_end_button if self.new_event_end_button.get_mapped() else self.new_event_button
+        )
+        if not button.get_mapped():
+            self.split_view.set_show_sidebar(True)
+            button = self.new_event_button
+        popover = self.quick_add_popover
+        if popover.get_parent() is not button:
+            if popover.get_parent() is not None:
+                popover.unparent()
+            popover.set_parent(button)
+        popover.popup()
+
+    def _release_quick_add(self) -> bool:
+        popover = self.quick_add_popover
+        if popover.get_parent() is not None and not popover.get_visible():
+            popover.unparent()
+        return GLib.SOURCE_REMOVE
 
     # -- quick add -------------------------------------------------------------------
 

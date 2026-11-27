@@ -15,6 +15,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, GObject, Gtk
 
 from . import (  # noqa: F401  (shown in About)
+    DONATE_URL,
     ISSUE_URL,
     VERSION,
     WEBSITE,
@@ -150,6 +151,7 @@ class Application(Adw.Application):
             ("about", self._show_about),
             ("preferences", self._show_preferences),
             ("shortcuts", self._show_shortcuts),
+            ("donate", self._donate),
         ]:
             action = Gio.SimpleAction.new(name, None)
             action.connect("activate", lambda _a, _p, h=handler: h())
@@ -190,11 +192,22 @@ class Application(Adw.Application):
             "win.zoom-out": ["<Control>minus", "<Control>KP_Subtract"],
             "win.zoom-reset": ["<Control>0", "<Control>KP_0"],
         }
-        accels.update({f"win.view-{name}": [accel] for name, accel in VIEWS})
+        accels.update({f"win.view-{name}": [accel] for name, accel, _icon in VIEWS})
         # Copy, paste, delete, undo and redo are bound in the window, only while
         # the calendar has focus (see window.EVENT_SHORTCUTS).
         for action, keys in accels.items():
             self.set_accels_for_action(action, keys)
+
+    def _donate(self) -> None:
+        """Donate to Taara: the Ko-fi page, in the browser. Din itself makes no request."""
+
+        def done(launcher, result):
+            try:
+                launcher.launch_finish(result)
+            except GLib.Error as e:
+                print(f"Din: couldn't open {DONATE_URL}: {e.message}", file=sys.stderr)
+
+        Gtk.UriLauncher.new(DONATE_URL).launch(self.window, None, done)
 
     def _on_show_date(self, _action, param) -> None:
         self.activate()
@@ -277,6 +290,7 @@ class Application(Adw.Application):
         combo("week_span", "week-span", [(_("A full week"), 7), (_("4 days"), 4), (_("3 days"), 3)])
         switch("hide_weekends", "hide-weekends")
         switch("week_numbers", "week-numbers")
+        switch("show_year_view", "show-year-view")
         zones = [(_("None"), "")] + [(ical.zone_label(z), z) for z in ical.all_tzids()]
         combo("second_timezone", "second-timezone", zones)
         get("second_timezone").set_expression(Gtk.PropertyExpression.new(Gtk.StringObject, None, "string"))

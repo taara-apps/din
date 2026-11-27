@@ -43,6 +43,7 @@ from .canvas import Canvas, Hits
 SNAP_MIN = 15
 KEY_STEP = timedelta(minutes=30)  # arrow keys move the focused time by this much
 MIN_ZOOM, MAX_ZOOM = 0.5, 4.0  # how short or tall hours can be, times the usual height
+NARROW_DAYS = 3  # days the week view shows below 550sp
 ZOOM_STEP = 1.25  # one Ctrl+plus or Ctrl+minus
 RESIZE_EDGE = 8  # px at the bottom of a block that act as the resize handle
 
@@ -85,7 +86,12 @@ class TimeGridView(Gtk.Box):
         self.grid = _Grid(host, self, name)
         self.scroller = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
         self.scroller.set_child(self.grid)
-        self.append(self.header)
+        # Full height when there's room; on very short windows the all-day events
+        # scroll, so the hours stay visible down to 360x294.
+        self.header_scroller = Gtk.ScrolledWindow(
+            hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_height=True, child=self.header
+        )
+        self.append(self.header_scroller)
         self.append(Gtk.Separator())
         self.append(self.scroller)
 
@@ -258,7 +264,10 @@ class TimeGridView(Gtk.Box):
         return GLib.SOURCE_REMOVE
 
     def span(self) -> int:
-        return 1 if self.kind == "day" else self.host.config["week-span"]
+        if self.kind == "day":
+            return 1
+        span = self.host.config["week-span"]
+        return min(span, NARROW_DAYS) if self.host.narrow else span  # narrow windows: 3 days
 
     def hide_weekends(self) -> bool:
         return self.kind != "day" and self.host.config["hide-weekends"]

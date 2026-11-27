@@ -53,6 +53,10 @@
         <attribute name="action">app.shortcuts</attribute>
       </item>
       <item>
+        <attribute name="label" translatable="yes">_Donate to Taara</attribute>
+        <attribute name="action">app.donate</attribute>
+      </item>
+      <item>
         <attribute name="label" translatable="yes">_About Din</attribute>
         <attribute name="action">app.about</attribute>
       </item>
@@ -64,13 +68,17 @@
     <property name="width-request">360</property>
     <property name="height-request">294</property>
 
-    <!-- Taara's two breakpoints (550sp, 400sp), plus one where the sidebar
-         stops fitting beside five view toggles, and short windows, where the
-         bottom bar is hidden. Only the last matching breakpoint applies, so the
-         combined ones repeat the setters of the ones they combine. -->
+    <!-- DinLayout's breakpoints: below 860sp the sidebar overlays the view;
+         below 550sp the week shows 3 days and the month shows dots with the
+         day's events underneath (see Window._on_breakpoint), and the views
+         move to the bottom bar, as Taara's Layout guide has it (DinLayout says
+         400sp, but four views and the header's buttons don't fit below 550sp);
+         below 400sp Today leaves the header. Short windows hide the bottom bar.
+         Only the last matching breakpoint applies, so the combined ones repeat
+         the setters of the ones they combine. -->
     <child>
       <object class="AdwBreakpoint" id="sidebar_breakpoint">
-        <condition>max-width: 1000sp</condition>
+        <condition>max-width: 860sp</condition>
         <setter object="split_view" property="collapsed">True</setter>
       </object>
     </child>
@@ -87,7 +95,7 @@
         <condition>max-width: 550sp</condition>
         <setter object="split_view" property="collapsed">True</setter>
         <setter object="content_header" property="title-widget">blank_title</setter>
-        <setter object="view_bar" property="visible">True</setter>
+        <setter object="view_bar" property="reveal">True</setter>
       </object>
     </child>
     <child>
@@ -95,8 +103,7 @@
         <condition>max-width: 550sp and max-height: 480sp</condition>
         <setter object="split_view" property="collapsed">True</setter>
         <setter object="content_header" property="title-widget">blank_title</setter>
-        <setter object="view_bar" property="visible">True</setter>
-        <!-- Short windows: no room for the bottom bar. -->
+        <setter object="view_bar" property="reveal">True</setter>
         <setter object="calendar_bar" property="visible">False</setter>
       </object>
     </child>
@@ -105,7 +112,7 @@
         <condition>max-width: 400sp</condition>
         <setter object="split_view" property="collapsed">True</setter>
         <setter object="content_header" property="title-widget">blank_title</setter>
-        <setter object="view_bar" property="visible">True</setter>
+        <setter object="view_bar" property="reveal">True</setter>
         <!-- Today is also in the primary menu, on the T key and in the sidebar calendar. -->
         <setter object="today_button" property="visible">False</setter>
       </object>
@@ -115,10 +122,8 @@
         <condition>max-width: 400sp and max-height: 480sp</condition>
         <setter object="split_view" property="collapsed">True</setter>
         <setter object="content_header" property="title-widget">blank_title</setter>
-        <setter object="view_bar" property="visible">True</setter>
-        <!-- Today is also in the primary menu, on the T key and in the sidebar calendar. -->
+        <setter object="view_bar" property="reveal">True</setter>
         <setter object="today_button" property="visible">False</setter>
-        <!-- Short windows: no room for the bottom bar. -->
         <setter object="calendar_bar" property="visible">False</setter>
       </object>
     </child>
@@ -134,6 +139,13 @@
               <object class="AdwToolbarView">
                 <child type="top">
                   <object class="AdwHeaderBar">
+                    <child type="start">
+                      <object class="GtkButton" id="new_event_button">
+                        <property name="icon-name">list-add-symbolic</property>
+                        <property name="tooltip-text" translatable="yes">New Event</property>
+                        <property name="action-name">win.new-event</property>
+                      </object>
+                    </child>
                     <property name="title-widget">
                       <object class="AdwWindowTitle">
                         <property name="title">Din</property>
@@ -298,76 +310,13 @@
                       </object>
                     </child>
                     <child type="end">
-                      <object class="GtkMenuButton" id="new_event_button">
+                      <!-- New Event lives in the sidebar's header; while the sidebar is
+                           hidden, it's here instead. -->
+                      <object class="GtkButton" id="new_event_end_button">
                         <property name="icon-name">list-add-symbolic</property>
                         <property name="tooltip-text" translatable="yes">New Event</property>
-                        <property name="popover">
-                          <object class="GtkPopover" id="quick_add_popover">
-                            <property name="child">
-                              <object class="GtkBox">
-                                <property name="orientation">vertical</property>
-                                <property name="spacing">12</property>
-                                <property name="margin-top">6</property>
-                                <property name="margin-bottom">6</property>
-                                <property name="margin-start">6</property>
-                                <property name="margin-end">6</property>
-                                <property name="width-request">300</property>
-                                <child>
-                                  <object class="GtkLabel">
-                                    <property name="label" translatable="yes">New Event</property>
-                                    <property name="xalign">0</property>
-                                    <style><class name="heading"/></style>
-                                  </object>
-                                </child>
-                                <child>
-                                  <object class="GtkBox">
-                                    <property name="orientation">vertical</property>
-                                    <property name="spacing">6</property>
-                                    <child>
-                                      <object class="GtkEntry" id="quick_add_entry">
-                                        <property name="placeholder-text" translatable="yes">Lunch with Sam tomorrow 1pm</property>
-                                        <accessibility>
-                                          <property name="label" translatable="yes">Event title, date and time</property>
-                                          <relation name="described-by">quick_add_preview</relation>
-                                        </accessibility>
-                                      </object>
-                                    </child>
-                                    <child>
-                                      <object class="GtkLabel" id="quick_add_preview">
-                                        <property name="xalign">0</property>
-                                        <property name="wrap">True</property>
-                                        <property name="max-width-chars">36</property>
-                                        <style>
-                                          <class name="caption"/>
-                                          <class name="dim-label"/>
-                                        </style>
-                                      </object>
-                                    </child>
-                                  </object>
-                                </child>
-                                <child>
-                                  <object class="GtkBox">
-                                    <property name="spacing">6</property>
-                                    <property name="homogeneous">True</property>
-                                    <child>
-                                      <object class="GtkButton" id="quick_edit_button">
-                                        <property name="label" translatable="yes">_Edit Details…</property>
-                                        <property name="use-underline">True</property>
-                                      </object>
-                                    </child>
-                                    <child>
-                                      <object class="GtkButton" id="quick_add_button">
-                                        <property name="label" translatable="yes">_Add</property>
-                                        <property name="use-underline">True</property>
-                                        <style><class name="suggested-action"/></style>
-                                      </object>
-                                    </child>
-                                  </object>
-                                </child>
-                              </object>
-                            </property>
-                          </object>
-                        </property>
+                        <property name="action-name">win.new-event</property>
+                        <property name="visible" bind-source="split_view" bind-property="show-sidebar" bind-flags="sync-create|invert-boolean"/>
                       </object>
                     </child>
                   </object>
@@ -466,6 +415,8 @@
                                 <property name="child">
                                   <object class="AdwViewStack" id="stack">
                                     <property name="vexpand">True</property>
+                                    <!-- Each view only needs its own height (short windows). -->
+                                    <property name="vhomogeneous">False</property>
                                   </object>
                                 </property>
                               </object>
@@ -617,21 +568,10 @@
                     </property>
                   </object>
                 </child>
-                <!-- Narrow windows: the view toggles move here from the header. -->
+                <!-- Narrow windows: the views move here from the header. -->
                 <child type="bottom">
-                  <object class="GtkBox" id="view_bar">
-                    <property name="visible">False</property>
-                    <style><class name="toolbar"/></style>
-                    <child>
-                      <object class="AdwToggleGroup" id="view_toggles_narrow">
-                        <property name="hexpand">True</property>
-                        <property name="halign">center</property>
-                        <style><class name="round"/></style>
-                        <accessibility>
-                          <property name="label" translatable="yes">View</property>
-                        </accessibility>
-                      </object>
-                    </child>
+                  <object class="AdwViewSwitcherBar" id="view_bar">
+                    <property name="stack">stack</property>
                   </object>
                 </child>
               </object>
@@ -645,4 +585,71 @@
   <!-- The header's title on narrow windows, where the toggles move to the bottom
        and the period is shown under the header already. -->
   <object class="AdwWindowTitle" id="blank_title"/>
+
+  <!-- Quick add, opened by either New Event button (Window.new_event). -->
+  <object class="GtkPopover" id="quick_add_popover">
+    <property name="child">
+      <object class="GtkBox">
+        <property name="orientation">vertical</property>
+        <property name="spacing">12</property>
+        <property name="margin-top">6</property>
+        <property name="margin-bottom">6</property>
+        <property name="margin-start">6</property>
+        <property name="margin-end">6</property>
+        <property name="width-request">300</property>
+        <child>
+          <object class="GtkLabel">
+            <property name="label" translatable="yes">New Event</property>
+            <property name="xalign">0</property>
+            <style><class name="heading"/></style>
+          </object>
+        </child>
+        <child>
+          <object class="GtkBox">
+            <property name="orientation">vertical</property>
+            <property name="spacing">6</property>
+            <child>
+              <object class="GtkEntry" id="quick_add_entry">
+                <property name="placeholder-text" translatable="yes">Lunch with Sam tomorrow 1pm</property>
+                <accessibility>
+                  <property name="label" translatable="yes">Event title, date and time</property>
+                  <relation name="described-by">quick_add_preview</relation>
+                </accessibility>
+              </object>
+            </child>
+            <child>
+              <object class="GtkLabel" id="quick_add_preview">
+                <property name="xalign">0</property>
+                <property name="wrap">True</property>
+                <property name="max-width-chars">36</property>
+                <style>
+                  <class name="caption"/>
+                  <class name="dim-label"/>
+                </style>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="GtkBox">
+            <property name="spacing">6</property>
+            <property name="homogeneous">True</property>
+            <child>
+              <object class="GtkButton" id="quick_edit_button">
+                <property name="label" translatable="yes">_Edit Details…</property>
+                <property name="use-underline">True</property>
+              </object>
+            </child>
+            <child>
+              <object class="GtkButton" id="quick_add_button">
+                <property name="label" translatable="yes">_Add</property>
+                <property name="use-underline">True</property>
+                <style><class name="suggested-action"/></style>
+              </object>
+            </child>
+          </object>
+        </child>
+      </object>
+    </property>
+  </object>
 </interface>
