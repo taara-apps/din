@@ -18,12 +18,11 @@ A `GtkMenuButton` with the `open-menu-symbolic` icon and `primary: true` (so F10
 
 1. Preferences (Ctrl+,)
 2. Keyboard Shortcuts (Ctrl+?)
-3. Donate to Taara
-4. About *App Name*
+3. About *App Name*
 
 App-specific items (Import Music…, Show Hidden Albums) go in a section above.
 
-**Donate to Taara** opens `https://ko-fi.com/taaraapps` in the default browser with `GtkUriLauncher`. The app itself makes no network request. The label has no ellipsis, because it opens a web page, not a dialog. It has no shortcut. It sits here, not in the About dialog, because libadwaita puts every `add_link()` on the About dialog's Details page and has no way to add a row to its main page.
+**Donate to Taara** is not in this menu: it is a link in the About dialog (see AboutDialog).
 
 ## Rules
 

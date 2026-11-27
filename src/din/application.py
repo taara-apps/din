@@ -157,7 +157,6 @@ class Application(Adw.Application):
             ("about", self._show_about),
             ("preferences", self._show_preferences),
             ("shortcuts", self._show_shortcuts),
-            ("donate", self._donate),
         ]:
             action = Gio.SimpleAction.new(name, None)
             action.connect("activate", lambda _a, _p, h=handler: h())
@@ -204,17 +203,6 @@ class Application(Adw.Application):
         for action, keys in accels.items():
             self.set_accels_for_action(action, keys)
 
-    def _donate(self) -> None:
-        """Donate to Taara: the Ko-fi page, in the browser. Din itself makes no request."""
-
-        def done(launcher, result):
-            try:
-                launcher.launch_finish(result)
-            except GLib.Error as e:
-                print(f"Din: couldn't open {DONATE_URL}: {e.message}", file=sys.stderr)
-
-        Gtk.UriLauncher.new(DONATE_URL).launch(self.window, None, done)
-
     def _on_show_date(self, _action, param) -> None:
         self.activate()
         self.window.open_day(date.fromisoformat(param.get_string()))
@@ -228,6 +216,8 @@ class Application(Adw.Application):
         about.set_developers(["Nave Kuhar"])
         about.set_copyright("© 2026 Nave Kuhar")
         about.set_translator_credits(_("translator-credits"))
+        # On the dialog's Details page: libadwaita has no way to add a row to its main page.
+        about.add_link(_("Donate to Taara"), DONATE_URL)
         about.present(self.window)
 
     def _show_preferences(self, page_name: str | None = None) -> None:

@@ -18,7 +18,7 @@ The About window, where the Taara name appears inside an app. Widget: `AdwAboutD
 ## Rules
 
 - Opened from "About *App Name*" in the primary menu. No About button anywhere else.
-- No Donate link in this dialog. Donate to Taara is a primary menu item, just above About (see HeaderBar). The AppStream file also has `<url type="donation">`, so Flathub and GNOME Software show a Donate button on the app's page.
+- Donate to Taara is a link here, added with `add_link()` and opening `https://ko-fi.com/taaraapps` in the browser (the app makes no request itself). libadwaita shows such links on the dialog's Details page, not its main page. It is not in the primary menu. The AppStream file also has `<url type="donation">`, so Flathub and GNOME Software show a Donate button on the app's page.
 - Release notes come from AppStream, so the About window and Flathub always match.
 - No logos or brand art inside the dialog beyond the app icon. The developer line is the brand.
 

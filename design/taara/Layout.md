@@ -21,7 +21,7 @@ The component cards show each part, grouped as Structure (AppWindow, HeaderBar, 
 | --- | --- | --- |
 | App settings | Primary menu → Preferences (Ctrl+,) | AdwPreferencesDialog |
 | Keyboard shortcuts | Primary menu → Keyboard Shortcuts (Ctrl+?) | AdwShortcutsDialog |
-| Donate | Primary menu → Donate to Taara (just above About) | GtkUriLauncher, opens `https://ko-fi.com/taaraapps` |
+| Donate | About *App* → Details → Donate to Taara | AdwAboutDialog `add_link()`, opens `https://ko-fi.com/taaraapps` |
 | About and credits | Primary menu → About *App* (last item) | AdwAboutDialog |
 | Primary menu | Rightmost button of the content header bar | GtkMenuButton, `primary` |
 | Search | Button left of the primary menu, reveals a search bar (Ctrl+F) | GtkSearchBar + GtkSearchEntry |

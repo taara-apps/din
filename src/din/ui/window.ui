@@ -53,10 +53,6 @@
         <attribute name="action">app.shortcuts</attribute>
       </item>
       <item>
-        <attribute name="label" translatable="yes">_Donate to Taara</attribute>
-        <attribute name="action">app.donate</attribute>
-      </item>
-      <item>
         <attribute name="label" translatable="yes">_About Din</attribute>
         <attribute name="action">app.about</attribute>
       </item>
