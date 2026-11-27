@@ -467,6 +467,9 @@ class Window(Adw.ApplicationWindow):
             action = Gio.SimpleAction.new(name, None)
             action.connect("activate", lambda _a, _p, fn=fn: fn())
             self.add_action(action)
+        move = Gio.SimpleAction.new("move-to-calendar", GLib.VariantType.new("s"))
+        move.connect("activate", lambda _a, p: self.move_to_calendar(p.get_string()))
+        self.add_action(move)
         for name in ("edit-calendar", "export-calendar", "remove-calendar"):
             action = Gio.SimpleAction.new(name, GLib.VariantType.new("s"))
             action.connect("activate", lambda _a, p, n=name: self._calendar_action(n, p.get_string()))
@@ -1288,6 +1291,19 @@ class Window(Adw.ApplicationWindow):
                 if meeting := find_meeting(self.selected.event):
                     now.insert(0, (_("_Join Meeting"), "app.join", None, meeting.url))
                 menu.append_section(None, section(*now))
+            # Put it somewhere: Move to Calendar, a submenu of the other calendars.
+            editable = [o for o in self.selection if not o.event.readonly]
+            current = {o.event.calendar for o in editable}
+            targets = [c for c in self.backend.writable_calendars() if {c.uid} != current]
+            if editable and targets:
+                choices = Gio.Menu()
+                for cal in targets:
+                    item = Gio.MenuItem.new(cal.name.replace("_", "__"), None)
+                    item.set_action_and_target_value("win.move-to-calendar", GLib.Variant.new_string(cal.uid))
+                    choices.append_item(item)
+                move = Gio.Menu()
+                move.append_submenu(_("_Move to Calendar"), choices)
+                menu.append_section(None, move)
             menu.append_section(
                 None,
                 section(
@@ -1767,6 +1783,18 @@ class Window(Adw.ApplicationWindow):
             apply(Scope.ALL)  # changing the rule or calendar only makes sense for the series
         else:
             ask_scope(self, kind, ev.title, apply)
+
+    def move_to_calendar(self, calendar_uid: str) -> None:
+        """Move the selected events (whole series) to another calendar, with Undo."""
+        seen = set()
+        for occ in [o for o in self.selection if not o.event.readonly]:
+            if (occ.event.calendar, occ.event.uid) in seen or occ.event.calendar == calendar_uid:
+                continue
+            seen.add((occ.event.calendar, occ.event.uid))
+            draft = self._with_series_rule(occ, occ.event.clone(start=occ.start, end=occ.end))
+            draft.calendar = calendar_uid
+            draft.uid, draft.raw = occ.event.uid, occ.event.raw
+            self._save_occurrence(occ, draft, "change")
 
     def delete_occurrence(self, occ: Occurrence) -> None:
         """Delete one event; a recurring one asks which occurrences."""
