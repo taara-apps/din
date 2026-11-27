@@ -17,6 +17,7 @@ from . import (
     ical,
     places,
     printing,
+    repeat,
     resources,  # noqa: F401  (registers the UI templates)
     weather,
     worldclock,
@@ -1595,7 +1596,7 @@ class Window(Adw.ApplicationWindow):
         ev = occ.event
         cal = self.backend.calendar(ev.calendar)
         series = self.backend.series(occ) if occ.is_instance else ev
-        repeats = describe_repeat(series.freq, series.interval, series.byday) if series.is_recurring else ""
+        repeats = repeat.sentence(series) if series.is_recurring else ""
         details = EventDetails(
             title=ev.title,
             color=occ.color,

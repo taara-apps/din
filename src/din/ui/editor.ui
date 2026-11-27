@@ -6,6 +6,11 @@
     <property name="content-width">480</property>
     <property name="content-height">760</property>
     <property name="child">
+      <object class="AdwNavigationView" id="nav">
+        <child>
+          <object class="AdwNavigationPage" id="event_page">
+            <property name="tag">event</property>
+            <property name="child">
       <object class="AdwToolbarView">
         <child type="top">
           <object class="AdwHeaderBar" id="header">
@@ -177,68 +182,17 @@
 
             <child>
               <object class="AdwPreferencesGroup">
-                <property name="title" translatable="yes">Repeat</property>
                 <child>
-                  <object class="AdwComboRow" id="repeat_row">
+                  <!-- How it repeats, in one sentence; opens the Repeat page (RepeatEditor). -->
+                  <object class="AdwActionRow" id="repeat_summary_row">
                     <property name="title" translatable="yes">_Repeat</property>
                     <property name="use-underline">True</property>
-                  </object>
-                </child>
-                <child>
-                  <object class="AdwSpinRow" id="interval_row">
-                    <property name="title" translatable="yes">E_very</property>
-                    <property name="use-underline">True</property>
-                    <property name="adjustment">
-                      <object class="GtkAdjustment">
-                        <property name="lower">1</property>
-                        <property name="upper">999</property>
-                        <property name="step-increment">1</property>
-                        <property name="value">1</property>
-                      </object>
-                    </property>
-                  </object>
-                </child>
-                <child>
-                  <object class="AdwActionRow" id="weekday_row">
-                    <property name="title" translatable="yes">On</property>
+                    <property name="activatable">True</property>
                     <child type="suffix">
-                      <object class="GtkBox" id="weekday_box">
-                        <property name="valign">center</property>
-                        <style><class name="linked"/></style>
+                      <object class="GtkImage">
+                        <property name="icon-name">go-next-symbolic</property>
                       </object>
                     </child>
-                  </object>
-                </child>
-                <child>
-                  <object class="AdwComboRow" id="monthly_row">
-                    <property name="title" translatable="yes">_On</property>
-                    <property name="use-underline">True</property>
-                  </object>
-                </child>
-                <child>
-                  <object class="AdwComboRow" id="ends_row">
-                    <property name="title" translatable="yes">Stop_s</property>
-                    <property name="use-underline">True</property>
-                  </object>
-                </child>
-                <child>
-                  <object class="AdwActionRow" id="until_row">
-                    <property name="title" translatable="yes">_Until</property>
-                    <property name="use-underline">True</property>
-                  </object>
-                </child>
-                <child>
-                  <object class="AdwSpinRow" id="count_row">
-                    <property name="title" translatable="yes">_Number of times</property>
-                    <property name="use-underline">True</property>
-                    <property name="adjustment">
-                      <object class="GtkAdjustment">
-                        <property name="lower">1</property>
-                        <property name="upper">999</property>
-                        <property name="step-increment">1</property>
-                        <property name="value">10</property>
-                      </object>
-                    </property>
                   </object>
                 </child>
               </object>
@@ -357,6 +311,107 @@
 
           </object>
         </property>
+      </object>
+            </property>
+          </object>
+        </child>
+        <child>
+          <!-- RepeatEditor: how the event repeats, with the plain sentence under the rows. -->
+          <object class="AdwNavigationPage" id="repeat_page">
+            <property name="tag">repeat</property>
+            <property name="title" translatable="yes">Repeat</property>
+            <property name="child">
+              <object class="AdwToolbarView">
+                <child type="top">
+                  <object class="AdwHeaderBar"/>
+                </child>
+                <property name="content">
+                  <object class="AdwPreferencesPage">
+                    <child>
+                      <object class="AdwPreferencesGroup" id="repeat_group">
+                        <child>
+                          <object class="AdwComboRow" id="repeat_row">
+                            <property name="title" translatable="yes">_Repeat</property>
+                            <property name="use-underline">True</property>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="AdwSpinRow" id="interval_row">
+                            <property name="title" translatable="yes">E_very</property>
+                            <property name="use-underline">True</property>
+                            <property name="adjustment">
+                              <object class="GtkAdjustment">
+                                <property name="lower">1</property>
+                                <property name="upper">999</property>
+                                <property name="step-increment">1</property>
+                                <property name="value">1</property>
+                              </object>
+                            </property>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="AdwActionRow" id="weekday_row">
+                            <property name="title" translatable="yes">On</property>
+                            <child type="suffix">
+                              <object class="GtkBox" id="weekday_box">
+                                <property name="valign">center</property>
+                                <property name="spacing">3</property>
+                              </object>
+                            </child>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="AdwComboRow" id="monthly_row">
+                            <property name="title" translatable="yes">_On</property>
+                            <property name="use-underline">True</property>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="AdwComboRow" id="ends_row">
+                            <property name="title" translatable="yes">_Ends</property>
+                            <property name="use-underline">True</property>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="AdwActionRow" id="until_row">
+                            <property name="title" translatable="yes">_Until</property>
+                            <property name="use-underline">True</property>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="AdwSpinRow" id="count_row">
+                            <property name="title" translatable="yes">_Number of times</property>
+                            <property name="use-underline">True</property>
+                            <property name="adjustment">
+                              <object class="GtkAdjustment">
+                                <property name="lower">1</property>
+                                <property name="upper">999</property>
+                                <property name="step-increment">1</property>
+                                <property name="value">10</property>
+                              </object>
+                            </property>
+                          </object>
+                        </child>
+
+                      </object>
+                    </child>
+                    <child>
+                      <object class="AdwPreferencesGroup">
+                        <child>
+                          <object class="GtkLabel" id="repeat_sentence">
+                            <property name="xalign">0</property>
+                            <property name="wrap">True</property>
+                            <style><class name="dim-label"/></style>
+                          </object>
+                        </child>
+                      </object>
+                    </child>
+                  </object>
+                </property>
+              </object>
+            </property>
+          </object>
+        </child>
       </object>
     </property>
   </template>

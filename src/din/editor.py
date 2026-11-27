@@ -17,6 +17,7 @@ from gi.repository import Adw, GLib, Gtk
 from . import (
     ical,
     places,
+    repeat,
     resources,  # noqa: F401  (registers the UI templates)
     weather,
 )
@@ -288,6 +289,10 @@ class EventEditor(Adw.Dialog):
     start_row: Adw.ActionRow = Gtk.Template.Child()
     end_row: Adw.ActionRow = Gtk.Template.Child()
     tz_row: Adw.ComboRow = Gtk.Template.Child()
+    nav: Adw.NavigationView = Gtk.Template.Child()
+    event_page: Adw.NavigationPage = Gtk.Template.Child()
+    repeat_summary_row: Adw.ActionRow = Gtk.Template.Child()
+    repeat_sentence: Gtk.Label = Gtk.Template.Child()
     repeat_row: Adw.ComboRow = Gtk.Template.Child()
     interval_row: Adw.SpinRow = Gtk.Template.Child()
     weekday_row: Adw.ActionRow = Gtk.Template.Child()
@@ -323,6 +328,8 @@ class EventEditor(Adw.Dialog):
         near: where to look first. me(calendar uid): your email in that calendar's
         account, for invitations (None where it can't send any)."""
         super().__init__(title=heading)
+        self.event_page.set_title(heading)
+        self.repeat_summary_row.connect("activated", lambda _r: self.nav.push_by_tag("repeat"))
         self._overlaps = overlaps
         self._online, self._near = online, near
         self._geo, self._place = event.geo, event.place  # where the location is, when known
@@ -337,6 +344,7 @@ class EventEditor(Adw.Dialog):
         self._readonly = event.readonly
         self._tzid = event.tzid or ical.local_tzid()
         self._monthly_options: list = []
+        self._weekday_buttons: list[Gtk.ToggleButton] = []
         self._reminder_rows: list[Adw.ComboRow] = []
 
         self.cancel_button.connect("clicked", lambda _b: self.close())
@@ -515,7 +523,10 @@ class EventEditor(Adw.Dialog):
             wd = (i + first_weekday()) % 7
             day = monday + timedelta(days=wd)
             button = Gtk.ToggleButton(
-                label=day.strftime("%a")[:2], active=wd in chosen, tooltip_text=day.strftime("%A")
+                label=day.strftime("%a")[:2],
+                active=wd in chosen,
+                tooltip_text=day.strftime("%A"),
+                css_classes=["circular"],
             )
             button.weekday = wd
             button.connect("toggled", lambda *_args: self._validate())
@@ -526,10 +537,13 @@ class EventEditor(Adw.Dialog):
         self.ends_row.set_model(Gtk.StringList.new([_(c) for c in STOPS_CHOICES]))
         self.ends_row.set_selected(2 if ev.count else 1 if ev.until else 0)
         self.ends_row.connect("notify::selected", lambda *_args: self._update_repeat_rows())
-        self._until_date = DateButton(ev.until or (ev.start + timedelta(days=90)).date(), lambda: None)
+        self._until_date = DateButton(
+            ev.until or (ev.start + timedelta(days=90)).date(), self._update_repeat_sentence
+        )
         self.until_row.add_suffix(self._until_date)
         self.until_row.set_activatable_widget(self._until_date)
         self.count_row.set_value(ev.count or 10)
+        self.count_row.connect("notify::value", lambda *_args: self._update_repeat_sentence())
 
     def _add_reminder(self, minutes: int) -> None:
         values = [v for _label, v in REMINDER_CHOICES]
@@ -1095,6 +1109,17 @@ class EventEditor(Adw.Dialog):
         stops = self.ends_row.get_selected()
         self.until_row.set_visible(editable and stops == 1)
         self.count_row.set_visible(editable and stops == 2)
+        self._update_repeat_sentence()
+
+    def _update_repeat_sentence(self) -> None:
+        """The same plain sentence under the Repeat page's rows and on the form's Repeat row."""
+        if not self._weekday_buttons or not hasattr(self, "_start_date"):
+            return  # still being set up
+        rule = self._rule()
+        ev = self._event.clone(**rule) if rule is not None else self._event
+        text = repeat.sentence(ev, self._start_date.get_date())
+        self.repeat_sentence.set_label(text)
+        self.repeat_summary_row.set_subtitle(text)
 
     def _validate(self) -> None:
         self._update_overlaps()
@@ -1105,6 +1130,7 @@ class EventEditor(Adw.Dialog):
             valid = self._end() >= self._start()
         (self.end_row.remove_css_class if valid else self.end_row.add_css_class)("error")
         self.end_row.set_subtitle("" if valid else _("Ends before it starts"))
+        self._update_repeat_sentence()
         weekly_ok = self._freq() != Freq.WEEKLY or any(b.get_active() for b in self._weekday_buttons)
         self.save_button.set_sensitive(valid and weekly_ok and not self._readonly)
 
