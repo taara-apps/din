@@ -50,7 +50,8 @@
 
     <!-- Preferences: Weather and Places -->
     <key name="online" type="b">
-      <default>true</default>
+      <!-- Off until the person turns it on: nothing goes online unless they choose it. -->
+      <default>false</default>
       <summary>Look up places and weather online</summary>
     </key>
     <key name="weather" type="b">

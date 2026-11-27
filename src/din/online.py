@@ -3,7 +3,7 @@
 
 """Small web requests (place search, opening hours, weather), made in the
 background on the main loop. Nothing is sent unless the user turned the online
-features on in Preferences (they are on by default)."""
+features on in Preferences (they are off until then)."""
 
 from __future__ import annotations
 
