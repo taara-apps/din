@@ -571,6 +571,14 @@ def rid_string(rid: I.Time) -> str:
     return rid.as_ical_string()
 
 
+def is_recurring(comp: I.Component) -> bool:
+    """Has a rule or extra dates, so it stands for more than one occurrence."""
+    return any(
+        comp.get_first_property(kind) is not None
+        for kind in (I.PropertyKind.RRULE_PROPERTY, I.PropertyKind.RDATE_PROPERTY)
+    )
+
+
 FAST_FORWARD_AFTER = timedelta(days=90)  # skip ahead in series that began longer ago
 DAILY_OR_LONGER = (
     I.RecurrenceFrequency.DAILY_RECURRENCE,

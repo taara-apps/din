@@ -1,0 +1,554 @@
+# SPDX-FileCopyrightText: 2026 Nave Kuhar
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+"""Din's own calendars: one plain iCalendar (.ics) file per calendar, in Din's
+data folder, so they can be backed up, synced by other tools and opened by
+other calendar apps.
+
+Safety rules, all enforced here:
+
+- Only the calendar that changed is rewritten.
+- Writes go to a temporary file that replaces the calendar in one step, so a
+  crash or a full disk never leaves half a file.
+- The previous version of each file is kept in backups/.
+- Everything Din doesn't understand (other apps' properties, components and
+  calendar-level fields) is written back unchanged.
+- A file changed by another program since Din read it is read again before
+  Din writes, so those changes are never overwritten.
+- A file Din can't read is never written to.
+
+FileClient offers the few ECal.Client methods the backend uses, with the same
+meaning for "this event", "this and following" and "all events" as Evolution
+Data Server's own file backend. It is used from one worker thread at a time.
+No GTK here.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import uuid
+from collections.abc import Callable
+from datetime import datetime
+from pathlib import Path
+
+import gi
+
+gi.require_version("ICalGLib", "3.0")
+gi.require_version("ECal", "2.0")
+from gi.repository import ECal, Gio, GLib
+from gi.repository import ICalGLib as I
+
+from . import ical
+
+PRODID = "-//Taara//Din//EN"
+NAME_PROPERTY = "X-WR-CALNAME"  # the name most calendar apps read and write
+COLOR_PROPERTY = "X-APPLE-CALENDAR-COLOR"  # a hex color, understood widely
+CALENDARS_DIR = "calendars"
+BACKUPS_DIR = "backups"
+REMOVED_DIR = "removed"
+STATE_FILE = "state.json"
+
+# (added or changed components, removed (uid, rid string or None), reset: everything changed)
+Listener = Callable[[list[I.Component], list[tuple[str, str | None]], bool], None]
+ITEM_KINDS = (I.ComponentKind.VEVENT_COMPONENT, I.ComponentKind.VTODO_COMPONENT)
+
+
+def data_dir() -> Path:
+    """Din's data folder (in a Flatpak: ~/.var/app/io.github.taara_apps.Din/data/din)."""
+    return Path(GLib.get_user_data_dir()) / "din"
+
+
+def _error(code: Gio.IOErrorEnum, message: str) -> GLib.Error:
+    return GLib.Error.new_literal(Gio.io_error_quark(), message, int(code))
+
+
+def _fsync_dir(path: Path) -> None:
+    try:
+        fd = os.open(path, os.O_RDONLY)
+    except OSError:
+        return
+    try:
+        os.fsync(fd)
+    except OSError:
+        pass
+    finally:
+        os.close(fd)
+
+
+def atomic_write(path: Path, text: str, backup: Path | None = None) -> None:
+    """Replace path with text in one step. With backup, the file's previous
+    version is kept there first (as a hard link when possible: instant, and
+    the old content stays exactly as it was)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if backup is not None and path.exists():
+        backup.parent.mkdir(parents=True, exist_ok=True)
+        staged = backup.with_name(f".{backup.name}.new")
+        staged.unlink(missing_ok=True)
+        try:
+            os.link(path, staged)
+        except OSError:
+            shutil.copy2(path, staged)
+        os.replace(staged, backup)
+    tmp = path.with_name(f".{path.name}.tmp")
+    with open(tmp, "w", encoding="utf-8", newline="") as f:
+        f.write(text)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+    _fsync_dir(path.parent)
+
+
+def _stat(path: Path) -> tuple[int, int] | None:
+    try:
+        st = path.stat()
+    except FileNotFoundError:
+        return None
+    return (st.st_mtime_ns, st.st_size)
+
+
+# -- components ------------------------------------------------------------------
+
+
+def _children(root: I.Component, kind=I.ComponentKind.ANY_COMPONENT) -> list[I.Component]:
+    out, c = [], root.get_first_component(kind)
+    while c:
+        out.append(c)
+        c = root.get_next_component(kind)
+    return out
+
+
+def _items(root: I.Component) -> list[I.Component]:
+    return [c for c in _children(root) if c.isa() in ITEM_KINDS]
+
+
+def plain_tzids(comp: I.Component) -> None:
+    """Write time zones as plain IANA names ("America/Toronto"), not libical's
+    "/freeassociation.sourceforge.net/America/Toronto", which other apps don't know."""
+    prop = comp.get_first_property(I.PropertyKind.ANY_PROPERTY)
+    while prop:
+        if prop.isa() == I.PropertyKind.TZID_PROPERTY:
+            prop.set_tzid(ical.plain_tzid(prop.get_tzid()))
+        param = prop.get_first_parameter(I.ParameterKind.TZID_PARAMETER)
+        if param is not None and param.get_tzid() != ical.plain_tzid(param.get_tzid()):
+            param.set_tzid(ical.plain_tzid(param.get_tzid()))
+        prop = comp.get_next_property(I.PropertyKind.ANY_PROPERTY)
+    for child in _children(comp):
+        plain_tzids(child)
+
+
+def _x_value(root: I.Component, name: str) -> str | None:
+    prop = root.get_first_property(I.PropertyKind.X_PROPERTY)
+    while prop:
+        if prop.get_x_name() == name:
+            return prop.get_value_as_string()
+        prop = root.get_next_property(I.PropertyKind.X_PROPERTY)
+    return None
+
+
+def _set_x_value(root: I.Component, name: str, value: str) -> None:
+    prop = root.get_first_property(I.PropertyKind.X_PROPERTY)
+    while prop:
+        if prop.get_x_name() == name:
+            root.remove_property(prop)
+            break
+        prop = root.get_next_property(I.PropertyKind.X_PROPERTY)
+    new = I.Property.new_x(value)
+    new.set_x_name(name)
+    root.add_property(new)
+
+
+class CalendarFile:
+    """One calendar's .ics file. root is the whole VCALENDAR, kept as read."""
+
+    def __init__(self, path: Path, root: I.Component, backups: Path | None):
+        self.path = path
+        self.root = root
+        self.backups = backups
+        self.stamp = _stat(path)
+
+    @property
+    def id(self) -> str:
+        return self.path.stem
+
+    @classmethod
+    def create(cls, path: Path, name: str, color: str, backups: Path | None) -> CalendarFile:
+        root = I.Component.new_vcalendar()
+        root.add_property(I.Property.new_version("2.0"))
+        root.add_property(I.Property.new_prodid(PRODID))
+        cal = cls(path, root, backups)
+        cal.name, cal.color = name, color
+        return cal
+
+    @classmethod
+    def load(cls, path: Path, backups: Path | None) -> CalendarFile:
+        """Raises ValueError if the file isn't a readable iCalendar file."""
+        return cls(path, read_calendar(path), backups)
+
+    def reload(self) -> None:
+        self.root = read_calendar(self.path)
+        self.stamp = _stat(self.path)
+
+    def changed_on_disk(self) -> bool:
+        return _stat(self.path) != self.stamp
+
+    def save(self) -> None:
+        backup = self.backups / self.path.name if self.backups else None
+        atomic_write(self.path, self.root.as_ical_string(), backup)
+        self.stamp = _stat(self.path)
+
+    @property
+    def name(self) -> str:
+        return _x_value(self.root, NAME_PROPERTY) or self.id
+
+    @name.setter
+    def name(self, value: str) -> None:
+        _set_x_value(self.root, NAME_PROPERTY, value)
+
+    @property
+    def color(self) -> str | None:
+        value = _x_value(self.root, COLOR_PROPERTY)
+        return value[:7] if value and value.startswith("#") else None  # Apple adds alpha: #rrggbbaa
+
+    @color.setter
+    def color(self, value: str) -> None:
+        _set_x_value(self.root, COLOR_PROPERTY, value)
+
+    def items(self) -> list[I.Component]:
+        return _items(self.root)
+
+
+def read_calendar(path: Path) -> I.Component:
+    try:
+        text = path.read_bytes().decode("utf-8")
+    except UnicodeDecodeError as e:
+        raise ValueError(f"{path.name} is not UTF-8 text") from e
+    root = I.Component.new_from_string(text) if text.strip() else None
+    if root is None or root.isa() != I.ComponentKind.VCALENDAR_COMPONENT:
+        raise ValueError(f"{path.name} is not an iCalendar file")
+    return root
+
+
+# -- the client ------------------------------------------------------------------
+
+
+class FileClient:
+    """A calendar file, used like an ECal.Client by the backend's write operations."""
+
+    def __init__(self, file: CalendarFile, listener: Listener | None = None, error: str | None = None):
+        self.file = file
+        self.listener = listener
+        self.error = error  # set when the file couldn't be read: never write to it then
+        self._zones: dict[str, I.Timezone] = {}
+        self._dirty = False  # a time zone was added; written with the next change
+        self._read_zones()
+
+    # What the backend asks of every client.
+
+    def is_readonly(self) -> bool:
+        return self.error is not None
+
+    def check_refresh_supported(self) -> bool:
+        return False
+
+    def get_timezone_sync(self, tzid: str, _cancellable=None):
+        zone = self._zones.get(ical.plain_tzid(tzid) or "")
+        if zone is None:
+            raise _error(Gio.IOErrorEnum.NOT_FOUND, f"No time zone {tzid}")
+        return True, zone
+
+    def add_timezone_sync(self, zone: I.Timezone, _cancellable=None) -> None:
+        self._check_writable()
+        tzid = ical.plain_tzid(zone.get_tzid())
+        if not tzid or tzid == "UTC" or tzid in self._zones:
+            return
+        vtz = zone.get_component()
+        if vtz is None:
+            return
+        vtz = vtz.clone()
+        plain_tzids(vtz)
+        self.file.root.add_component(vtz)
+        self._read_zones()
+        self._dirty = True
+
+    def create_object_sync(self, comp: I.Component, _flags=None, _cancellable=None):
+        uid = self._create([comp])[0]
+        return True, uid
+
+    def create_objects_sync(self, comps: list[I.Component], _flags=None, _cancellable=None):
+        return True, self._create(comps)
+
+    def modify_object_sync(
+        self, comp: I.Component, mod: ECal.ObjModType, _flags=None, _cancellable=None
+    ) -> None:
+        self.modify_objects_sync([comp], mod)
+
+    def modify_objects_sync(
+        self, comps: list[I.Component], mod: ECal.ObjModType, _flags=None, _cancellable=None
+    ) -> None:
+        self._begin()
+        added, removed = [], []
+        for comp in comps:
+            a, r = self._modify(comp.clone(), mod)
+            added += a
+            removed += r
+        self._commit(added, removed)
+
+    def remove_object_sync(
+        self, uid: str, rid: str | None, mod: ECal.ObjModType, _flags=None, _cancellable=None
+    ) -> None:
+        self._begin()
+        group = self._group(uid)
+        if not group:
+            raise _error(Gio.IOErrorEnum.NOT_FOUND, f"No event {uid}")
+        master = self._master(group)
+        if not rid or mod == ECal.ObjModType.ALL:
+            for comp in group:
+                self.file.root.remove_component(comp)
+            self._commit([], [(uid, None)])
+            return
+        when = self._rid_time(rid, master)
+        added, removed = [], []
+        for comp in self._detached(group, when, mod == ECal.ObjModType.THIS_AND_FUTURE):
+            self.file.root.remove_component(comp)
+            removed.append((uid, ical.rid_string(comp.get_recurrenceid())))
+        if master is not None and ical.is_recurring(master):
+            ECal.util_remove_instances_ex(master, when, mod, self._tz_cb, None)
+            added.append(master)
+        self._commit(added, removed)
+
+    # Calendar details, stored in the file itself.
+
+    def set_details(self, name: str | None = None, color: str | None = None) -> None:
+        self._begin()
+        if name is not None:
+            self.file.name = name
+        if color is not None:
+            self.file.color = color
+        self._commit([], [])
+
+    # -- inside -----------------------------------------------------------------
+
+    def _check_writable(self) -> None:
+        if self.error is not None:
+            raise _error(Gio.IOErrorEnum.READ_ONLY, self.error)
+
+    def _begin(self) -> None:
+        """Before changing anything: if another program changed the file since
+        Din read it, read it again (and tell the backend), so its changes stay."""
+        self._check_writable()
+        if self.file.changed_on_disk():
+            try:
+                self.file.reload()
+            except (OSError, ValueError) as e:
+                self.error = str(e)
+                raise _error(Gio.IOErrorEnum.READ_ONLY, self.error) from e
+            self._read_zones()
+            self._dirty = False
+            if self.listener:
+                self.listener([c.clone() for c in self.file.items()], [], True)
+
+    def _commit(self, added: list[I.Component], removed: list[tuple[str, str | None]]) -> None:
+        self.file.save()
+        self._dirty = False
+        if self.listener and (added or removed):
+            self.listener([c.clone() for c in added], removed, False)
+
+    def _read_zones(self) -> None:
+        zones = {}
+        for vtz in _children(self.file.root, I.ComponentKind.VTIMEZONE_COMPONENT):
+            zone = I.Timezone.new()
+            if zone.set_component(vtz.clone()):
+                tzid = ical.plain_tzid(zone.get_tzid())
+                if tzid:
+                    zones[tzid] = zone
+        self._zones = zones  # replaced whole, so readers on other threads see one or the other
+
+    def _resolve(self, tzid: str | None) -> I.Timezone | None:
+        if not tzid:
+            return None
+        return self._zones.get(ical.plain_tzid(tzid)) or ical.builtin_zone(ical.plain_tzid(tzid))
+
+    def _tz_cb(self, tzid, *_rest):
+        return self._resolve(tzid)
+
+    def _group(self, uid: str) -> list[I.Component]:
+        return [c for c in self.file.items() if c.get_uid() == uid]
+
+    @staticmethod
+    def _master(group: list[I.Component]) -> I.Component | None:
+        return next((c for c in group if c.get_recurrenceid().is_null_time()), None)
+
+    def _key(self, comp: I.Component) -> int:
+        t, _tzid = ical.prop_time(comp, I.PropertyKind.RECURRENCEID_PROPERTY, self._resolve)
+        return ical.time_key(t)
+
+    def _rid_time(self, rid: str, master: I.Component | None) -> I.Time:
+        """A recurrence id from its text, in the series' time zone."""
+        t = I.Time.new_from_string(rid)
+        if not t.is_date() and not t.is_utc() and master is not None:
+            _start, tzid = ical.prop_time(master, I.PropertyKind.DTSTART_PROPERTY, self._resolve)
+            zone = self._resolve(tzid) if tzid and tzid != "UTC" else None
+            if zone is not None:
+                t.set_timezone(zone)
+        return t
+
+    def _detached(self, group: list[I.Component], when: I.Time, and_future: bool):
+        key = ical.time_key(when)
+        for comp in group:
+            if comp.get_recurrenceid().is_null_time():
+                continue
+            k = self._key(comp)
+            if k == key or (and_future and k >= key):
+                yield comp
+
+    def _create(self, comps: list[I.Component]) -> list[str]:
+        self._begin()
+        new = []
+        for comp in comps:
+            comp = comp.clone()
+            if not comp.get_uid():
+                comp.set_uid(str(uuid.uuid4()))
+            group = self._group(comp.get_uid())
+            rid = comp.get_recurrenceid()
+            if rid.is_null_time():
+                if self._master(group) is not None:
+                    raise _error(Gio.IOErrorEnum.EXISTS, f"Event {comp.get_uid()} already exists")
+            elif any(True for _c in self._detached(group, self._rid_of(comp), False)):
+                raise _error(Gio.IOErrorEnum.EXISTS, f"Event {comp.get_uid()} already exists")
+            new.append(comp)
+        for comp in new:
+            plain_tzids(comp)
+            self.file.root.add_component(comp)
+        self._commit(new, [])
+        return [c.get_uid() for c in new]
+
+    def _rid_of(self, comp: I.Component) -> I.Time:
+        """An edited occurrence's recurrence id, with its time zone."""
+        t, _tzid = ical.prop_time(comp, I.PropertyKind.RECURRENCEID_PROPERTY, self._resolve)
+        return t
+
+    def _modify(self, comp: I.Component, mod: ECal.ObjModType):
+        uid = comp.get_uid()
+        group = self._group(uid)
+        master = self._master(group)
+        rid = comp.get_recurrenceid()
+        plain_tzids(comp)
+        if rid.is_null_time():  # the whole series (or a one-off event)
+            if master is None:
+                raise _error(Gio.IOErrorEnum.NOT_FOUND, f"No event {uid}")
+            self.file.root.remove_component(master)
+            self.file.root.add_component(comp)
+            return [comp], []
+        when = self._rid_of(comp)
+        if mod == ECal.ObjModType.THIS_AND_FUTURE and master is not None and ical.is_recurring(master):
+            # Split the series: it ends before this occurrence, and a new one starts here.
+            removed = []
+            for old in list(self._detached(group, when, True)):
+                self.file.root.remove_component(old)
+                removed.append((uid, ical.rid_string(old.get_recurrenceid())))
+            master_start, _tzid = ical.prop_time(master, I.PropertyKind.DTSTART_PROPERTY, self._resolve)
+            future = ECal.util_split_at_instance_ex(comp, when, master_start, self._tz_cb, None)
+            future = future if future is not None else comp
+            future.set_uid(str(uuid.uuid4()))
+            _remove_all(future, I.PropertyKind.RECURRENCEID_PROPERTY)
+            ECal.util_remove_instances_ex(master, when, ECal.ObjModType.THIS_AND_FUTURE, self._tz_cb, None)
+            self.file.root.add_component(future)
+            return [master, future], removed
+        # One occurrence: replace its edited copy, or add one.
+        for old in list(self._detached(group, when, False)):
+            self.file.root.remove_component(old)
+        self.file.root.add_component(comp)
+        return [comp], []
+
+
+def _remove_all(comp: I.Component, kind) -> None:
+    prop = comp.get_first_property(kind)
+    while prop:
+        comp.remove_property(prop)
+        prop = comp.get_first_property(kind)
+
+
+# -- the folder --------------------------------------------------------------------
+
+
+class LocalStore:
+    """Din's data folder: calendars/, backups/ and state.json (which calendars
+    are hidden, and which calendars were already copied from Evolution)."""
+
+    def __init__(self, root: Path | None = None):
+        self.root = root or data_dir()
+        self.calendars = self.root / CALENDARS_DIR
+        self.backups = self.root / BACKUPS_DIR
+        self.state_path = self.root / STATE_FILE
+        self.state: dict = {"hidden": [], "migrated": []}
+
+    def load_state(self) -> None:
+        try:
+            state = json.loads(self.state_path.read_text("utf-8"))
+        except (OSError, ValueError):
+            return
+        if isinstance(state, dict):
+            for key in ("hidden", "migrated"):
+                if isinstance(state.get(key), list):
+                    self.state[key] = [str(v) for v in state[key]]
+
+    def save_state(self) -> None:
+        atomic_write(self.state_path, json.dumps(self.state, indent=2) + "\n")
+
+    def paths(self) -> list[Path]:
+        try:
+            return sorted(
+                p for p in self.calendars.iterdir() if p.suffix == ".ics" and not p.name.startswith(".")
+            )
+        except FileNotFoundError:
+            return []
+
+    def path_for(self, calendar_id: str) -> Path:
+        return self.calendars / f"{calendar_id}.ics"
+
+    def open(self, path: Path, listener: Listener | None = None) -> FileClient:
+        """A client for a calendar file; one that can't be read is shown read-only
+        with the reason, and never written to."""
+        try:
+            file = CalendarFile.load(path, self.backups)
+            return FileClient(file, listener)
+        except (OSError, ValueError) as e:
+            empty = CalendarFile.create(path, path.stem, "", self.backups)
+            empty.stamp = _stat(path)
+            return FileClient(empty, listener, error=str(e))
+
+    def create(
+        self,
+        calendar_id: str,
+        name: str,
+        color: str,
+        comps: list[I.Component] = (),
+        zones: list[I.Component] = (),
+    ) -> Path:
+        """A new calendar file. Never replaces an existing one."""
+        path = self.path_for(calendar_id)
+        if path.exists():
+            raise FileExistsError(path)
+        file = CalendarFile.create(path, name, color, self.backups)
+        for vtz in zones:
+            vtz = vtz.clone()
+            plain_tzids(vtz)
+            file.root.add_component(vtz)
+        for comp in comps:
+            comp = comp.clone()
+            plain_tzids(comp)
+            file.root.add_component(comp)
+        file.save()
+        return path
+
+    def remove(self, path: Path) -> Path | None:
+        """Removing a calendar keeps its file in backups/removed, never deletes it."""
+        if not path.exists():
+            return None
+        target = self.backups / REMOVED_DIR / f"{path.stem}-{datetime.now():%Y%m%d-%H%M%S}.ics"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        os.replace(path, target)
+        _fsync_dir(path.parent)
+        return target
