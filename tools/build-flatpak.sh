@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Builds the Flatpak and installs it for you, then makes din-<version>.flatpak:
 # one file others can install with `flatpak install din-<version>.flatpak`.
-# Needs, once: flatpak install --user flathub org.flatpak.Builder org.gnome.Sdk//50
+# Needs, once: flatpak install --user flathub org.flatpak.Builder org.gnome.Sdk//51
 set -e
 cd "$(dirname "$0")/.."
 APP_ID=io.github.taara_apps.Din

@@ -23,7 +23,7 @@ flatpak uninstall io.github.taara_apps.Din   # to remove it
 To build the Flatpak yourself, install the builder and the GNOME SDK once, then run the build script. It installs Din for you and makes `din-0.6.0.flatpak` to share:
 
 ```sh
-flatpak install --user flathub org.flatpak.Builder org.gnome.Sdk//50
+flatpak install --user flathub org.flatpak.Builder org.gnome.Sdk//51
 tools/build-flatpak.sh
 ```
 
