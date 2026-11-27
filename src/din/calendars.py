@@ -65,28 +65,71 @@ def next_color(backend: Backend) -> str:
     return next((c for _name, c in EVENT_COLORS if c not in used), EVENT_COLORS[0][1])
 
 
+def calendar_group(cal: Calendar) -> tuple[int, str]:
+    """Where a calendar lives, for grouping: this computer, an online account,
+    or other calendars (subscriptions, holidays, birthdays)."""
+    if cal.backend_name == "local":
+        return 0, _("On This Computer")
+    if cal.is_account and cal.account:
+        return 1, cal.account
+    return 2, _("Other Calendars")
+
+
+def grouped_calendars(backend: Backend) -> list[tuple[str, Calendar]]:
+    """Every calendar with its group's name, in the order they're shown."""
+    cals = [(calendar_group(c), c) for c in backend.calendars.values()]
+    cals.sort(key=lambda gc: (gc[0][0], gc[0][1].casefold(), gc[1].name.casefold()))
+    return [(group, cal) for (_rank, group), cal in cals]
+
+
+def can_rename(cal: Calendar) -> bool:
+    return cal.backend_name in ("local", "webcal")
+
+
+def can_remove(cal: Calendar) -> bool:
+    return cal.removable and cal.backend_name in ("local", "webcal")
+
+
 class CalendarsPage(Adw.PreferencesPage):
-    """Every calendar grouped by account, with color, visibility and removal,
-    plus adding calendars and importing or exporting events."""
+    """CalendarSources: every calendar, where it lives and how many events it
+    holds, each opening a page to rename, recolor, export or remove it; then
+    other sources (import, subscriptions, holidays) and online accounts."""
 
     def __init__(self, backend: Backend, window: Gtk.Window, toast: Callable[[str], None]):
         super().__init__(title=_("Calendars"), icon_name="x-office-calendar-symbolic", name="calendars")
         self.backend = backend
         self.window = window
         self._toast = toast
-        self._groups: list[Adw.PreferencesGroup] = []
+        self._rows: list[Gtk.Widget] = []
+        self._subpage: tuple[Calendar, Adw.NavigationPage] | None = None
         # Follow calendar changes only while shown: a page that is never shown (or
         # whose dialog is closed) must not stay connected, rebuilding itself forever.
         self._handler: int | None = None
         self.connect("map", lambda *_args: self._follow_changes(True))
         self.connect("unmap", lambda *_args: self._follow_changes(False))
 
-        add = Adw.PreferencesGroup(title=_("Add Calendars"))
+        self.calendars = Adw.PreferencesGroup(title=_("Calendars"))
+        self.new_row = Adw.ButtonRow(
+            title=_("_New Calendar…"), use_underline=True, start_icon_name="list-add-symbolic"
+        )
+        self.new_row.connect("activated", lambda *_args: new_calendar_dialog(backend, self))
+        self.add(self.calendars)
+
+        sources = Adw.PreferencesGroup(title=_("Other Sources"))
+        sources.set_description(_("Exporting all calendars makes a backup you can import later."))
         for title, icon, handler in [
-            (_("_Online Accounts…"), "avatar-default-symbolic", lambda *_args: open_online_accounts()),
-            (_("_New Calendar…"), "list-add-symbolic", lambda *_args: new_calendar_dialog(backend, self)),
             (
-                _("_Subscribe to Calendar Link…"),
+                _("_Import From File…"),
+                "document-open-symbolic",
+                lambda *_args: import_flow(backend, self, window.default_calendar(), window.import_events),
+            ),
+            (
+                _("_Export Events…"),
+                "document-save-symbolic",
+                lambda *_args: export_flow(backend, self, toast),
+            ),
+            (
+                _("_Subscribe to Calendar…"),
                 "application-rss+xml-symbolic",
                 lambda *_args: subscribe_dialog(backend, self),
             ),
@@ -98,32 +141,22 @@ class CalendarsPage(Adw.PreferencesPage):
         ]:
             row = Adw.ButtonRow(title=title, use_underline=True, start_icon_name=icon)
             row.connect("activated", handler)
-            add.add(row)
-        add.set_description(
+            sources.add(row)
+        self.add(sources)
+
+        accounts = Adw.PreferencesGroup(title=_("Online Accounts"))
+        accounts.set_description(
             _(
-                "Google, Microsoft 365, Exchange, Nextcloud and iCloud or other "
-                "CalDAV servers are added in Online Accounts and appear here "
-                "automatically."
+                "Google, Microsoft 365, Exchange, Nextcloud and iCloud or other CalDAV servers are "
+                "added in GNOME Settings and appear here automatically. Din never asks for passwords."
             )
         )
-        files = Adw.PreferencesGroup(title=_("Import and Export"))
-        files.set_description(_("Exporting all calendars makes a backup you can import later."))
-        for title, icon, handler in [
-            (
-                _("_Import Events…"),
-                "document-open-symbolic",
-                lambda *_args: import_flow(backend, self, window.default_calendar(), window.import_events),
-            ),
-            (
-                _("_Export Events…"),
-                "document-save-symbolic",
-                lambda *_args: export_flow(backend, self, toast),
-            ),
-        ]:
-            row = Adw.ButtonRow(title=title, use_underline=True, start_icon_name=icon)
-            row.connect("activated", handler)
-            files.add(row)
-        self._fixed_groups = [add, files]
+        row = Adw.ButtonRow(
+            title=_("_Online Accounts…"), use_underline=True, start_icon_name="avatar-default-symbolic"
+        )
+        row.connect("activated", lambda *_args: open_online_accounts())
+        accounts.add(row)
+        self.add(accounts)
         self._rebuild()
 
     def _follow_changes(self, follow: bool) -> None:
@@ -135,75 +168,98 @@ class CalendarsPage(Adw.PreferencesPage):
             self._handler = None
 
     def _rebuild(self) -> None:
-        for group in self._groups:
-            self.remove(group)
-        self._groups.clear()
-        for group in self._fixed_groups:
-            if group.get_parent():
-                self.remove(group)
+        for row in self._rows:
+            self.calendars.remove(row)
+        self._rows = [self._row(group, cal) for group, cal in grouped_calendars(self.backend)]
+        self._rows.append(self.new_row)
+        for row in self._rows:
+            self.calendars.add(row)
+        # The open subpage's calendar was removed (here, or elsewhere): go back.
+        if self._subpage and self.backend.calendar(self._subpage[0].uid) is None:
+            dialog = self.get_ancestor(Adw.PreferencesDialog)
+            if dialog:
+                dialog.pop_subpage()
+            self._subpage = None
 
-        by_account: dict[str, list[Calendar]] = {}
-        for cal in self.backend.sorted_calendars():
-            by_account.setdefault(cal.account or _("On This Computer"), []).append(cal)
-        for account, cals in by_account.items():
-            group = Adw.PreferencesGroup(title=GLib.markup_escape_text(account))
-            for cal in cals:
-                group.add(self._row(cal))
-            self.add(group)
-            self._groups.append(group)
-        for group in self._fixed_groups:
-            self.add(group)
-
-    def _row(self, cal: Calendar) -> Adw.ActionRow:
-        status = cal.error or (_("Loading…") if not cal.loaded else _("Read-only") if cal.readonly else "")
-        row = Adw.ActionRow(title=cal.name, subtitle=status, use_markup=False)
-        # The calendar's dot, as everywhere else, in a round button that opens the
-        # color chooser (GTK's color button is a wide swatch that can't be resized).
-        dot = Gtk.Box(
-            halign=Gtk.Align.CENTER,
-            valign=Gtk.Align.CENTER,
-            css_classes=["calendar-color-dot", color_css_class(cal.color)],
+    def _row(self, group: str, cal: Calendar) -> Adw.ActionRow:
+        if cal.error:
+            status = cal.error
+        elif not cal.loaded:
+            status = _("Loading…")
+        else:
+            status = ngettext("{n} event", "{n} events", cal.events).format(n=cal.events)
+            if cal.readonly:
+                status = _("{events}, read-only").format(events=status)
+        row = Adw.ActionRow(
+            title=cal.name,
+            subtitle=_("{place} · {status}").format(place=group, status=status),
+            use_markup=False,
+            activatable=True,
         )
-        color = Gtk.Button(
-            child=dot,
-            valign=Gtk.Align.CENTER,
-            tooltip_text=_("Calendar Color"),
-            css_classes=["flat", "circular"],
-        )
-        color.update_property([Gtk.AccessibleProperty.LABEL], [_("Color of “{name}”").format(name=cal.name)])
-        color.connect("clicked", lambda _b: self._choose_color(cal))
-        row.add_prefix(color)
-        if cal.removable and cal.backend_name in ("local", "webcal"):
-            remove = Gtk.Button(
-                icon_name="user-trash-symbolic",
+        row.add_prefix(
+            Gtk.Box(
                 valign=Gtk.Align.CENTER,
-                tooltip_text=_("Remove Calendar"),
-                css_classes=["flat"],
+                css_classes=["calendar-color-dot", color_css_class(cal.color)],
+                accessible_role=Gtk.AccessibleRole.PRESENTATION,
             )
-            remove.connect("clicked", lambda _b: self._confirm_remove(cal))
-            row.add_suffix(remove)
-        switch = Gtk.Switch(
-            active=cal.visible, valign=Gtk.Align.CENTER, tooltip_text=_("Show in Din and the top bar")
         )
-        switch.connect("notify::active", lambda s, _p: self.backend.set_visible(cal, s.get_active()))
-        row.add_suffix(switch)
-        row.set_activatable_widget(switch)
+        row.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
+        row.connect("activated", lambda _r: self._open(cal))
         return row
 
-    def _choose_color(self, cal: Calendar) -> None:
-        def chosen(dialog, result):
-            try:
-                rgba = dialog.choose_rgba_finish(result)
-            except GLib.Error:
-                return  # cancelled
-            self.backend.set_color(cal, _hex(rgba))
-
-        Gtk.ColorDialog(with_alpha=False, title=_("Calendar Color")).choose_rgba(
-            self.get_root(), _rgba(cal.color), None, chosen
+    def _open(self, cal: Calendar) -> None:
+        """A calendar's own page: name, color, shown or not, export, remove."""
+        dialog = self.get_ancestor(Adw.PreferencesDialog)
+        page = Adw.PreferencesPage()
+        details = Adw.PreferencesGroup()
+        name = Adw.EntryRow(
+            title=_("_Name"),
+            text=cal.name,
+            use_underline=True,
+            show_apply_button=True,
+            sensitive=can_rename(cal),
         )
+        name.connect(
+            "apply",
+            lambda r: r.get_text().strip() and self.backend.rename_calendar(cal, r.get_text().strip()),
+        )
+        details.add(name)
+        color_button = Gtk.ColorDialogButton(
+            dialog=Gtk.ColorDialog(with_alpha=False, title=_("Calendar Color")),
+            rgba=_rgba(cal.color),
+            valign=Gtk.Align.CENTER,
+        )
+        color_button.connect("notify::rgba", lambda b, _p: self.backend.set_color(cal, _hex(b.get_rgba())))
+        color = Adw.ActionRow(title=_("_Color"), use_underline=True, activatable_widget=color_button)
+        color.add_suffix(color_button)
+        details.add(color)
+        shown = Adw.SwitchRow(title=_("_Show Events"), use_underline=True, active=cal.visible)
+        shown.connect("notify::active", lambda r, _p: self.backend.set_visible(cal, r.get_active()))
+        details.add(shown)
+        page.add(details)
 
-    def _confirm_remove(self, cal: Calendar) -> None:
-        confirm_remove(self.backend, self, cal, self._toast)
+        actions = Adw.PreferencesGroup()
+        export = Adw.ButtonRow(
+            title=_("_Export…"), use_underline=True, start_icon_name="document-save-symbolic"
+        )
+        export.connect(
+            "activated", lambda _r: export_calendars(self.backend, self, [cal], cal.name, self._toast)
+        )
+        actions.add(export)
+        page.add(actions)
+        if can_remove(cal):  # on its own, at the bottom
+            remove = Adw.ButtonRow(title=_("_Remove Calendar"), use_underline=True)
+            remove.add_css_class("destructive-action")  # added, not set: the row has classes of its own
+            remove.connect("activated", lambda _r: confirm_remove(self.backend, self, cal, self._toast))
+            danger = Adw.PreferencesGroup()
+            danger.add(remove)
+            page.add(danger)
+
+        view = Adw.ToolbarView(content=page)
+        view.add_top_bar(Adw.HeaderBar())
+        subpage = Adw.NavigationPage(title=cal.name, child=view)
+        self._subpage = (cal, subpage)
+        dialog.push_subpage(subpage)
 
 
 def _entry_dialog(
@@ -481,6 +537,41 @@ def _ask_import(
 
     alert.connect("response", on_response)
     alert.present(parent)
+
+
+def edit_calendar_dialog(backend: Backend, parent: Gtk.Widget, cal: Calendar) -> None:
+    """Edit Calendar…: its name and color."""
+    dialog = Adw.AlertDialog(heading=_("Edit Calendar"))
+    box = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE)
+    name = Adw.EntryRow(title=_("_Name"), text=cal.name, use_underline=True, sensitive=can_rename(cal))
+    box.append(name)
+    color_button = Gtk.ColorDialogButton(
+        dialog=Gtk.ColorDialog(with_alpha=False, title=_("Calendar Color")),
+        rgba=_rgba(cal.color),
+        valign=Gtk.Align.CENTER,
+    )
+    color = Adw.ActionRow(title=_("_Color"), use_underline=True, activatable_widget=color_button)
+    color.add_suffix(color_button)
+    box.append(color)
+    dialog.set_extra_child(box)
+    dialog.add_response("cancel", _("_Cancel"))
+    dialog.add_response("done", _("_Done"))
+    dialog.set_response_appearance("done", Adw.ResponseAppearance.SUGGESTED)
+    dialog.set_default_response("done")
+    dialog.set_close_response("cancel")
+    name.connect("changed", lambda r: dialog.set_response_enabled("done", bool(r.get_text().strip())))
+
+    def on_response(_d, response):
+        if response != "done":
+            return
+        new_name, new_color = name.get_text().strip(), _hex(color_button.get_rgba())
+        if new_name and new_name != cal.name:
+            backend.rename_calendar(cal, new_name)
+        if new_color != cal.color:
+            backend.set_color(cal, new_color)
+
+    dialog.connect("response", on_response)
+    dialog.present(parent)
 
 
 def confirm_remove(

@@ -179,6 +179,22 @@
                           </object>
                         </child>
                         <child>
+                          <!-- CalendarList: New Calendar… at the bottom of the list. -->
+                          <object class="GtkButton" id="new_calendar_button">
+                            <property name="halign">start</property>
+                            <property name="margin-start">6</property>
+                            <property name="margin-top">6</property>
+                            <style><class name="flat"/></style>
+                            <property name="child">
+                              <object class="AdwButtonContent">
+                                <property name="icon-name">list-add-symbolic</property>
+                                <property name="label" translatable="yes">_New Calendar…</property>
+                                <property name="use-underline">True</property>
+                              </object>
+                            </property>
+                          </object>
+                        </child>
+                        <child>
                           <object class="GtkLabel">
                             <property name="label" translatable="yes">Upcoming</property>
                             <property name="xalign">0</property>

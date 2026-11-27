@@ -10,7 +10,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta
 
-from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango
+from gi.repository import Adw, Gdk, Gio, GLib, GObject, Graphene, Gtk, Pango
 
 from . import (
     desktop,
@@ -20,6 +20,14 @@ from . import (
     resources,  # noqa: F401  (registers the UI templates)
     weather,
     worldclock,
+)
+from .calendars import (
+    can_remove,
+    confirm_remove,
+    edit_calendar_dialog,
+    export_calendars,
+    grouped_calendars,
+    new_calendar_dialog,
 )
 from .config import Config
 from .dock import Dock
@@ -36,7 +44,7 @@ from .print_dialog import PrintDialog
 from .quickadd import QuickEvent
 from .quickadd import parse as quick_parse
 from .resources import RESOURCE_BASE
-from .style import color_css_class
+from .style import check_css_class, color_css_class
 from .tasks import TaskDialog, task_row
 from .views import AgendaView, MonthView, TimeGridView, YearView
 from .views.canvas import DragLayer
@@ -77,6 +85,12 @@ EVENT_SHORTCUTS = [
     ("Page_Up", "win.previous"),
     ("Page_Down", "win.next"),
 ]
+
+
+def _unparent(widget: Gtk.Widget) -> bool:
+    if widget.get_parent() is not None:
+        widget.unparent()
+    return GLib.SOURCE_REMOVE
 
 
 def _toggles(group: Adw.ToggleGroup) -> list[Adw.Toggle]:
@@ -193,6 +207,7 @@ class Window(Adw.ApplicationWindow):
     tiny_short_breakpoint: Adw.Breakpoint = Gtk.Template.Child()
     new_event_button: Gtk.Button = Gtk.Template.Child()
     new_event_end_button: Gtk.Button = Gtk.Template.Child()
+    new_calendar_button: Gtk.Button = Gtk.Template.Child()
     quick_add_popover: Gtk.Popover = Gtk.Template.Child()
     quick_add_entry: Gtk.Entry = Gtk.Template.Child()
     quick_add_preview: Gtk.Label = Gtk.Template.Child()
@@ -265,6 +280,13 @@ class Window(Adw.ApplicationWindow):
         self.calendar = MiniCalendar(self._on_calendar_day, self._days_with_events)
         self.calendar_box.append(self.calendar)
         self.calendar_list.set_header_func(self._calendar_list_header)
+        right_click = Gtk.GestureClick(button=Gdk.BUTTON_SECONDARY)
+        right_click.connect("pressed", lambda _g, _n, x, y: self._calendar_menu(x, y))
+        self.calendar_list.add_controller(right_click)
+        long_press = Gtk.GestureLongPress(touch_only=True)
+        long_press.connect("pressed", lambda _g, x, y: self._calendar_menu(x, y))
+        self.calendar_list.add_controller(long_press)
+        self.new_calendar_button.connect("clicked", lambda _b: new_calendar_dialog(self.backend, self))
         self.calendar_list.connect("row-activated", self._on_calendar_row_activated)
         self.day_list.connect("row-activated", self._on_day_row_activated)
         self.upcoming.connect("row-activated", self._on_upcoming_activated)
@@ -443,6 +465,10 @@ class Window(Adw.ApplicationWindow):
         for name, fn in simple.items():
             action = Gio.SimpleAction.new(name, None)
             action.connect("activate", lambda _a, _p, fn=fn: fn())
+            self.add_action(action)
+        for name in ("edit-calendar", "export-calendar", "remove-calendar"):
+            action = Gio.SimpleAction.new(name, GLib.VariantType.new("s"))
+            action.connect("activate", lambda _a, p, n=name: self._calendar_action(n, p.get_string()))
             self.add_action(action)
         for name, *_rest in VIEWS:
             action = Gio.SimpleAction.new(f"view-{name}", None)
@@ -814,34 +840,31 @@ class Window(Adw.ApplicationWindow):
     # -- sidebar: the calendars ----------------------------------------------------
 
     def _refresh_calendar_list(self) -> None:
-        """Every calendar grouped by account, with a check to show or hide it."""
-        state = [
-            (c.uid, c.name, c.color, c.visible, c.account, c.error) for c in self.backend.sorted_calendars()
-        ]
+        """CalendarList: each calendar's rounded check, filled with its color when shown,
+        then its name; grouped by where it lives."""
+        calendars = grouped_calendars(self.backend)
+        state = [(g, c.uid, c.name, c.color, c.visible, c.error) for g, c in calendars]
         if state == getattr(self, "_calendar_list_state", None):
             return
         self._calendar_list_state = state
         self.calendar_list.remove_all()
-        for cal in self.backend.sorted_calendars():
+        for group, cal in calendars:
             box = Gtk.Box(spacing=12, margin_start=6, margin_end=6)
-            box.append(
-                Gtk.Box(valign=Gtk.Align.CENTER, css_classes=["event-dot", color_css_class(cal.color)])
-            )
-            box.append(Gtk.Label(label=cal.name, xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END))
-            if cal.error:
-                box.append(Gtk.Image(icon_name="dialog-warning-symbolic", tooltip_text=cal.error))
             check = Gtk.CheckButton(
                 active=cal.visible,
                 valign=Gtk.Align.CENTER,
                 can_focus=False,
-                tooltip_text=_("Show in Din and the top bar"),
+                css_classes=[check_css_class(cal.color)],
             )
             check.update_property([Gtk.AccessibleProperty.LABEL], [cal.name])
             check.connect("toggled", lambda c, cal=cal: self.backend.set_visible(cal, c.get_active()))
             box.append(check)
+            box.append(Gtk.Label(label=cal.name, xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END))
+            if cal.error:
+                box.append(Gtk.Image(icon_name="dialog-warning-symbolic", tooltip_text=cal.error))
             row = Gtk.ListBoxRow(child=box)
             row.update_property([Gtk.AccessibleProperty.LABEL], [cal.name])
-            row.check, row.account = check, cal.account or _("On This Computer")
+            row.check, row.account, row.calendar = check, group, cal
             self.calendar_list.append(row)
 
     def _calendar_list_header(self, row, before) -> None:
@@ -859,6 +882,48 @@ class Window(Adw.ApplicationWindow):
                 margin_bottom=6,
             )
         )
+
+    def _calendar_menu(self, x: float, y: float) -> None:
+        """Right-click (or long press) on a calendar: Edit Calendar…, Export…, then Remove."""
+        row = self.calendar_list.get_row_at_y(int(y))
+        if row is None or not hasattr(row, "calendar"):
+            return
+        cal = row.calendar
+        target = GLib.Variant.new_string(cal.uid)
+        menu, first, last = Gio.Menu(), Gio.Menu(), Gio.Menu()
+        for label, action in (
+            (_("_Edit Calendar…"), "win.edit-calendar"),
+            (_("_Export…"), "win.export-calendar"),
+        ):
+            item = Gio.MenuItem.new(label, None)
+            item.set_action_and_target_value(action, target)
+            first.append_item(item)
+        menu.append_section(None, first)
+        if can_remove(cal):
+            item = Gio.MenuItem.new(_("_Remove Calendar"), None)
+            item.set_action_and_target_value("win.remove-calendar", target)
+            last.append_item(item)
+            menu.append_section(None, last)
+        popover = Gtk.PopoverMenu.new_from_model(menu)
+        popover.set_parent(row)
+        popover.set_has_arrow(False)
+        point = Gdk.Rectangle()
+        ok, at = self.calendar_list.compute_point(row, Graphene.Point().init(x, y))
+        point.x, point.y, point.width, point.height = int(at.x), int(at.y), 1, 1
+        popover.set_pointing_to(point)
+        popover.connect("closed", lambda p: GLib.idle_add(_unparent, p))
+        popover.popup()
+
+    def _calendar_action(self, name: str, uid: str) -> None:
+        cal = self.backend.calendar(uid)
+        if cal is None:
+            return
+        if name == "edit-calendar":
+            edit_calendar_dialog(self.backend, self, cal)
+        elif name == "export-calendar":
+            export_calendars(self.backend, self, [cal], cal.name, self.toast)
+        elif name == "remove-calendar":
+            confirm_remove(self.backend, self, cal, self.toast)
 
     def _on_calendar_row_activated(self, _list, row) -> None:
         row.check.set_active(not row.check.get_active())

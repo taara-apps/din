@@ -116,7 +116,18 @@ class Calendar:
         """Name of the account (collection) this calendar belongs to."""
         return self._account_name
 
+    @property
+    def is_account(self) -> bool:
+        """From an online account (Google, Nextcloud…), not a subscription or this computer."""
+        return self._is_account
+
+    @property
+    def events(self) -> int:
+        """How many events it holds (a repeating event counts once)."""
+        return len(self.items)
+
     _account_name: str = ""
+    _is_account: bool = False
 
     def resolve_zone(self, tzid: str) -> I.Timezone | None:
         if tzid in self.zones:
@@ -305,6 +316,7 @@ class Backend(GObject.Object):
             collection = self.registry.find_extension(cal.source, E.SOURCE_EXTENSION_COLLECTION)
             parent = self.registry.ref_source(cal.source.get_parent()) if cal.source.get_parent() else None
             cal._account_name = (collection or parent).get_display_name() if (collection or parent) else ""
+            cal._is_account = collection is not None
         self.notify("busy")
         self.emit("calendars-changed")
         self._queue_changed()

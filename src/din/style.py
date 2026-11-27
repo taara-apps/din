@@ -35,12 +35,22 @@ def color_css_class(hex_color: str) -> str:
     return f"event-color-{key}"
 
 
-def _reload() -> None:
-    _provider.load_from_string(
-        "\n".join(
-            f".event-color-{c} {{ background: #{c}; color: {_foreground(c)}; }}" for c in sorted(_colors)
-        )
+def check_css_class(hex_color: str) -> str:
+    """CSS class for a check button whose box is filled with hex_color when checked
+    (the sidebar's calendars: the only place their color shows there)."""
+    color_css_class(hex_color)
+    return f"calendar-check-{hex_color.lstrip('#').lower()}"
+
+
+def _rules(c: str) -> str:
+    return (
+        f".event-color-{c} {{ background: #{c}; color: {_foreground(c)}; }}\n"
+        f"checkbutton.calendar-check-{c} check:checked {{ background-color: #{c}; color: {_foreground(c)}; }}"
     )
+
+
+def _reload() -> None:
+    _provider.load_from_string("\n".join(_rules(c) for c in sorted(_colors)))
 
 
 def install() -> None:
