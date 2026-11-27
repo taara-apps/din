@@ -41,7 +41,13 @@ from .window import VIEWS, Window
 
 class Application(Adw.Application):
     def __init__(self):
-        super().__init__(application_id=desktop.APP_ID, flags=Gio.ApplicationFlags.HANDLES_OPEN)
+        super().__init__(
+            application_id=desktop.APP_ID,
+            flags=Gio.ApplicationFlags.HANDLES_OPEN,
+            # The same resources for the released app and development builds (whose
+            # app ID ends in .Devel): style.css and icons are found here.
+            resource_base_path=RESOURCE_BASE,
+        )
         self.add_main_option(
             desktop.BACKGROUND_OPTION,
             0,
@@ -214,19 +220,14 @@ class Application(Adw.Application):
         self.window.open_day(date.fromisoformat(param.get_string()))
 
     def _show_about(self) -> None:
-        about = Adw.AboutDialog(
-            application_name="Din",
-            application_icon=desktop.APP_ID,
-            version=VERSION,
-            comments=_("Plan your days."),
-            translator_credits=_("translator-credits"),
-            developer_name="Taara",
-            developers=["Nave Kuhar"],
-            copyright="© 2026 Nave Kuhar",
-            license_type=Gtk.License.GPL_3_0,
-            website=WEBSITE,
-            issue_url=ISSUE_URL,
-        )
+        """Built from the AppStream file, so About and Flathub always match: name,
+        developer, license, links and this version's release notes."""
+        about = Adw.AboutDialog.new_from_appdata(f"{RESOURCE_BASE}/metainfo.xml", VERSION)
+        about.set_application_icon(desktop.APP_ID)
+        about.set_version(VERSION)
+        about.set_developers(["Nave Kuhar"])
+        about.set_copyright("© 2026 Nave Kuhar")
+        about.set_translator_credits(_("translator-credits"))
         about.present(self.window)
 
     def _show_preferences(self, page_name: str | None = None) -> None:

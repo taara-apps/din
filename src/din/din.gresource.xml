@@ -13,5 +13,8 @@
     <file preprocess="xml-stripblanks">icons/scalable/actions/din-bottom-bar-symbolic.svg</file>
     <!-- The app's symbolic icon, for empty states, found even when not installed. -->
     <file preprocess="xml-stripblanks" alias="icons/scalable/apps/io.github.taara_apps.Din-symbolic.svg">data/icon-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="icons/scalable/apps/io.github.taara_apps.Din.Devel-symbolic.svg">data/icon-symbolic.svg</file>
+    <!-- For the About dialog (AdwAboutDialog.new_from_appdata). -->
+    <file alias="metainfo.xml">../../data/io.github.taara_apps.Din.metainfo.xml.in</file>
   </gresource>
 </gresources>
