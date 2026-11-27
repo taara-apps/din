@@ -18,15 +18,16 @@ from datetime import datetime, timedelta
 from gi.repository import Gio, GLib
 
 from .config import Config
+from .dates import date_format
 from .draw import fmt_time
 from .eds import Backend
-from .i18n import _, ngettext
+from .i18n import N_, _, ngettext
 from .meetings import find_meeting
 from .models import Occurrence
 
 CHECK_INTERVAL_S = 20
 MAX_CATCH_UP = timedelta(days=2)  # don't replay reminders older than this
-SNOOZE_MINUTES = 5
+SNOOZE_MINUTES = 10
 MAX_REMINDER = timedelta(weeks=2)  # how far ahead to look for reminders
 SAVE_INTERVAL = timedelta(minutes=5)  # how often to remember the last check when nothing fired
 GNOME_ALARMS = "org.gnome.Evolution-alarm-notify"
@@ -35,7 +36,11 @@ GNOME_ALARMS = "org.gnome.Evolution-alarm-notify"
 def describe(occ: Occurrence, now: datetime) -> str:
     ev = occ.event
     if ev.all_day:
-        when = _("Today") if occ.start.date() == now.date() else occ.start.strftime(_("%A, %B %-d"))
+        when = (
+            _("Today")
+            if occ.start.date() == now.date()
+            else occ.start.strftime(date_format(N_("%A, %B %-d")))
+        )
     else:
         mins = math.ceil((occ.start - now).total_seconds() / 60)
         if mins < -1:
@@ -43,7 +48,7 @@ def describe(occ: Occurrence, now: datetime) -> str:
                 when = _("Started at {time}").format(time=fmt_time(occ.start))
             else:
                 when = _("Started at {time} on {day}").format(
-                    time=fmt_time(occ.start), day=occ.start.strftime(_("%A, %B %-d"))
+                    time=fmt_time(occ.start), day=occ.start.strftime(date_format(N_("%A, %B %-d")))
                 )
         elif mins <= 0:
             when = _("Now, {time}").format(time=fmt_time(occ.start))
@@ -53,7 +58,7 @@ def describe(occ: Occurrence, now: datetime) -> str:
             )
         else:
             when = _("{day} at {time}").format(
-                day=occ.start.strftime(_("%A, %B %-d")), time=fmt_time(occ.start)
+                day=occ.start.strftime(date_format(N_("%A, %B %-d"))), time=fmt_time(occ.start)
             )
     return f"{when} · {ev.location}" if ev.location else when
 
@@ -151,10 +156,10 @@ class ReminderService:
         self.config["reminders-checked"] = self._last_check.isoformat(timespec="seconds")
 
     def notify(self, occ: Occurrence, now: datetime, missed: bool = False) -> None:
-        title = _("Missed: {title}").format(title=occ.event.title) if missed else occ.event.title
+        # The title is the event itself; a missed one's body says when it started.
         meeting = find_meeting(occ.event)
         self._send(
-            title,
+            occ.event.title,
             describe(occ, now),
             occ.start.date().isoformat(),
             f"reminder-{occ.event.calendar}-{occ.event.uid}-{occ.start.isoformat()}",
@@ -174,17 +179,21 @@ class ReminderService:
         )
 
     def _send(self, title: str, body: str, day: str, notification_id: str, join: str = "") -> None:
-        """join: a video meeting's link, for a Join button (the Reminder card's two
-        buttons at most: Join and Snooze)."""
+        """Two buttons, as the Reminder card has it: Snooze 10 Minutes, then Open, or
+        Join for an event with a video meeting link (join)."""
         note = Gio.Notification.new(title)
         note.set_body(body)
         note.set_default_action_and_target("app.show-date", GLib.Variant.new_string(day))
-        if join:
-            note.add_button_with_target(_("Join"), "app.join", GLib.Variant.new_string(join))
         payload = json.dumps({"title": title, "body": body, "day": day, "id": notification_id, "join": join})
         note.add_button_with_target(
-            _("Snooze {n} Minutes").format(n=SNOOZE_MINUTES), "app.snooze", GLib.Variant.new_string(payload)
+            ngettext("Snooze {n} Minute", "Snooze {n} Minutes", SNOOZE_MINUTES).format(n=SNOOZE_MINUTES),
+            "app.snooze",
+            GLib.Variant.new_string(payload),
         )
+        if join:
+            note.add_button_with_target(_("Join"), "app.join", GLib.Variant.new_string(join))
+        else:
+            note.add_button_with_target(_("Open"), "app.show-date", GLib.Variant.new_string(day))
         self.app.send_notification(notification_id, note)
 
     def snooze(self, payload: str) -> None:

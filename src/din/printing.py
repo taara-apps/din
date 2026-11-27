@@ -18,8 +18,9 @@ import gi
 gi.require_version("PangoCairo", "1.0")
 from gi.repository import GLib, Gtk, Pango, PangoCairo
 
+from .dates import date_format
 from .draw import fmt_time, hex_rgb, week_start
-from .i18n import _, ngettext
+from .i18n import N_, _, ngettext
 from .layout import layout_columns
 from .models import Occurrence, days_covered, sort_occurrences
 
@@ -72,12 +73,12 @@ def period_range(period: str, around: date) -> tuple[date, date]:
 
 def period_title(period: str, first: date, last: date) -> str:
     if period == "day":
-        return first.strftime(_("%A, %B %-d, %Y"))
+        return first.strftime(date_format(N_("%A, %B %-d, %Y")))
     if period == "week":
         return _("{first} – {last}").format(
-            first=first.strftime(_("%b %-d")), last=last.strftime(_("%b %-d, %Y"))
+            first=first.strftime(date_format(N_("%b %-d"))), last=last.strftime(date_format(N_("%b %-d, %Y")))
         )
-    return first.strftime(_("%B %Y"))
+    return first.strftime(date_format(N_("%B %Y")))
 
 
 class Printout:
@@ -200,7 +201,7 @@ class Printout:
         for n, i in enumerate(indexes):
             kind, item = self.lines[i]
             if kind == "day":
-                _show(cr, x, y + (4 if n else 0), w, "heading", item.strftime(_("%A, %B %-d")))
+                _show(cr, x, y + (4 if n else 0), w, "heading", item.strftime(date_format(N_("%A, %B %-d"))))
             elif kind == "empty":
                 _show(cr, x, y, w, "text", _("No events"), color=DIM)
             else:

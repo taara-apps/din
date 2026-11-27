@@ -15,8 +15,9 @@ from typing import TYPE_CHECKING
 
 from gi.repository import Gio, GLib
 
+from .dates import date_format
 from .draw import fmt_date_time
-from .i18n import _
+from .i18n import N_
 
 if TYPE_CHECKING:
     from .application import Application
@@ -126,7 +127,7 @@ class SearchProvider:
             occ = self._results.get(ident)
             if occ is None:
                 continue
-            when = occ.start.strftime(_("%a, %b %-d, %Y"))
+            when = occ.start.strftime(date_format(N_("%a, %b %-d, %Y")))
             if not occ.is_banner:
                 when = fmt_date_time(when, occ.start)
             description = when + (f" · {occ.event.location}" if occ.event.location else "")

@@ -11,8 +11,9 @@ from datetime import date, datetime, time, timedelta
 from gi.repository import Adw, Gdk, GLib, Gtk, Pango
 
 from .. import APP_ID
+from ..dates import date_format
 from ..draw import fmt_time, uses_12h_clock
-from ..i18n import _
+from ..i18n import N_, _
 from ..models import Occurrence, days_covered
 from ..style import color_css_class
 from ..tasks import task_row
@@ -24,10 +25,12 @@ BUILD_SECONDS = 0.012  # time spent building rows before letting the window draw
 def day_heading(d: date) -> str:
     today = date.today()
     if d == today:
-        return _("Today, {date}").format(date=d.strftime(_("%B %-d")))
+        return _("Today, {date}").format(date=d.strftime(date_format(N_("%B %-d"))))
     if d == today + timedelta(days=1):
-        return _("Tomorrow, {date}").format(date=d.strftime(_("%B %-d")))
-    return d.strftime(_("%A, %B %-d") if d.year == today.year else _("%A, %B %-d, %Y"))
+        return _("Tomorrow, {date}").format(date=d.strftime(date_format(N_("%B %-d"))))
+    return d.strftime(
+        date_format(N_("%A, %B %-d")) if d.year == today.year else date_format(N_("%A, %B %-d, %Y"))
+    )
 
 
 def when_text(occ: Occurrence, d: date) -> str:
@@ -233,7 +236,7 @@ class AgendaView(Gtk.ScrolledWindow):
 
     def period_title(self) -> str:
         a, b = self.anchor, self.anchor + timedelta(days=DAYS - 1)
-        return f"{a.strftime(_('%b %-d'))} – {b.strftime(_('%b %-d'))}"
+        return f"{a.strftime(date_format(N_('%b %-d')))} – {b.strftime(date_format(N_('%b %-d')))}"
 
     def page_title(self) -> str:
         return _("Agenda")

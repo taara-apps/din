@@ -8,6 +8,7 @@ from __future__ import annotations
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 
+from ..dates import date_format
 from ..draw import (
     event_bar,
     faded,
@@ -27,7 +28,7 @@ from ..draw import (
     vline,
     week_start,
 )
-from ..i18n import _, ngettext
+from ..i18n import N_, _, ngettext
 from ..layout import DragState
 from ..models import Occurrence, days_covered
 from .canvas import Canvas, Hits
@@ -231,7 +232,7 @@ class MonthView(Canvas):
         if d == self._drop_day:
             fill_rect(cr, x, y, cw, ch, pal.accent_alpha(0.25))
 
-        label = d.strftime(_("%b %-d")) if d.day == 1 and not compact else str(d.day)
+        label = d.strftime(date_format(N_("%b %-d"))) if d.day == 1 and not compact else str(d.day)
         num_h = min(daynum_h - 12, ch - 8)
         if d == today:
             pill_w = max(num_h + 6, text_width(self, label, heading) + 12)

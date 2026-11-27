@@ -12,6 +12,7 @@ from datetime import date, datetime, time, timedelta
 from gi.repository import Gdk, GLib, Gtk
 
 from .. import ical, worldclock
+from ..dates import date_format
 from ..draw import (
     event_bar,
     event_chip,
@@ -35,7 +36,7 @@ from ..draw import (
     week_number,
     week_start,
 )
-from ..i18n import _, ngettext, pgettext
+from ..i18n import N_, _, ngettext, pgettext
 from ..layout import MIN_BLOCK, DragState, assign_lanes, layout_columns
 from ..models import Occurrence, days_covered, overlaps
 from .canvas import Canvas, Hits
@@ -147,10 +148,10 @@ class TimeGridView(Gtk.Box):
         dates = self.dates()
         a, b = dates[0], dates[-1]
         if self.kind == "day":
-            return a.strftime(_("%A, %B %-d"))
+            return a.strftime(date_format(N_("%A, %B %-d")))
         if a.month == b.month:  # "September 20 – 26"; translations may reorder the parts
             return _("{month} {start} – {end}").format(month=a.strftime("%B"), start=a.day, end=b.day)
-        return f"{a.strftime(_('%b %-d'))} – {b.strftime(_('%b %-d'))}"
+        return f"{a.strftime(date_format(N_('%b %-d')))} – {b.strftime(date_format(N_('%b %-d')))}"
 
     def page_title(self) -> str:
         span = self.span()

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
+from .dates import date_format
 from .i18n import N_, _, ngettext
 from .models import Event, Freq
 
@@ -71,13 +72,17 @@ def sentence(ev: Event, first: date | None = None) -> str:
             on = _("on day {day}").format(day=ev.bymonthday or first.day)
         text = _("{every} {on}").format(every=_every(Freq.MONTHLY, n), on=on)
     elif ev.freq == Freq.YEARLY:
-        text = _("{every} on {date}").format(every=_every(Freq.YEARLY, n), date=first.strftime(_("%B %-d")))
+        text = _("{every} on {date}").format(
+            every=_every(Freq.YEARLY, n), date=first.strftime(date_format(N_("%B %-d")))
+        )
     else:
         text = _every(ev.freq, n)
     if ev.count:
         text = ngettext("{rule}, once", "{rule}, {n} times", ev.count).format(rule=text, n=ev.count)
     elif ev.until:
-        text = _("{rule}, until {date}").format(rule=text, date=ev.until.strftime(_("%B %-d, %Y")))
+        text = _("{rule}, until {date}").format(
+            rule=text, date=ev.until.strftime(date_format(N_("%B %-d, %Y")))
+        )
     if ev.rrule_extra:
         text = _("{rule}, with more rules from another app").format(rule=text)
     return text

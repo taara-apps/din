@@ -5,9 +5,10 @@
 
 from __future__ import annotations
 
+import ctypes
+import ctypes.util
 import functools
 import math
-import subprocess
 from datetime import date, datetime, timedelta
 
 import gi
@@ -19,8 +20,9 @@ gi.require_version("GdkPixbuf", "2.0")
 import cairo
 from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango, PangoCairo
 
+from .dates import date_format
 from .desktop import IN_FLATPAK, PORTAL
-from .i18n import _, ngettext, pgettext
+from .i18n import N_, _, ngettext, pgettext
 
 # -- locale & clock ----------------------------------------------------------
 
@@ -132,17 +134,25 @@ def first_weekday() -> int:
     return locale_first_weekday()
 
 
+# glibc's nl_langinfo items for the week (langinfo.h), as GTK's own calendar reads them.
+_NL_TIME_WEEK_1STDAY = 0x20066  # a date (yyyymmdd) the week counts from: a Sunday or Monday
+_NL_TIME_FIRST_WEEKDAY = 0x20068  # first day of the week, counted from that date (1 = that day)
+
+
 @functools.cache
 def locale_first_weekday() -> int:
-    """First day of the week for the user's locale."""
+    """First day of the week for the user's region (LC_TIME), as a Python weekday.
+    Read from the C library, as GTK does: no command to run, nothing to wait for."""
     try:
-        out = subprocess.run(
-            ["locale", "week-1stday", "first_weekday"], capture_output=True, text=True, timeout=2
-        ).stdout.split()
-        base = datetime.strptime(out[0], "%Y%m%d").date()  # a Sunday in glibc locales
-        return (base + timedelta(days=int(out[1]) - 1)).weekday()
-    except (OSError, ValueError, IndexError, subprocess.SubprocessError):
-        return 0
+        libc = ctypes.CDLL(ctypes.util.find_library("c"))
+        libc.nl_langinfo.restype = ctypes.c_void_p
+        libc.nl_langinfo.argtypes = [ctypes.c_int]
+        origin = (libc.nl_langinfo(_NL_TIME_WEEK_1STDAY) or 0) & 0xFFFFFFFF
+        first = ctypes.c_char.from_address(libc.nl_langinfo(_NL_TIME_FIRST_WEEKDAY)).value[0]
+        base = datetime.strptime(str(origin), "%Y%m%d").date()
+        return (base + timedelta(days=first - 1)).weekday()
+    except (OSError, TypeError, ValueError, IndexError, AttributeError):
+        return 0  # not glibc: Monday, the ISO week
 
 
 def week_start(d: date) -> date:
@@ -493,4 +503,4 @@ def spoken_event(occ) -> str:
 
 def spoken_day(d: date, count: int) -> str:
     events = _("no events") if count == 0 else ngettext("{n} event", "{n} events", count).format(n=count)
-    return f"{d.strftime(_('%A, %B %-d'))}, {events}"
+    return f"{d.strftime(date_format(N_('%A, %B %-d')))}, {events}"

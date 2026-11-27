@@ -31,13 +31,14 @@ from .calendars import (
     new_calendar_dialog,
 )
 from .config import Config
+from .dates import date_format, month_first
 from .dock import Dock
 from .draw import Theme, fmt_date_time, fmt_time, set_first_weekday, spoken_event
 from .editor import CalendarChoice, EventEditor, ask_scope, open_uri, reminder_label
 from .eds import Backend
 from .eventpopover import EventDetails, EventPopover
 from .history import History
-from .i18n import _, ngettext
+from .i18n import N_, _, ngettext
 from .meetings import find_meeting
 from .minicalendar import MiniCalendar
 from .models import Event, Freq, Occurrence, Reply, Scope, Task, overlaps, sort_occurrences
@@ -110,35 +111,24 @@ def relative_day(d: date) -> str:
         return _("Tomorrow")
     if today < d < today + timedelta(days=7):
         return d.strftime("%A")
-    return d.strftime(_("%a, %b %-d"))
+    return d.strftime(date_format(N_("%a, %b %-d")))
 
 
 def describe_occurrence(occ: Occurrence, calendar_name: str = "") -> str:
     """A spoken description for screen readers."""
-    text = f"{spoken_event(occ)}, {occ.start.strftime(_('%A, %B %-d'))}"
+    text = f"{spoken_event(occ)}, {occ.start.strftime(date_format(N_('%A, %B %-d')))}"
     if calendar_name:
         text += ", " + _("{name} calendar").format(name=calendar_name)
     return text
 
 
-def month_first() -> bool:
-    """Does the locale write dates month first (9/30) rather than day first (30/9)?"""
-    import locale
-
-    try:
-        fmt = locale.nl_langinfo(locale.D_FMT)
-    except (AttributeError, ValueError):
-        return True
-    return fmt.find("%m") < fmt.find("%d")
-
-
 def describe_when(start: datetime, end: datetime, all_day: bool) -> str:
-    day = start.strftime(_("%a, %b %-d"))
+    day = start.strftime(date_format(N_("%a, %b %-d")))
     if all_day:
         days = (end.date() - start.date()).days
         if days <= 1:
             return _("{day}, all day").format(day=day)
-        last = (end - timedelta(days=1)).strftime(_("%a, %b %-d"))
+        last = (end - timedelta(days=1)).strftime(date_format(N_("%a, %b %-d")))
         return _("{first} – {last}").format(first=day, last=last)
     same_day = end.date() == start.date() or end == datetime.combine(start.date() + timedelta(days=1), time())
     if same_day:
@@ -623,7 +613,7 @@ class Window(Adw.ApplicationWindow):
         start = datetime.combine(day, time())
         occs = self.backend.occurrences(start, start + timedelta(days=1))
         if not occs:
-            self._announce(_("No events on {day}").format(day=day.strftime(_("%A, %B %-d"))))
+            self._announce(_("No events on {day}").format(day=day.strftime(date_format(N_("%A, %B %-d")))))
             return
         keys = [o.key for o in occs]
         current = keys.index(self.selected.key) if self.selected and self.selected.key in keys else -1
@@ -646,7 +636,7 @@ class Window(Adw.ApplicationWindow):
         start = datetime.combine(day, time())
         count = len(self.backend.occurrences(start, start + timedelta(days=1)))
         events = count_label(count) if count else _("no events")
-        day = target.strftime(_("%A, %B %-d"))
+        day = target.strftime(date_format(N_("%A, %B %-d")))
         if isinstance(target, datetime):
             day = fmt_date_time(day, target)
         return _("{day}, {events}").format(day=day, events=events)
@@ -992,7 +982,7 @@ class Window(Adw.ApplicationWindow):
             return
         day = as_date(self.target)
         start = datetime.combine(day, time())
-        self.day_list_title.set_label(day.strftime(_("%A, %B %-d")))
+        self.day_list_title.set_label(day.strftime(date_format(N_("%A, %B %-d"))))
         self.day_list.remove_all()
         occs = self.backend.occurrences(start, start + timedelta(days=1))
         for occ in occs:
@@ -1036,7 +1026,9 @@ class Window(Adw.ApplicationWindow):
             max_content_height=360,
             width_request=280,
         )
-        title = Gtk.Label(label=day.strftime(_("%A, %B %-d")), xalign=0, css_classes=["heading"])
+        title = Gtk.Label(
+            label=day.strftime(date_format(N_("%A, %B %-d"))), xalign=0, css_classes=["heading"]
+        )
         content = Gtk.Box(
             orientation=Gtk.Orientation.VERTICAL,
             spacing=12,
@@ -1203,7 +1195,7 @@ class Window(Adw.ApplicationWindow):
         results = self.backend.search(text, datetime.now())
         for occ in results:
             cal = self.backend.calendar(occ.event.calendar)
-            when = occ.start.strftime(_("%a, %b %-d, %Y"))
+            when = occ.start.strftime(date_format(N_("%a, %b %-d, %Y")))
             if not occ.is_banner:
                 when = fmt_date_time(when, occ.start)
             parts = (

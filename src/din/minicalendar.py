@@ -13,8 +13,9 @@ from datetime import date, timedelta
 
 from gi.repository import Gtk
 
+from .dates import date_format
 from .draw import is_weekend, row_week_number, week_start
-from .i18n import _
+from .i18n import N_, _
 
 WEEKS = 6  # rows, so the calendar never changes height
 
@@ -146,7 +147,7 @@ class MiniCalendar(Gtk.Box):
         muted = d.month != self._shown.month or is_weekend(d)
         (button.add_css_class if muted else button.remove_css_class)("muted")
         (button.add_css_class if d == today else button.remove_css_class)("today")
-        spoken = d.strftime(_("%A, %B %-d"))
+        spoken = d.strftime(date_format(N_("%A, %B %-d")))
         if d == today:
             spoken = _("Today, {day}").format(day=spoken)
         if has_events:

@@ -10,9 +10,10 @@ from collections.abc import Callable
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from . import ical
+from .dates import date_format
 from .draw import fmt_date_time
 from .eds import Backend, Calendar, ImportPlan
-from .i18n import _, ngettext
+from .i18n import N_, _, ngettext
 from .models import EVENT_COLORS
 from .style import color_css_class
 
@@ -498,7 +499,7 @@ def _ask_import(
     events = ical.parse_calendar(text)[0] if count == 1 else []
     if len(events) == 1:  # one event, like an invitation: say what it is
         ev = ical.event_from_component(events[0], ical.builtin_zone)
-        when = ev.start.strftime(_("%A, %B %-d"))
+        when = ev.start.strftime(date_format(N_("%A, %B %-d")))
         if not ev.all_day:
             when = fmt_date_time(when, ev.start)
         alert = Adw.AlertDialog(

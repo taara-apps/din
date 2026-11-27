@@ -21,6 +21,7 @@ from . import (
     resources,  # noqa: F401  (registers the UI templates)
     weather,
 )
+from .dates import date_format
 from .draw import first_weekday, fmt_time
 from .i18n import N_, _, ngettext
 from .meetings import find_meeting
@@ -82,7 +83,9 @@ class CalendarChoice:
 
 def fmt_date(d: date) -> str:
     """Short enough for narrow screens; the year only when it isn't this year."""
-    return d.strftime(_("%a, %b %-d") if d.year == date.today().year else _("%a, %b %-d, %Y"))
+    return d.strftime(
+        date_format(N_("%a, %b %-d")) if d.year == date.today().year else date_format(N_("%a, %b %-d, %Y"))
+    )
 
 
 def reminder_label(minutes: int) -> str:
