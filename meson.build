@@ -7,7 +7,11 @@ project('din',
   meson_version: '>= 1.0.0',
 )
 
-app_id = 'io.github.taara_apps.Din'
+base_id = 'io.github.taara_apps.Din'
+profile = get_option('profile')
+# Development builds install next to the released app, with their own data.
+app_id = profile == 'development' ? base_id + '.Devel' : base_id
+object_path = '/' + app_id.replace('.', '/')
 gnome = import('gnome')
 i18n = import('i18n')
 python = import('python').find_installation('python3')

@@ -13,6 +13,7 @@ from datetime import date, datetime, time, timedelta
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango
 
 from . import (
+    desktop,
     ical,
     places,
     printing,
@@ -229,6 +230,8 @@ class Window(Adw.ApplicationWindow):
         self._drops: list[Drop] = []  # dragged events waiting for the calendar to save them
 
         self.set_default_size(config["width"], config["height"])
+        if desktop.DEVEL:  # libadwaita's striped header bar, so it's never mistaken for the release
+            self.add_css_class("devel")
         if config["maximized"]:
             self.maximize()
         self._apply_first_weekday()

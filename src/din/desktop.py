@@ -17,7 +17,9 @@ from pathlib import Path
 
 from gi.repository import Gio, GLib
 
-APP_ID = "io.github.taara_apps.Din"
+from . import APP_ID, PROFILE
+
+DEVEL = PROFILE == "development"
 BACKGROUND_OPTION = "background"
 IN_FLATPAK = os.path.exists("/.flatpak-info")
 PORTAL = ("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop")

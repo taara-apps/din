@@ -10,6 +10,11 @@ import sys
 sys.path.insert(1, "@PKGDATADIR@")
 os.environ.setdefault("DIN_LOCALEDIR", "@LOCALEDIR@")
 
+import din  # noqa: E402
+
+din.APP_ID = "@APP_ID@"  # io.github.taara_apps.Din, or ….Devel for development builds
+din.PROFILE = "@PROFILE@"
+
 from din import main  # noqa: E402
 
 sys.exit(main())

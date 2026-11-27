@@ -1,14 +1,14 @@
 [Desktop Entry]
 Name=Din
 Comment=Plan your days
-# Translators: search terms to find this application. Don't translate the semicolons; end with one.
-Keywords=calendar;event;reminder;schedule;agenda;
 Exec=din %U
-MimeType=text/calendar;
-Icon=io.github.taara_apps.Din
+Icon=@APP_ID@
 Terminal=false
 Type=Application
-Categories=GNOME;GTK;Office;Calendar;
+Categories=Office;Calendar;
+# Translators: search terms to find this application. Don't translate the semicolons; end with one.
+Keywords=calendar;events;agenda;schedule;reminder;planner;
 StartupNotify=true
+MimeType=text/calendar;
 DBusActivatable=true
 X-GNOME-UsesNotifications=true

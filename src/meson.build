@@ -20,6 +20,8 @@ launcher = configuration_data()
 launcher.set('PYTHON', python.full_path())
 launcher.set('PKGDATADIR', pkgdatadir)
 launcher.set('LOCALEDIR', localedir)
+launcher.set('APP_ID', app_id)
+launcher.set('PROFILE', profile)
 configure_file(
   input: 'din.in',
   output: 'din',

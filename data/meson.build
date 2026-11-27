@@ -1,8 +1,15 @@
 # SPDX-FileCopyrightText: 2026 Nave Kuhar
 # SPDX-License-Identifier: GPL-3.0-or-later
 
+# The data files are written for the released app ID; development builds get
+# io.github.taara_apps.Din.Devel instead (see the profile option).
+ids = configuration_data()
+ids.set('APP_ID', app_id)
+ids.set('OBJECT_PATH', object_path)
+ids.set('BINDIR', bindir)
+
 desktop_file = i18n.merge_file(
-  input: app_id + '.desktop.in',
+  input: configure_file(input: base_id + '.desktop.in', output: app_id + '.desktop.in', configuration: ids),
   output: app_id + '.desktop',
   type: 'desktop',
   po_dir: '../po',
@@ -11,7 +18,8 @@ desktop_file = i18n.merge_file(
 )
 
 metainfo_file = i18n.merge_file(
-  input: app_id + '.metainfo.xml.in',
+  input: configure_file(input: base_id + '.metainfo.xml.in', output: app_id + '.metainfo.xml.in',
+                        configuration: ids),
   output: app_id + '.metainfo.xml',
   po_dir: '../po',
   install: true,
@@ -19,22 +27,22 @@ metainfo_file = i18n.merge_file(
 )
 
 # Lets GNOME start Din for Activities searches and notification buttons.
-service = configuration_data()
-service.set('APP_ID', app_id)
-service.set('BINDIR', bindir)
 configure_file(
-  input: app_id + '.service.in',
+  input: base_id + '.service.in',
   output: app_id + '.service',
-  configuration: service,
+  configuration: ids,
   install: true,
   install_dir: datadir / 'dbus-1' / 'services',
 )
 
-install_data('../src/din/data/search-provider.ini',
-  rename: app_id + '.search-provider.ini',
+configure_file(
+  input: base_id + '.search-provider.ini.in',
+  output: app_id + '.search-provider.ini',
+  configuration: ids,
+  install: true,
   install_dir: datadir / 'gnome-shell' / 'search-providers',
 )
-install_data(app_id + '.gschema.xml',
+install_data(base_id + '.gschema.xml',
   install_dir: datadir / 'glib-2.0' / 'schemas',
 )
 install_data('../src/din/data/icon.svg',

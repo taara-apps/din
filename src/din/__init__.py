@@ -4,6 +4,9 @@
 """Din: plan your days. A Taara app for GNOME."""
 
 VERSION = "0.6.0"
+# Set by the installed launcher (src/din.in); these are the values when run from source.
+APP_ID = "io.github.taara_apps.Din"
+PROFILE = "default"  # or "development"
 WEBSITE = "https://taara-apps.github.io/din/"
 ISSUE_URL = "https://github.com/taara-apps/din/issues"
 
@@ -17,4 +20,4 @@ def main() -> int:
     return run()
 
 
-__all__ = ["ISSUE_URL", "VERSION", "WEBSITE", "main"]
+__all__ = ["APP_ID", "ISSUE_URL", "PROFILE", "VERSION", "WEBSITE", "main"]

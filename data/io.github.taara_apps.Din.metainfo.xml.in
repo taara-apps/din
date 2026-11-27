@@ -2,29 +2,42 @@
 <!-- SPDX-FileCopyrightText: 2026 Nave Kuhar -->
 <!-- SPDX-License-Identifier: CC0-1.0 -->
 <component type="desktop-application">
-  <id>io.github.taara_apps.Din</id>
+  <id>@APP_ID@</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-or-later</project_license>
   <name>Din</name>
   <summary>Plan your days</summary>
-  <description>
-    <p>Din is a calendar for GNOME. It shows the calendars you already have, from this computer or from accounts in Settings, such as Google, Microsoft 365, Nextcloud, iCloud or any CalDAV server. Your events stay on your computer and with the accounts you chose.</p>
-    <ul>
-      <li>Day, week, month, year and agenda views</li>
-      <li>Repeating events, several reminders per event, and snooze</li>
-      <li>Tasks next to your events</li>
-      <li>Quick add: type “Lunch with Sam tomorrow 1pm”</li>
-      <li>The forecast and opening hours for the places you go</li>
-      <li>Printing as a calendar, a checklist, or both</li>
-    </ul>
-  </description>
   <developer id="io.github.taara_apps">
     <name translate="no">Taara</name>
   </developer>
+  <description>
+    <p>Din keeps your calendars on your computer as standard iCalendar files, so they work with every other calendar app. See your month, week or upcoming agenda at a glance, set events that repeat, and get a reminder before they start.</p>
+    <ul>
+      <li>Day, week, month and agenda views, and a year view if you want one</li>
+      <li>Repeating events, reminders and snooze</li>
+      <li>Calendars from your online accounts in GNOME Settings, such as Google, Microsoft 365, Nextcloud or any CalDAV server</li>
+      <li>Tasks next to your events</li>
+      <li>Quick add: type “Lunch with Sam tomorrow 1pm”</li>
+      <li>If you turn it on: the forecast and opening hours for the places you go</li>
+      <li>Printing as a calendar, a checklist, or both</li>
+    </ul>
+  </description>
+  <branding>
+    <color type="primary" scheme_preference="light">#f0e2f5</color>
+    <color type="primary" scheme_preference="dark">#2e1a38</color>
+  </branding>
+  <keywords>
+    <keyword>calendar</keyword>
+    <keyword>events</keyword>
+    <keyword>agenda</keyword>
+    <keyword>schedule</keyword>
+    <keyword>reminder</keyword>
+  </keywords>
   <url type="homepage">https://taara-apps.github.io/din/</url>
   <url type="bugtracker">https://github.com/taara-apps/din/issues</url>
   <url type="vcs-browser">https://github.com/taara-apps/din</url>
-  <launchable type="desktop-id">io.github.taara_apps.Din.desktop</launchable>
+  <url type="donation">https://ko-fi.com/taaraapps</url>
+  <launchable type="desktop-id">@APP_ID@.desktop</launchable>
   <provides>
     <binary>din</binary>
   </provides>
@@ -37,10 +50,6 @@
     <control>pointing</control>
     <control>touch</control>
   </supports>
-  <branding>
-    <color type="primary" scheme_preference="light">#fcf3cf</color>
-    <color type="primary" scheme_preference="dark">#241f31</color>
-  </branding>
   <translation type="gettext">din</translation>
   <releases>
     <release version="0.6.0" date="2026-09-27">
