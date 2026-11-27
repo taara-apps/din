@@ -18,3 +18,9 @@ System notifications, such as Din's event reminders. API: `GNotification` sent w
 ## The consumer provides
 
 Title, body, the default action and up to two button actions.
+
+## Tokens
+
+`popover-bg` · `radius-dialog` · `separator`
+
+In apps, libadwaita draws this component and these values come from the theme. The tokens drive the mockups, custom-drawn widgets and the website, and say which theme value each part uses.

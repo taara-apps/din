@@ -40,7 +40,7 @@ The identity is three colours: **night** `#241f31`, **star** `#f6d32d` and **emb
 
 Star is a fill colour, not a text colour. It only goes on night or sky. Text on star is always night.
 
-Surfaces (`surface-100` to `surface-300`), `ink` and `ink-muted` mirror Adwaita's light and dark styles so the website looks like the apps. `dusk` mirrors the default Adwaita blue and is the website's interactive colour.
+Everything else is a semantic role (`bg-window`, `bg-view`, `label`, `label-secondary`, `separator`, `accent-bg` and so on) that mirrors Adwaita's light and dark styles, and each component has its own tokens on top. See the Tokens section for the three layers.
 
 ### Inside a libadwaita app
 
@@ -63,7 +63,7 @@ The Interface styles mirror libadwaita's style classes (`.title-1` to `.title-4`
 
 Spacing runs on GNOME's 6px rhythm: `space-1` 6px through `space-8` 48px. `space-2` (12px) is the default widget margin.
 
-Radii follow libadwaita: `radius-sm` 6px for buttons and entries, `radius-md` 12px for cards and boxed lists, `radius-lg` 18px for website panels. Circles (`radius-pill`) are the brand's signature shape; squares with sharp corners are not used.
+Radii follow libadwaita: `radius-button` 6px for buttons and entries, `radius-card` 12px for cards, boxed lists and popovers, `radius-dialog` 18px for dialogs and sheets. Circles (`radius-pill`) are the brand's signature shape; squares with sharp corners are not used. Every component has its own size, radius and spacing tokens; see each component card.
 
 ## App icons
 
@@ -90,6 +90,7 @@ App IDs use reverse DNS. Without a domain, use a GitHub organisation: `io.github
 | Raag | Play your music | `raag-icon.svg` | First app, in development |
 | Yaad | Keep your photos close | `yaad-icon.svg` | Planned |
 | Din | Plan your days | `din-icon.svg` | Planned |
+| Panna | Write, sketch and plan in one place | `panna-icon.svg` | Planned |
 
 **Raag** (राग) is the melodic framework of Indian classical music. Its icon is two beamed notes whose heads are a star and an ember star, on a Dark 3 body with the rising star in the corner.
 
@@ -97,10 +98,12 @@ App IDs use reverse DNS. Without a domain, use a GitHub organisation: `io.github
 
 **Din** (दिन) means day in Hindi and Urdu. Its icon is a month page whose days are small grey stars, with today marked as a gold star on a night disc, on a Purple 3 body with the rising star in the corner. App ID: `io.github.taara_apps.Din`.
 
+**Panna** (पन्ना) means page in Hindi and Urdu. Its icon is a page holding a heading, text lines, a small table and an ember hand-drawn mark, on a Green 5 body with the rising star in the corner. App ID: `io.github.taara_apps.Panna`.
+
 ## Voice
 
 Write like a calm, helpful neighbour: short sentences, plain words, no exclamation marks, no jargon a non-developer wouldn't know.
 
 Follow the HIG's capitalisation: header capitalisation for window titles, buttons and menu items ("Open File"); sentence case for labels, descriptions and toasts ("Note moved to trash"). End a button or menu label with an ellipsis only when it opens a dialog that needs more input ("Export…").
 
-Good: "Your notes stay on this computer." Avoid: "Supercharge your productivity with next-level smart notes!"
+Good: "Your notes stay on this computer." Avoid: "Supercharge your productivity with AI-powered notes!"

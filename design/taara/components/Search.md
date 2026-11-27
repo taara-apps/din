@@ -15,3 +15,9 @@ Searching inside an app: the bar, grouped results and the no-results state. Widg
 ## The consumer provides
 
 What to search and how to group the results.
+
+## Tokens
+
+`entry-bg` · `entry-height` · `radius-button` · `focus-ring` · `link` · `card-bg` · `clamp-width`
+
+In apps, libadwaita draws this component and these values come from the theme. The tokens drive the mockups, custom-drawn widgets and the website, and say which theme value each part uses.

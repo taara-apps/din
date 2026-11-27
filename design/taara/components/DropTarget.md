@@ -13,3 +13,9 @@ What the window shows while someone drags files onto it. Widget: `GtkDropTarget`
 ## The consumer provides
 
 The accepted types, the overlay text and what happens on drop.
+
+## Tokens
+
+`accent-bg` · `accent-text` · `radius-card` · `bg-window`
+
+In apps, libadwaita draws this component and these values come from the theme. The tokens drive the mockups, custom-drawn widgets and the website, and say which theme value each part uses.

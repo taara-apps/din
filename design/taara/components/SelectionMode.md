@@ -22,3 +22,9 @@ Choosing several items to act on them together. Built from the grid or list's ow
 ## The consumer provides
 
 The actions and what they do with the selected items.
+
+## Tokens
+
+`accent-bg` · `on-accent` · `button-destructive-bg` · `gap-photo`
+
+In apps, libadwaita draws this component and these values come from the theme. The tokens drive the mockups, custom-drawn widgets and the website, and say which theme value each part uses.

@@ -18,3 +18,9 @@ Number, Title, Artist, Album (wide windows only), Time, and a flat menu button t
 ## The consumer provides
 
 The song model and which song is playing.
+
+## Tokens
+
+`label-secondary` · `link` · `menu-item-hover` · `radius-button` · `row-min-height`
+
+In apps, libadwaita draws this component and these values come from the theme. The tokens drive the mockups, custom-drawn widgets and the website, and say which theme value each part uses.

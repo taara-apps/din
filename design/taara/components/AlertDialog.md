@@ -18,3 +18,9 @@ A question that needs an answer before something that can't be undone. Widget: `
 ## The consumer provides
 
 Heading, body, responses and what each response does.
+
+## Tokens
+
+`dialog-bg` · `scrim` · `radius-dialog` · `alert-width` · `padding-dialog` · `button-height-dialog` · `button-destructive-bg` · `shadow-dialog`
+
+In apps, libadwaita draws this component and these values come from the theme. The tokens drive the mockups, custom-drawn widgets and the website, and say which theme value each part uses.

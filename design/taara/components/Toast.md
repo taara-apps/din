@@ -13,3 +13,9 @@ Short confirmations at the bottom of the window, with Undo when it makes sense. 
 ## The consumer provides
 
 The message and, if any, the button label and action.
+
+## Tokens
+
+`toast-bg` · `toast-fg` · `radius-toast` · `duration-normal` · `ease-emphasized`
+
+In apps, libadwaita draws this component and these values come from the theme. The tokens drive the mockups, custom-drawn widgets and the website, and say which theme value each part uses.

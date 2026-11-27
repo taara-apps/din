@@ -21,3 +21,9 @@ Left and Right for previous and next, Ctrl+scroll or pinch to zoom, double-click
 ## The consumer provides
 
 The photo list and the current position in it.
+
+## Tokens
+
+`osd-bg` · `on-osd` · `bg-window` · `duration-normal`
+
+In apps, libadwaita draws this component and these values come from the theme. The tokens drive the mockups, custom-drawn widgets and the website, and say which theme value each part uses.

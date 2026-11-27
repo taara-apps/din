@@ -25,3 +25,9 @@ Rows of settings or details in a rounded card, the main way Taara apps show form
 ## The consumer provides
 
 Row titles, subtitles, and the state or action behind each row.
+
+## Tokens
+
+`card-bg` · `card-border` · `radius-card` · `row-min-height` · `padding-row-x` · `padding-row-y` · `row-subtitle` · `switch-track` · `switch-track-on` · `switch-knob` · `switch-knob-on` · `switch-width` · `switch-height` · `gap-group` · `clamp-width`
+
+In apps, libadwaita draws this component and these values come from the theme. The tokens drive the mockups, custom-drawn widgets and the website, and say which theme value each part uses.

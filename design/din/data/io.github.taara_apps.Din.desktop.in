@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=Din
+Comment=Plan your days
+Icon=io.github.taara_apps.Din
+Exec=din %U
+Terminal=false
+Type=Application
+Categories=Office;Calendar;
+Keywords=calendar;events;agenda;schedule;reminder;planner;
+StartupNotify=true
+MimeType=text/calendar;

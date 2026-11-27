@@ -23,3 +23,9 @@ Don't put actions (Add Playlist) as rows inside the list; put an add button in t
 ## The consumer provides
 
 The sections, the rows with symbolic icons, and the page each row opens.
+
+## Tokens
+
+`sidebar-bg` · `sidebar-row-selected-bg` · `sidebar-width` · `sidebar-width-min` · `sidebar-width-max` · `icon-size`
+
+In apps, libadwaita draws this component and these values come from the theme. The tokens drive the mockups, custom-drawn widgets and the website, and say which theme value each part uses.

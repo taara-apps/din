@@ -10,7 +10,7 @@ Sidebar toggle and a Today button on the left; a round `AdwToggleGroup` (see Tog
 
 - Seven columns starting on the locale's first day of the week. Weekday names abbreviated, small, bold and muted.
 - Days outside the month are muted. Today's number sits in an accent-coloured circle; this is the only use of the accent in the grid.
-- Events are chips: a 3px bar in the calendar's colour, the title (and start time for timed events) in ink on a neutral fill. Never coloured text.
+- Events are chips: a 3px bar in the calendar's colour, the title (and start time for timed events) in the `label` colour on the neutral fill (`chip-bg`). Never coloured text.
 - When a day overflows, the last line becomes "+N more", which opens a popover with that day's events.
 - Click a day to select it; double-click or Enter creates an event on it (FormDialog).
 
@@ -28,3 +28,9 @@ Hours down the left in muted tabular figures, one column per day, events as bloc
 ## The consumer provides
 
 The events, their calendars' colours and the selected date.
+
+## Tokens
+
+`calendar-today-bg` · `calendar-today-fg` · `chip-bg` · `radius-chip` · `separator` · `month-cell-min-height` · `label-secondary`
+
+In apps, libadwaita draws this component and these values come from the theme. The tokens drive the mockups, custom-drawn widgets and the website, and say which theme value each part uses.

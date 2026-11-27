@@ -19,3 +19,9 @@ Full-page messages for empty, first-run, no-results and error states. Widget: `A
 ## The consumer provides
 
 Icon name, title, description and the optional action.
+
+## Tokens
+
+`status-icon-size` · `opacity-dim` · `label-secondary` · `button-height-pill` · `padding-pill-x`
+
+In apps, libadwaita draws this component and these values come from the theme. The tokens drive the mockups, custom-drawn widgets and the website, and say which theme value each part uses.

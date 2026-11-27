@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.taara_apps.Din</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>Din</name>
+  <summary>Plan your days</summary>
+  <developer id="io.github.taara_apps">
+    <name>Taara</name>
+  </developer>
+  <description>
+    <p>Din keeps your calendars on your computer as standard iCalendar files, so they work with every other calendar app. See your month, week or upcoming agenda at a glance, set events that repeat, and get a reminder before they start.</p>
+  </description>
+  <launchable type="desktop-id">io.github.taara_apps.Din.desktop</launchable>
+  <branding>
+    <color type="primary" scheme_preference="light">#f0e2f5</color>
+    <color type="primary" scheme_preference="dark">#2e1a38</color>
+  </branding>
+  <keywords>
+    <keyword>calendar</keyword>
+    <keyword>events</keyword>
+    <keyword>agenda</keyword>
+    <keyword>schedule</keyword>
+    <keyword>reminder</keyword>
+  </keywords>
+  <url type="homepage">https://github.com/taara-apps/din</url>
+  <url type="bugtracker">https://github.com/taara-apps/din/issues</url>
+  <url type="donation">https://ko-fi.com/taaraapps</url>
+  <content_rating type="oars-1.1"/>
+  <requires>
+    <display_length compare="ge">360</display_length>
+  </requires>
+  <supports>
+    <control>keyboard</control>
+    <control>pointing</control>
+    <control>touch</control>
+  </supports>
+  <!-- Add <screenshots> and <releases> before submitting to Flathub. -->
+</component>

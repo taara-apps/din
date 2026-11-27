@@ -12,3 +12,9 @@ The list of keyboard shortcuts, opened from the primary menu or Ctrl+?. Widget: 
 ## The consumer provides
 
 The `.ui` file with sections, titles and accelerators.
+
+## Tokens
+
+`dialog-bg` · `radius-dialog` · `dialog-width` · `card-bg` · `separator`
+
+In apps, libadwaita draws this component and these values come from the theme. The tokens drive the mockups, custom-drawn widgets and the website, and say which theme value each part uses.

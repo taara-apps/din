@@ -20,3 +20,9 @@ Creating or editing one thing, like an event in Din or a playlist in Raag. Widge
 ## The consumer provides
 
 The fields, the validation rule and what Add or Done does.
+
+## Tokens
+
+`dialog-bg` · `radius-dialog` · `dialog-width` · `padding-dialog` · `card-bg` · `row-min-height` · `button-suggested-bg` · `entry-bg`
+
+In apps, libadwaita draws this component and these values come from the theme. The tokens drive the mockups, custom-drawn widgets and the website, and say which theme value each part uses.

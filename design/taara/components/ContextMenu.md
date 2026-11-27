@@ -21,3 +21,9 @@ The menu that opens on right-click or long press, in the same order in every app
 ## The consumer provides
 
 The menu model and the actions it calls.
+
+## Tokens
+
+`popover-bg` · `menu-item-hover` · `radius-card` · `popover-width` · `shadow-popover` · `error` · `separator`
+
+In apps, libadwaita draws this component and these values come from the theme. The tokens drive the mockups, custom-drawn widgets and the website, and say which theme value each part uses.

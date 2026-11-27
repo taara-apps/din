@@ -16,3 +16,9 @@ Something stays wrong or unusual until the person does something: the music fold
 ## The consumer provides
 
 The title, the button label and its action, and when to reveal it.
+
+## Tokens
+
+`banner-bg` · `label` · `button-bg`
+
+In apps, libadwaita draws this component and these values come from the theme. The tokens drive the mockups, custom-drawn widgets and the website, and say which theme value each part uses.

@@ -18,3 +18,9 @@ Library: Music Folder, Watch for New Files. Playback: Gapless Playback, Volume L
 ## The consumer provides
 
 The pages, groups and rows, bound to GSettings keys.
+
+## Tokens
+
+`dialog-bg` · `scrim` · `radius-dialog` · `dialog-width` · `padding-dialog` · `gap-group` · `card-bg` · `card-border` · `row-min-height`
+
+In apps, libadwaita draws this component and these values come from the theme. The tokens drive the mockups, custom-drawn widgets and the website, and say which theme value each part uses.

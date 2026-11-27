@@ -21,3 +21,9 @@ Showing that something is happening, without stopping the person. Widgets: `AdwS
 ## The consumer provides
 
 The task's name, its count or fraction, and how to stop it.
+
+## Tokens
+
+`progress-track` · `progress-fill` · `label-secondary`
+
+In apps, libadwaita draws this component and these values come from the theme. The tokens drive the mockups, custom-drawn widgets and the website, and say which theme value each part uses.

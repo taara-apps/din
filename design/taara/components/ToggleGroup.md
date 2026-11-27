@@ -13,7 +13,7 @@ Taara's switch: a round segmented control for views, sections and filters. Widge
 
 ## Look
 
-A pill-shaped track in the neutral fill with a hairline border; the selected option is a raised pill (`surface-raised` in mockups) with ink text, the others muted. No accent colour: the selection is shown by the raised pill, so it stays calm next to the one blue button.
+A pill-shaped track in the neutral fill with a hairline border; the selected option is a raised pill (`toggle-selected`) with `label` text, the others in `label-secondary`. No accent colour: the selection is shown by the raised pill, so it stays calm next to the one blue button.
 
 ## Rules
 
@@ -26,3 +26,9 @@ A pill-shaped track in the neutral fill with a hairline border; the selected opt
 ## The consumer provides
 
 The options (name, label, optional icon) and what happens when the active one changes.
+
+## Tokens
+
+`toggle-track` · `toggle-selected` · `toggle-fg` · `toggle-selected-fg` · `button-height` · `toggle-height-compact` · `radius-toast` · `shadow-raised` · `duration-fast`
+
+In apps, libadwaita draws this component and these values come from the theme. The tokens drive the mockups, custom-drawn widgets and the website, and say which theme value each part uses.

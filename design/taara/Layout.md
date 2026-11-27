@@ -13,7 +13,7 @@ AdwApplicationWindow
       └─ bottom bar (optional)   AdwViewSwitcherBar when narrow, or the NowPlayingBar
 ```
 
-The component cards show each part, grouped as Structure (AppWindow, HeaderBar, Sidebar, ViewSwitcher, NowPlayingBar), Content (BoxedList, MediaGrid, TrackList, DetailHeader, Search, PhotoViewer, CalendarView, StatusPage), Actions (Buttons, ToggleGroup, ContextMenu, SelectionMode), Feedback (Toast, Banner, Progress, Reminder, DropTarget) and Dialogs (AlertDialog, FormDialog, PreferencesDialog, ShortcutsDialog, AboutDialog).
+The component cards show each part, grouped as Structure (AppWindow, HeaderBar, Sidebar, ViewSwitcher, NowPlayingBar), Content (BoxedList, MediaGrid, TrackList, DetailHeader, Search, PhotoViewer, CalendarView, StatusPage), Actions (Buttons, ToggleGroup, ContextMenu, SelectionMode), Feedback (Toast, Banner, Progress, Reminder, DropTarget) Dialogs (AlertDialog, FormDialog, PreferencesDialog, ShortcutsDialog, AboutDialog), Panna's own (NotesLayout, FolderTree, NoteList, NoteEditor, FormatMenu, NoteBlocks, LinksPanel, SketchCanvas, QuickOpen; see the Panna section) Din's own (DinLayout, CalendarList, WeekView, AgendaView, EventPopover, DateTimePicker, RepeatEditor, CalendarSources; see the Din section) and Raag's own (RaagLayout, FullPlayer, QueuePanel, ArtistPage, PlaylistPicker, TagEditor, LibrarySources; see the Raag section).
 
 ## Where things always go
 
@@ -21,6 +21,7 @@ The component cards show each part, grouped as Structure (AppWindow, HeaderBar, 
 | --- | --- | --- |
 | App settings | Primary menu → Preferences (Ctrl+,) | AdwPreferencesDialog |
 | Keyboard shortcuts | Primary menu → Keyboard Shortcuts (Ctrl+?) | AdwShortcutsDialog |
+| Donate | Primary menu → Donate to Taara (just above About) | GtkUriLauncher, opens `https://ko-fi.com/taaraapps` |
 | About and credits | Primary menu → About *App* (last item) | AdwAboutDialog |
 | Primary menu | Rightmost button of the content header bar | GtkMenuButton, `primary` |
 | Search | Button left of the primary menu, reveals a search bar (Ctrl+F) | GtkSearchBar + GtkSearchEntry |
@@ -86,4 +87,4 @@ The component cards show each part, grouped as Structure (AppWindow, HeaderBar, 
 - Every switch between views, sections or filters is a round toggle group.
 - Undo instead of "Are you sure?" whenever the action can be undone.
 - Every icon-only button has a tooltip.
-- `components/bundle.css` only draws the mockups on these cards and on the website. Apps never load it: they use the real widgets.
+- `components/bundle.css` only draws the mockups on these cards and on the website, using the component tokens. Apps never load it: they use the real widgets.

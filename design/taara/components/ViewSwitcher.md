@@ -21,3 +21,9 @@ Two to five fixed sections that are equally important, like Yaad's Photos, Album
 ## The consumer provides
 
 The pages, each with a name, title and icon.
+
+## Tokens
+
+`toggle-track` · `toggle-selected` · `toggle-fg` · `toggle-selected-fg` · `toggle-height-compact` · `radius-toast` · `shadow-raised`
+
+In apps, libadwaita draws this component and these values come from the theme. The tokens drive the mockups, custom-drawn widgets and the website, and say which theme value each part uses.

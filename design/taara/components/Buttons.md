@@ -22,3 +22,9 @@ Button styles and when to use each. Widget: `GtkButton` with libadwaita style cl
 ## The consumer provides
 
 The label or icon, the tooltip, and the action.
+
+## Tokens
+
+`button-bg` · `button-fg` · `button-suggested-bg` · `button-suggested-fg` · `button-destructive-bg` · `button-destructive-fg` · `button-height` · `button-height-pill` · `control-min-width` · `padding-button-x` · `padding-pill-x` · `radius-button` · `radius-pill` · `focus-ring`
+
+In apps, libadwaita draws this component and these values come from the theme. The tokens drive the mockups, custom-drawn widgets and the website, and say which theme value each part uses.
