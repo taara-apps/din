@@ -27,7 +27,6 @@ from ..draw import (
     landing,
     line_height,
     spoken_day,
-    spoken_event,
     symbolic_icon,
     text,
     text_width,
@@ -560,7 +559,7 @@ class _Header(Canvas):
                 (
                     ngettext("{n} all-day event", "{n} all-day events", len(banners)).format(n=len(banners)),
                     (0, m.name_h, w, h - m.name_h),
-                    [f"{spoken_event(o)}, {o.start:%A}" for o in banners],
+                    [self.host.spoken_event(o) for o in banners],
                 )
             ]
         )

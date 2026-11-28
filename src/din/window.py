@@ -115,11 +115,8 @@ def relative_day(d: date) -> str:
 
 
 def describe_occurrence(occ: Occurrence, calendar_name: str = "") -> str:
-    """A spoken description for screen readers."""
-    text = f"{spoken_event(occ)}, {occ.start.strftime(date_format(N_('%A, %B %-d')))}"
-    if calendar_name:
-        text += ", " + _("{name} calendar").format(name=calendar_name)
-    return text
+    """What's announced when an event is selected: as in the grids, with the full date."""
+    return spoken_event(occ, calendar_name, date_format(N_("%A, %B %-d")))
 
 
 def describe_when(start: datetime, end: datetime, all_day: bool) -> str:
@@ -277,6 +274,9 @@ class Window(Adw.ApplicationWindow):
         long_press = Gtk.GestureLongPress(touch_only=True)
         long_press.connect("pressed", lambda _g, x, y: self._calendar_menu(x, y))
         self.calendar_list.add_controller(long_press)
+        menu_key = Gtk.EventControllerKey()
+        menu_key.connect("key-pressed", self._on_calendar_list_key)
+        self.calendar_list.add_controller(menu_key)
         self.new_calendar_button.connect("clicked", lambda _b: new_calendar_dialog(self.backend, self))
         self.calendar_list.connect("row-activated", self._on_calendar_row_activated)
         self.day_list.connect("row-activated", self._on_day_row_activated)
@@ -908,6 +908,17 @@ class Window(Adw.ApplicationWindow):
         popover.connect("closed", lambda p: GLib.idle_add(_unparent, p))
         popover.popup()
 
+    def _on_calendar_list_key(self, _controller, keyval, _code, state) -> bool:
+        """The Menu key or Shift+F10 on a calendar opens its menu, as a right-click does."""
+        if keyval == Gdk.KEY_Menu or (keyval == Gdk.KEY_F10 and state & Gdk.ModifierType.SHIFT_MASK):
+            row = self.calendar_list.get_focus_child()
+            if row is not None:
+                ok, bounds = row.compute_bounds(self.calendar_list)
+                if ok:
+                    self._calendar_menu(24, bounds.get_y() + bounds.get_height() / 2)
+                    return True
+        return False
+
     def _calendar_action(self, name: str, uid: str) -> None:
         cal = self.backend.calendar(uid)
         if cal is None:
@@ -1072,7 +1083,8 @@ class Window(Adw.ApplicationWindow):
         except KeyError:
             pass
         warning = self.place_warning(occ)
-        spoken = spoken_event(occ)
+        cal = self.backend.calendar(occ.event.calendar)
+        spoken = spoken_event(occ, cal.name if cal else "")
         text = _("{event}. {warning}").format(event=spoken, warning=warning) if warning else spoken
         self._spoken[occ.key] = text
         return text

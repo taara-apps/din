@@ -486,14 +486,22 @@ def focus_ring(cr, x, y, w, h, pal: Palette):
     stroke_rect(cr, x + 1, y + 1, w - 2, h - 2, pal.accent_bg, 6, 2)
 
 
-def spoken_event(occ) -> str:
-    """How a screen reader reads an event: "Lunch, 12:30 PM to 1:30 PM, Café Luna"."""
-    when = (
-        _("all day")
-        if occ.is_banner
-        else _("{start} to {end}").format(start=fmt_time(occ.start), end=fmt_time(occ.end))
-    )
+def spoken_event(occ, calendar: str = "", day_format: str = "%A") -> str:
+    """How a screen reader reads an event: its title, day, time and calendar, as
+    WeekView has it ("Standup, Monday 9:00 to 9:30, Work"), then where it is and
+    whether it repeats. day_format: how the day is said (the weekday, by default)."""
+    day = occ.start.strftime(day_format)
+    if occ.is_banner:
+        last = (occ.end - timedelta(microseconds=1)).date()
+        if last > occ.start.date():
+            when = _("{first} to {last}, all day").format(first=day, last=last.strftime(day_format))
+        else:
+            when = _("{day}, all day").format(day=day)
+    else:
+        when = _("{day} {start} to {end}").format(day=day, start=fmt_time(occ.start), end=fmt_time(occ.end))
     parts = [occ.event.title, when]
+    if calendar:
+        parts.append(calendar)
     if occ.event.location:
         parts.append(occ.event.location)
     if occ.is_instance:

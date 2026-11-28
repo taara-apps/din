@@ -6,13 +6,13 @@
     <child>
       <object class="AdwShortcutsSection">
         <property name="title" translatable="yes">General</property>
-        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Show keyboard shortcuts</property><property name="accelerator">&lt;Control&gt;question</property></object></child>
+        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Keyboard Shortcuts</property><property name="accelerator">&lt;Control&gt;question</property></object></child>
         <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Preferences</property><property name="accelerator">&lt;Control&gt;comma</property></object></child>
-        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Show or hide the sidebar</property><property name="accelerator">F9</property></object></child>
-        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Open main menu</property><property name="accelerator">F10</property></object></child>
-        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Close window</property><property name="accelerator">&lt;Control&gt;w</property></object></child>
+        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Show or Hide the Sidebar</property><property name="accelerator">F9</property></object></child>
+        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Main Menu</property><property name="accelerator">F10</property></object></child>
+        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Close Window</property><property name="accelerator">&lt;Control&gt;w</property></object></child>
         <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Search</property><property name="accelerator">&lt;Control&gt;f</property></object></child>
-        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Refresh online calendars</property><property name="accelerator">&lt;Control&gt;r</property></object></child>
+        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Refresh</property><property name="accelerator">&lt;Control&gt;r</property></object></child>
         <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Print</property><property name="accelerator">&lt;Control&gt;p</property></object></child>
         <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Quit</property><property name="accelerator">&lt;Control&gt;q</property></object></child>
       </object>
@@ -20,36 +20,37 @@
     <child>
       <object class="AdwShortcutsSection">
         <property name="title" translatable="yes">Navigation</property>
-        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Go to today</property><property name="accelerator">t &lt;Control&gt;t</property></object></child>
-        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Go to date</property><property name="accelerator">&lt;Control&gt;g</property></object></child>
-        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Previous period</property><property name="accelerator">Page_Up &lt;Alt&gt;Left</property></object></child>
-        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Next period</property><property name="accelerator">Page_Down &lt;Alt&gt;Right</property></object></child>
-        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Day view</property><property name="accelerator">&lt;Control&gt;1</property></object></child>
-        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Week view</property><property name="accelerator">&lt;Control&gt;2</property></object></child>
-        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Month view</property><property name="accelerator">&lt;Control&gt;3</property></object></child>
-        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Year view</property><property name="accelerator">&lt;Control&gt;4</property></object></child>
-        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Agenda view</property><property name="accelerator">&lt;Control&gt;5</property></object></child>
-        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Move between days or times</property><property name="accelerator">Left Right Up Down</property></object></child>
-        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Select next or previous event</property><property name="accelerator">space &lt;Shift&gt;space</property></object></child>
-        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Zoom in on the hours</property><property name="accelerator">&lt;Control&gt;plus</property><property name="subtitle" translatable="yes">Day and week views; or pinch, or Ctrl+scroll</property></object></child>
-        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Zoom out</property><property name="accelerator">&lt;Control&gt;minus</property></object></child>
-        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Reset zoom</property><property name="accelerator">&lt;Control&gt;0</property></object></child>
+        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Go to Today</property><property name="accelerator">t &lt;Control&gt;t</property></object></child>
+        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Go to Date</property><property name="accelerator">&lt;Control&gt;g</property></object></child>
+        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Previous</property><property name="accelerator">Page_Up &lt;Alt&gt;Left</property></object></child>
+        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Next</property><property name="accelerator">Page_Down &lt;Alt&gt;Right</property></object></child>
+        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Day View</property><property name="accelerator">&lt;Control&gt;1</property></object></child>
+        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Week View</property><property name="accelerator">&lt;Control&gt;2</property></object></child>
+        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Month View</property><property name="accelerator">&lt;Control&gt;3</property></object></child>
+        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Year View</property><property name="subtitle" translatable="yes">When it’s turned on in Preferences</property><property name="accelerator">&lt;Control&gt;4</property></object></child>
+        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Agenda View</property><property name="accelerator">&lt;Control&gt;5</property></object></child>
+        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Move Between Days or Times</property><property name="accelerator">Left Right Up Down</property></object></child>
+        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Select Next or Previous Event</property><property name="accelerator">space &lt;Shift&gt;space</property></object></child>
+        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Zoom In</property><property name="accelerator">&lt;Control&gt;plus</property><property name="subtitle" translatable="yes">On the hours, in the day and week views; or pinch, or Ctrl+scroll</property></object></child>
+        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Zoom Out</property><property name="accelerator">&lt;Control&gt;minus</property></object></child>
+        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Reset Zoom</property><property name="accelerator">&lt;Control&gt;0</property></object></child>
       </object>
     </child>
     <child>
       <object class="AdwShortcutsSection">
         <property name="title" translatable="yes">Events</property>
-        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">New event</property><property name="accelerator">&lt;Control&gt;n</property></object></child>
-        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Open selected event, or create one</property><property name="accelerator">Return</property></object></child>
-        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Select more events</property><property name="accelerator">Control_L</property><property name="subtitle" translatable="yes">Hold while clicking events</property></object></child>
-        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Select all visible events</property><property name="accelerator">&lt;Control&gt;a</property></object></child>
-        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Clear selection</property><property name="accelerator">Escape</property></object></child>
+        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">New Event</property><property name="accelerator">&lt;Control&gt;n</property></object></child>
+        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Open Event</property><property name="subtitle" translatable="yes">Or create one on the selected day</property><property name="accelerator">Return</property></object></child>
+        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Select More Events</property><property name="accelerator">Control_L</property><property name="subtitle" translatable="yes">Hold while clicking events</property></object></child>
+        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Select All</property><property name="accelerator">&lt;Control&gt;a</property></object></child>
+        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Clear Selection</property><property name="accelerator">Escape</property></object></child>
         <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Copy</property><property name="accelerator">&lt;Control&gt;c</property></object></child>
         <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Cut</property><property name="accelerator">&lt;Control&gt;x</property></object></child>
         <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Paste</property><property name="accelerator">&lt;Control&gt;v</property></object></child>
         <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Duplicate</property><property name="accelerator">&lt;Control&gt;d</property></object></child>
-        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Duplicate by dragging</property><property name="accelerator">Control_L</property><property name="subtitle" translatable="yes">Hold while dropping an event</property></object></child>
-        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Delete</property><property name="accelerator">Delete</property></object></child>
+        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Duplicate by Dragging</property><property name="accelerator">Control_L</property><property name="subtitle" translatable="yes">Hold while dropping an event</property></object></child>
+        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Event Menu</property><property name="subtitle" translatable="yes">Or the Menu key; on a calendar in the sidebar, its menu</property><property name="accelerator">&lt;Shift&gt;F10</property></object></child>
+        <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Delete Event</property><property name="accelerator">Delete</property></object></child>
         <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Undo</property><property name="accelerator">&lt;Control&gt;z</property></object></child>
         <child><object class="AdwShortcutsItem"><property name="title" translatable="yes">Redo</property><property name="accelerator">&lt;Shift&gt;&lt;Control&gt;z</property></object></child>
       </object>

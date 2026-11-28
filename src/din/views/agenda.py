@@ -225,7 +225,22 @@ class AgendaView(Gtk.ScrolledWindow):
             "pressed", lambda _g, _n, x, y: (self.host.select(occ, d), self.host.show_context_menu(row, x, y))
         )
         row.add_controller(click)
+        # The best view for screen readers: each event is named in full, and its
+        # menu opens from the keyboard too (Menu or Shift+F10).
+        row.update_property([Gtk.AccessibleProperty.LABEL], [self.host.spoken_event(occ)])
+        keys = Gtk.EventControllerKey()
+        keys.connect(
+            "key-pressed", lambda _c, keyval, _code, state: self._on_row_key(row, occ, d, keyval, state)
+        )
+        row.add_controller(keys)
         return row
+
+    def _on_row_key(self, row, occ: Occurrence, d: date, keyval: int, state: Gdk.ModifierType) -> bool:
+        if keyval == Gdk.KEY_Menu or (keyval == Gdk.KEY_F10 and state & Gdk.ModifierType.SHIFT_MASK):
+            self.host.select(occ, d)
+            self.host.show_context_menu(row, row.get_width() / 2, row.get_height() / 2)
+            return True
+        return False
 
     def visible_range(self) -> tuple[datetime, datetime]:
         start = datetime.combine(self.anchor, time())

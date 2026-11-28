@@ -210,6 +210,12 @@ class Canvas(Gtk.Overlay):
             return self._on_control(keyval, True)
         if state & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.ALT_MASK):
             return False  # leave Ctrl/Alt shortcuts to the window
+        if keyval == Gdk.KEY_Menu or (keyval == Gdk.KEY_F10 and state & Gdk.ModifierType.SHIFT_MASK):
+            # The keyboard's way to the context menu: at the selected event, if any.
+            x, y = self._menu_point()
+            self.press_mode = "context"
+            self.host.show_context_menu(self, x, y)
+            return True
         if keyval == Gdk.KEY_space:
             self.host.cycle_selection(-1 if state & Gdk.ModifierType.SHIFT_MASK else 1)
             return True
@@ -227,6 +233,16 @@ class Canvas(Gtk.Overlay):
             self.on_move(moves[keyval])
             return True
         return False
+
+    def _menu_point(self) -> tuple[float, float]:
+        """Where a menu opened from the keyboard points: the selected event's
+        middle, or the middle of the view."""
+        selected = {o.key for o in self.host.selection}
+        for x, y, w, h, _kind, payload in getattr(self, "_hits", Hits()).items:
+            occ = payload[0] if isinstance(payload, tuple) else payload
+            if getattr(occ, "key", None) in selected:
+                return x + w / 2, y + h / 2
+        return self.get_width() / 2, self.get_height() / 2
 
     # -- overridden by views ----------------------------------------------
 
