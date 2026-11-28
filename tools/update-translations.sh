@@ -7,11 +7,11 @@
 set -e
 cd "$(dirname "$0")/.."
 PY=$(find src/din -name '*.py' | sort)
-UI=$(find src/din/ui -name '*.ui' | sort)
+UI=$(find src/din/ui -name '*.blp' | sort)
 xgettext --from-code=UTF-8 --package-name=Din --add-comments=Translators \
     --keyword=_ --keyword=N_ --keyword=ngettext:1,2 --keyword=pgettext:1c,2 \
     -L Python -o po/din.pot $PY
-xgettext --from-code=UTF-8 --join-existing -o po/din.pot $UI
+xgettext --from-code=UTF-8 --join-existing -L C --keyword=_ --keyword=C_:1c,2 -o po/din.pot $UI
 xgettext --from-code=UTF-8 --join-existing -o po/din.pot -L Desktop data/*.desktop.in
 xgettext --from-code=UTF-8 --join-existing -o po/din.pot --its=/usr/share/gettext/its/metainfo.its \
     data/*.metainfo.xml.in

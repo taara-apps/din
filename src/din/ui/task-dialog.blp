@@ -1,0 +1,110 @@
+using Gtk 4.0;
+using Adw 1;
+translation-domain "din";
+
+template $DinTaskDialog: Adw.Dialog {
+  content-width: 420;
+  content-height: 560;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar header {
+      show-start-title-buttons: false;
+      show-end-title-buttons: false;
+
+      [start]
+      Button cancel_button {
+        label: _("_Cancel");
+        use-underline: true;
+      }
+
+      [end]
+      Button save_button {
+        label: C_("dialog button", "_Done");
+        use-underline: true;
+
+        styles [
+          "suggested-action",
+        ]
+      }
+    }
+
+    [top]
+    Adw.Banner readonly_banner {
+      title: _("This task list is read-only");
+    }
+
+    content: Adw.PreferencesPage page {
+      Adw.PreferencesGroup {
+        Adw.EntryRow title_row {
+          title: _("_Title");
+          use-underline: true;
+          activates-default: true;
+        }
+
+        Adw.SwitchRow done_row {
+          title: _("_Done");
+          use-underline: true;
+        }
+      }
+
+      Adw.PreferencesGroup {
+        Adw.ExpanderRow due_row {
+          title: _("D_ue Date");
+          use-underline: true;
+          show-enable-switch: true;
+
+          Adw.ActionRow date_row {
+            title: _("Date");
+          }
+
+          Adw.SwitchRow timed_row {
+            title: _("At a Specific _Time");
+            use-underline: true;
+          }
+
+          Adw.ActionRow time_row {
+            title: _("Time");
+          }
+        }
+
+        Adw.ComboRow list_row {
+          title: _("_List");
+          use-underline: true;
+          use-subtitle: true;
+        }
+      }
+
+      Adw.PreferencesGroup {
+        title: _("Notes");
+
+        Frame {
+          child: TextView notes_view {
+            wrap-mode: word_char;
+            accepts-tab: false;
+            top-margin: 12;
+            bottom-margin: 12;
+            left-margin: 12;
+            right-margin: 12;
+            height-request: 96;
+
+            accessibility {
+              label: _("Notes");
+            }
+          };
+        }
+      }
+
+      Adw.PreferencesGroup delete_group {
+        Adw.ButtonRow delete_row {
+          title: _("_Delete Task");
+          use-underline: true;
+
+          styles [
+            "destructive-action",
+          ]
+        }
+      }
+    };
+  };
+}

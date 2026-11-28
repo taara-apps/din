@@ -210,7 +210,7 @@ uv run pytest                    # unit tests: event model, iCalendar conversion
                                  # places, weather, UI files, translations
 tests/run-eds-tests.sh           # calendar-service tests: saving, repeating events, import/export,
                                  # reminders, subscriptions and tasks, in a private throwaway session
-tools/build-resources.sh         # after editing src/din/ui/*.ui, style.css, icons or the settings schema
+tools/build-resources.sh         # after editing src/din/ui/*.blp, style.css, icons or the settings schema
 tools/update-translations.sh     # after changing any user-visible text
 uv run tools/take-screenshots.py # the website's screenshots (see Website)
 uv run tools/benchmark.py        # how fast Din is with a big calendar (see Large calendars)
@@ -261,8 +261,8 @@ src/din/
   i18n.py         gettext setup (po/ has the translations)
   layout.py       overlap/lane layout and drag state (no UI)
   resources.py    loads data/din.gresource (built by tools/build-resources.sh)
-  ui/             the UI files: window, event dialog, preferences, task dialog, print dialog,
-                  shortcuts dialog
+  ui/             the UI, in Blueprint: window, event dialog, preferences, task dialog,
+                  print dialog, shortcuts dialog
   icons/          custom symbolic icons
   style.css       the few style rules libadwaita doesn't have (compiled into the GResource)
   locale/         compiled translations (built by tools/update-translations.sh)

@@ -10,11 +10,13 @@ classes and named colors; never hardcode the brand's hex values in the app.
 
 - Unit tests: `uv run pytest`. Calendar-service tests: `tests/run-eds-tests.sh` (they run in a
   private, throwaway D-Bus session, so they never touch your own calendars).
-- UI definitions (`src/din/ui/*.ui`) and custom icons are compiled into a GResource:
-  run `tools/build-resources.sh` after changing anything under `src/din/ui/` or `src/din/icons/`.
+- The UI is written in Blueprint (`src/din/ui/*.blp`); it and the custom icons are compiled
+  into a GResource: run `tools/build-resources.sh` after changing anything under `src/din/ui/`
+  or `src/din/icons/`. It needs `blueprint-compiler` (`sudo dnf install blueprint-compiler`), or
+  run it inside the GNOME SDK. Format Blueprint files with `blueprint-compiler format --fix`.
 - All user-visible text is translatable: wrap it in `_()` / `ngettext()` from `din.i18n` (full
-  sentences with named `{placeholders}`, never text glued together), mark .ui text
-  `translatable="yes"`, never use `_` as a throwaway variable, and run `tools/update-translations.sh`.
+  sentences with named `{placeholders}`, never text glued together), mark Blueprint text
+  with `_("…")`, never use `_` as a throwaway variable, and run `tools/update-translations.sh`.
 
 # UI Rules: GNOME Human Interface Guidelines
 
@@ -29,7 +31,7 @@ checked.
 - Use GTK 4 and libadwaita (`Adw.*`). Never GTK 3. Never hand-roll a widget libadwaita already provides.
 - Main window: `Adw.ApplicationWindow` (or `Adw.Window`), app class: `Adw.Application`.
 - Content under a header bar goes in `Adw.ToolbarView` with an `Adw.HeaderBar` as top bar.
-- Prefer Blueprint (`.blp`) or GtkBuilder `.ui` files for layout over building big UIs in code.
+- Layout goes in Blueprint (`.blp`) files, not in big UIs built in code.
 - Don't write custom CSS for colors, fonts, or spacing unless there's no style class for it.
   Use libadwaita style classes: `suggested-action`, `destructive-action`, `flat`, `pill`,
   `circular`, `boxed-list`, `card`, `title-1`…`title-4`, `heading`, `caption`, `dim-label`,

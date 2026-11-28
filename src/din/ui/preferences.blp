@@ -1,0 +1,128 @@
+using Gtk 4.0;
+using Adw 1;
+translation-domain "din";
+
+Adw.PreferencesDialog dialog {
+  Adw.PreferencesPage {
+    name: "general";
+    title: _("General");
+    icon-name: "preferences-system-symbolic";
+
+    Adw.PreferencesGroup {
+      title: _("New Events");
+
+      Adw.ComboRow default_reminder {
+        title: _("Default _Reminder");
+        use-underline: true;
+      }
+
+      Adw.ComboRow default_duration {
+        title: _("Default _Length");
+        use-underline: true;
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("Calendar View");
+
+      Adw.ComboRow first_weekday {
+        title: _("_First Day of the Week");
+        use-underline: true;
+      }
+
+      Adw.ComboRow week_span {
+        title: _("_Week View Shows");
+        use-underline: true;
+      }
+
+      Adw.SwitchRow hide_weekends {
+        title: _("_Hide Weekends");
+        subtitle: _("In the week and month views");
+        use-underline: true;
+      }
+
+      Adw.SwitchRow week_numbers {
+        title: _("Show Week _Numbers");
+        use-underline: true;
+      }
+
+      Adw.SwitchRow show_year_view {
+        title: _("Show _Year View");
+        subtitle: _("A whole year at a glance, next to the other views");
+        use-underline: true;
+      }
+
+      Adw.ComboRow second_timezone {
+        title: _("Second _Time Zone");
+        subtitle: _("Shown next to the hours in the day and week views");
+        use-underline: true;
+        enable-search: true;
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("Weather and Places");
+      description: _(
+        "Address suggestions and opening hours come from OpenStreetMap, forecasts from Open-Meteo. The locations you type are sent to them."
+      );
+
+      Adw.SwitchRow online {
+        title: _("Look Up Places and Weather _Online");
+        use-underline: true;
+      }
+
+      Adw.SwitchRow show_weather {
+        title: _("Show _Weather");
+        subtitle: _("Under the days in the day, week and month views");
+        use-underline: true;
+      }
+
+      Adw.EntryRow weather_place {
+        title: _("Weather _Place");
+        use-underline: true;
+      }
+
+      Adw.ComboRow temperature_unit {
+        title: _("_Temperature Unit");
+        use-underline: true;
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("Working Hours");
+
+      Adw.SwitchRow shade_work_hours {
+        title: _("_Shade Time Outside Working Hours");
+        subtitle: _("In the day and week views");
+        use-underline: true;
+      }
+
+      Adw.ComboRow work_start {
+        title: _("_Start");
+        use-underline: true;
+      }
+
+      Adw.ComboRow work_end {
+        title: _("_End");
+        use-underline: true;
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("Background");
+      description: _("Reminders only appear while Din is running.");
+
+      Adw.SwitchRow run_in_background {
+        title: _("R_un in Background");
+        subtitle: _("Keep running after the window is closed. Quit with Ctrl+Q.");
+        use-underline: true;
+      }
+
+      Adw.SwitchRow autostart {
+        title: _("Start at _Login");
+        subtitle: _("Start hidden when you log in");
+        use-underline: true;
+      }
+    }
+  }
+}

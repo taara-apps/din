@@ -1,0 +1,357 @@
+using Gtk 4.0;
+using Adw 1;
+translation-domain "din";
+
+template $DinEventEditor: Adw.Dialog {
+  content-width: 480;
+  content-height: 760;
+
+  child: Adw.NavigationView nav {
+    Adw.NavigationPage event_page {
+      tag: "event";
+
+      child: Adw.ToolbarView {
+        [top]
+        Adw.HeaderBar header {
+          show-start-title-buttons: false;
+          show-end-title-buttons: false;
+
+          [start]
+          Button cancel_button {
+            label: _("_Cancel");
+            use-underline: true;
+          }
+
+          [end]
+          Button save_button {
+            label: C_("dialog button", "_Done");
+            use-underline: true;
+
+            styles [
+              "suggested-action",
+            ]
+          }
+        }
+
+        [top]
+        Adw.Banner readonly_banner {
+          title: _("This calendar is read-only");
+        }
+
+        content: Adw.PreferencesPage page {
+          Adw.PreferencesGroup {
+            Adw.EntryRow title_row {
+              title: _("_Title");
+              use-underline: true;
+              activates-default: true;
+            }
+
+            Adw.EntryRow location_row {
+              title: _("_Location");
+              use-underline: true;
+              activates-default: true;
+
+              [suffix]
+              Button map_button {
+                icon-name: "mark-location-symbolic";
+                tooltip-text: _("Show on Map");
+                valign: center;
+
+                styles [
+                  "flat",
+                ]
+              }
+            }
+
+            Adw.ActionRow weather_row {
+              visible: false;
+              use-markup: false;
+              subtitle: _("Forecast there when it starts");
+
+              [prefix]
+              Image weather_icon {}
+            }
+
+            Adw.ActionRow hours_row {
+              visible: false;
+              use-markup: false;
+
+              [prefix]
+              Image hours_icon {}
+            }
+
+            // A video meeting link in the location, link or notes.
+            Adw.ActionRow meeting_row {
+              visible: false;
+              use-markup: false;
+              subtitle: _("Video meeting");
+
+              [prefix]
+              Image {
+                icon-name: "camera-video-symbolic";
+              }
+
+              [suffix]
+              Button join_button {
+                label: _("_Join");
+                use-underline: true;
+                valign: center;
+              }
+            }
+          }
+
+          // Guests: who's invited and their answers (filled in by editor.py).
+          Adw.PreferencesGroup guests_group {
+            title: _("Guests");
+            visible: false;
+          }
+
+          Adw.PreferencesGroup {
+            title: _("Schedule");
+
+            Adw.SwitchRow all_day_row {
+              title: _("All _Day");
+              use-underline: true;
+            }
+
+            Adw.ActionRow start_row {
+              title: _("_Starts");
+              use-underline: true;
+            }
+
+            Adw.ActionRow end_row {
+              title: _("_Ends");
+              use-underline: true;
+            }
+
+            Adw.ComboRow travel_row {
+              title: _("T_ravel Time");
+              subtitle: _("Time to get there. You’ll get a “Time to Leave” reminder.");
+              use-underline: true;
+            }
+
+            Adw.SpinRow travel_minutes_row {
+              title: _("Travel _Minutes");
+              use-underline: true;
+              visible: false;
+
+              adjustment: Adjustment {
+                lower: 1;
+                upper: 1440;
+                step-increment: 5;
+                page-increment: 15;
+                value: 20;
+              };
+            }
+
+            Adw.ActionRow overlap_row {
+              visible: false;
+              use-markup: false;
+
+              [prefix]
+              Image {
+                icon-name: "dialog-warning-symbolic";
+                accessible-role: presentation;
+              }
+
+              styles [
+                "warning",
+              ]
+            }
+
+            Adw.ComboRow tz_row {
+              title: _("Time _Zone");
+              use-underline: true;
+              enable-search: true;
+            }
+          }
+
+          Adw.PreferencesGroup {
+            // How it repeats, in one sentence; opens the Repeat page (RepeatEditor).
+            Adw.ActionRow repeat_summary_row {
+              title: _("_Repeat");
+              use-underline: true;
+              activatable: true;
+
+              [suffix]
+              Image {
+                icon-name: "go-next-symbolic";
+              }
+            }
+          }
+
+          Adw.PreferencesGroup reminders_group {
+            title: _("Reminders");
+
+            Adw.ButtonRow add_reminder_row {
+              title: _("_Add Reminder");
+              use-underline: true;
+              start-icon-name: "list-add-symbolic";
+            }
+          }
+
+          Adw.PreferencesGroup {
+            Adw.ComboRow calendar_row {
+              title: _("Ca_lendar");
+              use-underline: true;
+              use-subtitle: true;
+            }
+
+            Adw.SwitchRow busy_row {
+              title: _("Show as _Busy");
+              subtitle: _("Others who see your calendar see this time as taken");
+              use-underline: true;
+            }
+
+            Adw.SwitchRow private_row {
+              title: _("_Private");
+              subtitle: _("Others see only the time, not what it is");
+              use-underline: true;
+            }
+          }
+
+          Adw.PreferencesGroup {
+            title: _("Color");
+            description: _("Uses the calendar’s color unless you pick one");
+
+            Adw.WrapBox color_box {
+              child-spacing: 6;
+              line-spacing: 6;
+
+              accessibility {
+                label: _("Color");
+              }
+            }
+          }
+
+          Adw.PreferencesGroup links_group {
+            title: _("Links and Files");
+
+            Adw.ButtonRow add_link_row {
+              title: _("Add Lin_k…");
+              use-underline: true;
+              start-icon-name: "insert-link-symbolic";
+            }
+
+            Adw.ButtonRow attach_row {
+              title: _("Attach _File…");
+              use-underline: true;
+              start-icon-name: "mail-attachment-symbolic";
+            }
+          }
+
+          Adw.PreferencesGroup {
+            title: _("Notes");
+
+            Frame {
+              child: TextView notes_view {
+                wrap-mode: word_char;
+                accepts-tab: false;
+                top-margin: 12;
+                bottom-margin: 12;
+                left-margin: 12;
+                right-margin: 12;
+                height-request: 108;
+
+                accessibility {
+                  label: _("Notes");
+                }
+              };
+            }
+          }
+
+          Adw.PreferencesGroup delete_group {
+            Adw.ButtonRow delete_row {
+              title: _("_Delete Event");
+              use-underline: true;
+
+              styles [
+                "destructive-action",
+              ]
+            }
+          }
+        };
+      };
+    }
+
+    // RepeatEditor: how the event repeats, with the plain sentence under the rows.
+    Adw.NavigationPage repeat_page {
+      tag: "repeat";
+      title: _("Repeat");
+
+      child: Adw.ToolbarView {
+        [top]
+        Adw.HeaderBar {}
+
+        content: Adw.PreferencesPage {
+          Adw.PreferencesGroup repeat_group {
+            Adw.ComboRow repeat_row {
+              title: _("_Repeat");
+              use-underline: true;
+            }
+
+            Adw.SpinRow interval_row {
+              title: _("E_very");
+              use-underline: true;
+
+              adjustment: Adjustment {
+                lower: 1;
+                upper: 999;
+                step-increment: 1;
+                value: 1;
+              };
+            }
+
+            Adw.ActionRow weekday_row {
+              title: _("On");
+
+              [suffix]
+              Box weekday_box {
+                valign: center;
+                spacing: 3;
+              }
+            }
+
+            Adw.ComboRow monthly_row {
+              title: _("_On");
+              use-underline: true;
+            }
+
+            Adw.ComboRow ends_row {
+              title: _("_Ends");
+              use-underline: true;
+            }
+
+            Adw.ActionRow until_row {
+              title: _("_Until");
+              use-underline: true;
+            }
+
+            Adw.SpinRow count_row {
+              title: _("_Number of Times");
+              use-underline: true;
+
+              adjustment: Adjustment {
+                lower: 1;
+                upper: 999;
+                step-increment: 1;
+                value: 10;
+              };
+            }
+          }
+
+          Adw.PreferencesGroup {
+            Label repeat_sentence {
+              xalign: 0;
+              wrap: true;
+
+              styles [
+                "dim-label",
+              ]
+            }
+          }
+        };
+      };
+    }
+  };
+}

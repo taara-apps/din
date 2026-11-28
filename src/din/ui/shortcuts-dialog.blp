@@ -1,0 +1,208 @@
+using Gtk 4.0;
+using Adw 1;
+translation-domain "din";
+
+Adw.ShortcutsDialog shortcuts_dialog {
+  Adw.ShortcutsSection {
+    title: _("General");
+
+    Adw.ShortcutsItem {
+      title: _("Keyboard Shortcuts");
+      accelerator: "<Control>question";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Preferences");
+      accelerator: "<Control>comma";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Show or Hide the Sidebar");
+      accelerator: "F9";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Main Menu");
+      accelerator: "F10";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Close Window");
+      accelerator: "<Control>w";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Search");
+      accelerator: "<Control>f";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Refresh");
+      accelerator: "<Control>r";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Print");
+      accelerator: "<Control>p";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Quit");
+      accelerator: "<Control>q";
+    }
+  }
+
+  Adw.ShortcutsSection {
+    title: _("Navigation");
+
+    Adw.ShortcutsItem {
+      title: _("Go to Today");
+      accelerator: "t <Control>t";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Go to Date");
+      accelerator: "<Control>g";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Previous");
+      accelerator: "Page_Up <Alt>Left";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Next");
+      accelerator: "Page_Down <Alt>Right";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Day View");
+      accelerator: "<Control>1";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Week View");
+      accelerator: "<Control>2";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Month View");
+      accelerator: "<Control>3";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Year View");
+      subtitle: _("When it’s turned on in Preferences");
+      accelerator: "<Control>4";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Agenda View");
+      accelerator: "<Control>5";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Move Between Days or Times");
+      accelerator: "Left Right Up Down";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Select Next or Previous Event");
+      accelerator: "space <Shift>space";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Zoom In");
+      accelerator: "<Control>plus";
+      subtitle: _("On the hours, in the day and week views; or pinch, or Ctrl+scroll");
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Zoom Out");
+      accelerator: "<Control>minus";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Reset Zoom");
+      accelerator: "<Control>0";
+    }
+  }
+
+  Adw.ShortcutsSection {
+    title: _("Events");
+
+    Adw.ShortcutsItem {
+      title: _("New Event");
+      accelerator: "<Control>n";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Open Event");
+      subtitle: _("Or create one on the selected day");
+      accelerator: "Return";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Select More Events");
+      accelerator: "Control_L";
+      subtitle: _("Hold while clicking events");
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Select All");
+      accelerator: "<Control>a";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Clear Selection");
+      accelerator: "Escape";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Copy");
+      accelerator: "<Control>c";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Cut");
+      accelerator: "<Control>x";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Paste");
+      accelerator: "<Control>v";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Duplicate");
+      accelerator: "<Control>d";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Duplicate by Dragging");
+      accelerator: "Control_L";
+      subtitle: _("Hold while dropping an event");
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Event Menu");
+      subtitle: _("Or the Menu key; on a calendar in the sidebar, its menu");
+      accelerator: "<Shift>F10";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Delete Event");
+      accelerator: "Delete";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Undo");
+      accelerator: "<Control>z";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Redo");
+      accelerator: "<Shift><Control>z";
+    }
+  }
+}

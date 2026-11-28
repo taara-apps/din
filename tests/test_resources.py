@@ -13,7 +13,9 @@ def test_gresource_is_up_to_date():
     manifest = (PKG / "din.gresource.xml").read_text()
     bundle = PKG / "data" / "din.gresource"
     assert bundle.exists(), "run tools/build-resources.sh"
-    sources = [PKG / f for f in re.findall(r">([^<]+)</file>", manifest)] + [PKG / "din.gresource.xml"]
+    # The .ui files are compiled from Blueprint: the .blp is the source to compare.
+    listed = [re.sub(r"^ui/(.+)\.ui$", r"ui/\1.blp", f) for f in re.findall(r">([^<]+)</file>", manifest)]
+    sources = [PKG / f for f in listed] + [PKG / "din.gresource.xml"]
     stale = [str(s.relative_to(PKG)) for s in sources if s.stat().st_mtime > bundle.stat().st_mtime]
     assert not stale, f"run tools/build-resources.sh (changed: {', '.join(stale)})"
 
@@ -28,14 +30,14 @@ def test_settings_schema_is_compiled():
 
 def test_ui_text_uses_typographic_characters():
     """HIG writing style: “…” not "...", ’ not ' in user-visible UI files."""
-    for ui in (PKG / "ui").glob("*.ui"):
-        for label in re.findall(r'translatable="yes">([^<]*)<', ui.read_text()):
-            assert "..." not in label, f"{ui.name}: use … in {label!r}"
-            assert "'" not in label, f"{ui.name}: use ’ in {label!r}"
+    for blp in (PKG / "ui").glob("*.blp"):
+        for label in re.findall(r'_\("([^"]*)"\)', blp.read_text()):
+            assert "..." not in label, f"{blp.name}: use … in {label!r}"
+            assert "'" not in label, f"{blp.name}: use ’ in {label!r}"
 
 
 def test_ui_text_is_translatable():
-    """Every visible text property in the .ui files is marked for translation."""
+    """Every visible text property in the Blueprint files is marked for translation."""
     visible = (
         "label",
         "title",
@@ -46,14 +48,12 @@ def test_ui_text_is_translatable():
         "button-label",
         "text",
     )
-    for ui in (PKG / "ui").glob("*.ui"):
-        text = ui.read_text()
-        assert '<interface domain="din">' in text, ui.name
-        for name, attrs, value in re.findall(r'<property name="([a-z-]+)"([^>]*)>([^<]*)<', text):
-            if name in visible and value.strip() and value != "Din" and not value.startswith(("<", "&")):
-                assert 'translatable="yes"' in attrs, f"{ui.name}: {name}={value!r}"
-        for _attr_name, attrs, value in re.findall(r'<attribute name="(label)"([^>]*)>([^<]*)<', text):
-            assert 'translatable="yes"' in attrs, f"{ui.name}: menu {value!r}"
+    for blp in (PKG / "ui").glob("*.blp"):
+        text = blp.read_text()
+        assert 'translation-domain "din";' in text, blp.name
+        for name, value in re.findall(r'^\s*([a-z-]+): "([^"]*)";', text, re.M):
+            if name in visible and value.strip() and value != "Din":
+                raise AssertionError(f"{blp.name}: {name}: {value!r} isn't translatable: use _(…)")
 
 
 def test_translation_function_is_never_shadowed():

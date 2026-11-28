@@ -1,0 +1,131 @@
+using Gtk 4.0;
+using Adw 1;
+translation-domain "din";
+
+template $DinPrintDialog: Adw.Dialog {
+  title: _("Print");
+  content-width: 600;
+  content-height: 760;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {
+      show-start-title-buttons: false;
+      show-end-title-buttons: false;
+
+      [start]
+      Button cancel_button {
+        label: _("_Cancel");
+        use-underline: true;
+      }
+
+      [end]
+      Button print_button {
+        label: _("_Print…");
+        use-underline: true;
+
+        styles [
+          "suggested-action",
+        ]
+      }
+    }
+
+    content: Adw.PreferencesPage {
+      Adw.PreferencesGroup {
+        Box {
+          orientation: vertical;
+          spacing: 6;
+
+          DrawingArea preview {
+            height-request: 340;
+            accessible-role: img;
+
+            accessibility {
+              label: _("Preview of the printout");
+            }
+          }
+
+          Box pages_box {
+            halign: center;
+            spacing: 6;
+
+            Button previous_page {
+              icon-name: "go-previous-symbolic";
+              tooltip-text: _("Previous Page");
+
+              styles [
+                "flat",
+                "circular",
+              ]
+            }
+
+            Label pages_label {
+              styles [
+                "dim-label",
+                "caption",
+                "numeric",
+              ]
+            }
+
+            Button next_page {
+              icon-name: "go-next-symbolic";
+              tooltip-text: _("Next Page");
+
+              styles [
+                "flat",
+                "circular",
+              ]
+            }
+          }
+        }
+      }
+
+      Adw.PreferencesGroup {
+        title: _("Layout");
+
+        Adw.ComboRow show_row {
+          title: _("_Show");
+          use-underline: true;
+        }
+
+        Adw.ComboRow position_row {
+          title: _("Calendar _Position");
+          use-underline: true;
+        }
+
+        Adw.ComboRow period_row {
+          title: _("P_eriod");
+          use-underline: true;
+        }
+
+        Adw.ComboRow orientation_row {
+          title: _("_Orientation");
+          use-underline: true;
+        }
+      }
+
+      Adw.PreferencesGroup {
+        title: _("Details");
+
+        Adw.SwitchRow checkboxes_row {
+          title: _("_Checkboxes to Tick Off");
+          subtitle: _("In the agenda, next to each event");
+          use-underline: true;
+        }
+
+        Adw.SwitchRow colors_row {
+          title: _("Event C_olors");
+          use-underline: true;
+        }
+      }
+
+      Adw.PreferencesGroup {
+        Adw.ButtonRow image_row {
+          title: _("Save as _Image…");
+          use-underline: true;
+          start-icon-name: "image-x-generic-symbolic";
+        }
+      }
+    };
+  };
+}

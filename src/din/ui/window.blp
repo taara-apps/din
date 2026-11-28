@@ -1,0 +1,720 @@
+using Gtk 4.0;
+using Adw 1;
+translation-domain "din";
+// Taara layout (design/taara/Layout.md, components/CalendarView.md): sidebar with the calendars,
+// header with Today, the view toggles, New Event, Search and the primary menu, and the period under
+// the header.
+menu dock_menu {
+  section {
+    item {
+      label: _("_Manage Calendars");
+      action: "app.calendars";
+    }
+
+    item {
+      label: _("_Customize Bottom Bar");
+      action: "app.customize-dock";
+    }
+  }
+}
+
+menu primary_menu {
+  section {
+    item {
+      label: _("Go to _Today");
+      action: "win.today";
+    }
+
+    item {
+      label: _("_Go to Date…");
+      action: "win.jump";
+    }
+
+    item {
+      label: _("_Print…");
+      action: "win.print";
+    }
+  }
+
+  section {
+    item {
+      label: _("_Refresh");
+      action: "win.refresh";
+    }
+
+    item {
+      label: _("_Manage Calendars");
+      action: "app.calendars";
+    }
+  }
+
+  section {
+    item {
+      label: _("_Preferences");
+      action: "app.preferences";
+    }
+
+    item {
+      label: _("_Keyboard Shortcuts");
+      action: "app.shortcuts";
+    }
+
+    item {
+      label: _("_About Din");
+      action: "app.about";
+    }
+  }
+}
+
+template $DinWindow: Adw.ApplicationWindow {
+  title: "Din";
+  width-request: 360;
+  height-request: 294;
+  // DinLayout's breakpoints: below 860sp the sidebar overlays the view; below 550sp the week shows 3
+  // days and the month shows dots with the day's events underneath (see Window._on_breakpoint), and
+  // the views move to the bottom bar, as Taara's Layout guide has it (DinLayout says 400sp, but four
+  // views and the header's buttons don't fit below 550sp); below 400sp Today leaves the header.
+  // Short windows hide the bottom bar. Only the last matching breakpoint applies, so the combined
+  // ones repeat the setters of the ones they combine.
+  Adw.Breakpoint sidebar_breakpoint {
+    condition ("max-width: 860sp")
+
+    setters {
+      split_view.collapsed: true;
+    }
+  }
+
+  // Short windows: no room for the bottom bar.
+  Adw.Breakpoint short_breakpoint {
+    condition ("max-height: 480sp")
+
+    setters {
+      split_view.collapsed: true;
+      calendar_bar.visible: false;
+    }
+  }
+
+  Adw.Breakpoint narrow_breakpoint {
+    condition ("max-width: 550sp")
+
+    setters {
+      split_view.collapsed: true;
+      content_header.title-widget: blank_title;
+      view_bar.reveal: true;
+    }
+  }
+
+  Adw.Breakpoint narrow_short_breakpoint {
+    condition ("max-width: 550sp and max-height: 480sp")
+
+    setters {
+      split_view.collapsed: true;
+      content_header.title-widget: blank_title;
+      view_bar.reveal: true;
+      calendar_bar.visible: false;
+    }
+  }
+
+  // Today is also in the primary menu, on the T key and in the sidebar calendar.
+  Adw.Breakpoint tiny_breakpoint {
+    condition ("max-width: 400sp")
+
+    setters {
+      split_view.collapsed: true;
+      content_header.title-widget: blank_title;
+      view_bar.reveal: true;
+      today_button.visible: false;
+    }
+  }
+
+  Adw.Breakpoint tiny_short_breakpoint {
+    condition ("max-width: 400sp and max-height: 480sp")
+
+    setters {
+      split_view.collapsed: true;
+      content_header.title-widget: blank_title;
+      view_bar.reveal: true;
+      today_button.visible: false;
+      calendar_bar.visible: false;
+    }
+  }
+
+  content: Adw.ToastOverlay toasts {
+    child: Adw.OverlaySplitView split_view {
+      min-sidebar-width: 180;
+      max-sidebar-width: 280;
+
+      sidebar: Adw.ToolbarView {
+        [top]
+        Adw.HeaderBar {
+          [start]
+          Button new_event_button {
+            icon-name: "list-add-symbolic";
+            tooltip-text: _("New Event");
+            action-name: "win.new-event";
+          }
+
+          title-widget: Adw.WindowTitle {
+            title: "Din";
+          };
+        }
+
+        content: ScrolledWindow {
+          hscrollbar-policy: never;
+
+          child: Box {
+            orientation: vertical;
+            spacing: 6;
+            // The month (minicalendar.MiniCalendar), added by the window.
+            Box calendar_box {
+              orientation: vertical;
+              margin-start: 6;
+              margin-end: 6;
+            }
+
+            ListBox calendar_list {
+              selection-mode: none;
+              margin-bottom: 6;
+
+              styles [
+                "navigation-sidebar",
+              ]
+
+              accessibility {
+                label: _("Calendars");
+              }
+            }
+
+            // CalendarList: New Calendar… at the bottom of the list.
+            Button new_calendar_button {
+              halign: start;
+              margin-start: 6;
+              margin-top: 6;
+
+              styles [
+                "flat",
+              ]
+
+              child: Adw.ButtonContent {
+                icon-name: "list-add-symbolic";
+                label: _("_New Calendar…");
+                use-underline: true;
+              };
+            }
+
+            Label {
+              label: _("Upcoming");
+              xalign: 0;
+              margin-start: 12;
+              margin-top: 12;
+
+              styles [
+                "caption-heading",
+                "dim-label",
+              ]
+            }
+
+            ListBox upcoming {
+              styles [
+                "navigation-sidebar",
+              ]
+            }
+
+            // One quiet line, not a status page: those are for a whole empty content area
+            // (design/taara/components/StatusPage.md).
+            Label upcoming_empty {
+              label: _("Nothing in the next two weeks");
+              xalign: 0;
+              wrap: true;
+              margin-start: 12;
+              margin-end: 12;
+              margin-top: 6;
+              margin-bottom: 6;
+
+              styles [
+                "dim-label",
+              ]
+            }
+
+            Box tasks_section {
+              orientation: vertical;
+              spacing: 6;
+              margin-start: 6;
+              margin-end: 6;
+              margin-bottom: 12;
+              visible: false;
+
+              Label {
+                label: _("Tasks");
+                xalign: 0;
+                margin-start: 6;
+                margin-top: 12;
+
+                styles [
+                  "caption-heading",
+                  "dim-label",
+                ]
+              }
+
+              ListBox tasks_list {
+                selection-mode: none;
+
+                styles [
+                  "boxed-list",
+                ]
+
+                accessibility {
+                  label: _("Tasks");
+                }
+              }
+            }
+
+            Box {
+              orientation: vertical;
+              spacing: 6;
+              margin-start: 6;
+              margin-end: 6;
+              margin-bottom: 12;
+
+              Label {
+                label: _("World Clocks");
+                xalign: 0;
+                margin-start: 6;
+                margin-top: 12;
+
+                styles [
+                  "caption-heading",
+                  "dim-label",
+                ]
+              }
+
+              ListBox clocks_list {
+                selection-mode: none;
+
+                styles [
+                  "boxed-list",
+                ]
+
+                accessibility {
+                  label: _("World clocks");
+                }
+              }
+            }
+          };
+        };
+      };
+
+      content: Adw.ToolbarView {
+        [top]
+        Adw.HeaderBar content_header {
+          [start]
+          ToggleButton sidebar_button {
+            icon-name: "sidebar-show-symbolic";
+            tooltip-text: _("Show Sidebar");
+            active: bind split_view.show-sidebar bidirectional;
+          }
+
+          [start]
+          Button today_button {
+            label: _("_Today");
+            use-underline: true;
+            action-name: "win.today";
+          }
+
+          title-widget: Adw.ToggleGroup view_toggles {
+            styles [
+              "round",
+            ]
+
+            accessibility {
+              label: _("View");
+            }
+          };
+
+          [end]
+          MenuButton {
+            icon-name: "open-menu-symbolic";
+            menu-model: primary_menu;
+            primary: true;
+            tooltip-text: _("Main Menu");
+          }
+
+          [end]
+          ToggleButton search_button {
+            icon-name: "system-search-symbolic";
+            tooltip-text: _("Search");
+            active: bind search_bar.search-mode-enabled bidirectional;
+          }
+
+          [end]
+          // New Event lives in the sidebar's header; while the sidebar is hidden, it's here instead.
+          Button new_event_end_button {
+            icon-name: "list-add-symbolic";
+            tooltip-text: _("New Event");
+            action-name: "win.new-event";
+            visible: bind split_view.show-sidebar inverted;
+          }
+        }
+
+        [top]
+        SearchBar search_bar {
+          child: Adw.Clamp {
+            maximum-size: 600;
+
+            child: SearchEntry search_entry {
+              placeholder-text: _("Search events");
+              search-delay: 150;
+              hexpand: true;
+            };
+          };
+        }
+
+        [top]
+        // Progress: a big import, with a count, a bar and Stop.
+        Revealer progress_revealer {
+          child: Box {
+            spacing: 12;
+            margin-top: 6;
+            margin-bottom: 6;
+            margin-start: 12;
+            margin-end: 12;
+
+            Box {
+              orientation: vertical;
+              spacing: 6;
+              hexpand: true;
+              valign: center;
+
+              Label progress_label {
+                xalign: 0;
+                ellipsize: end;
+              }
+
+              ProgressBar progress_bar {}
+            }
+
+            Button progress_stop {
+              label: _("_Stop");
+              use-underline: true;
+              valign: center;
+            }
+          };
+        }
+
+        [top]
+        // Its title can hold a calendar's name, from an account or a subscription.
+        Adw.Banner banner {
+          use-markup: false;
+        }
+
+        content: Stack content_stack {
+          transition-type: crossfade;
+
+          StackPage {
+            name: "calendar";
+
+            child: Box {
+              orientation: vertical;
+
+              styles [
+                "view",
+              ]
+
+              // The period, with previous and next.
+              Box period_bar {
+                spacing: 6;
+                margin-start: 12;
+                margin-end: 6;
+                margin-top: 6;
+                margin-bottom: 6;
+
+                Label period_label {
+                  xalign: 0;
+                  ellipsize: end;
+
+                  styles [
+                    "title-4",
+                  ]
+                }
+
+                Label year_label {
+                  xalign: 0;
+
+                  styles [
+                    "title-4",
+                    "dim-label",
+                  ]
+                }
+
+                Adw.Spinner spinner {
+                  margin-start: 6;
+                  visible: false;
+                  tooltip-text: _("Loading calendars");
+                }
+
+                Box {
+                  hexpand: true;
+                  halign: end;
+                  spacing: 6;
+
+                  Button {
+                    icon-name: "go-previous-symbolic";
+                    action-name: "win.previous";
+                    tooltip-text: _("Previous");
+
+                    styles [
+                      "flat",
+                      "circular",
+                    ]
+                  }
+
+                  Button {
+                    icon-name: "go-next-symbolic";
+                    action-name: "win.next";
+                    tooltip-text: _("Next");
+
+                    styles [
+                      "flat",
+                      "circular",
+                    ]
+                  }
+                }
+              }
+
+              Overlay views_overlay {
+                vexpand: true;
+                // Each view only needs its own height (short windows).
+                child: Adw.ViewStack stack {
+                  vexpand: true;
+                  vhomogeneous: false;
+                };
+              }
+
+              // Narrow month view: the selected day's events under the grid.
+              ScrolledWindow day_list_scroller {
+                visible: false;
+                hscrollbar-policy: never;
+                propagate-natural-height: true;
+                max-content-height: 240;
+
+                Adw.Clamp {
+                  maximum-size: 600;
+
+                  child: Box {
+                    orientation: vertical;
+                    spacing: 6;
+                    margin-top: 12;
+                    margin-bottom: 12;
+                    margin-start: 12;
+                    margin-end: 12;
+
+                    Label day_list_title {
+                      xalign: 0;
+
+                      styles [
+                        "heading",
+                      ]
+                    }
+
+                    ListBox day_list {
+                      selection-mode: none;
+                      accessible-role: list;
+
+                      styles [
+                        "boxed-list",
+                      ]
+                    }
+                  };
+                }
+              }
+
+              // Hidden widgets whose style (fonts, named colors) the custom-drawn views read, so
+              // they follow the theme.
+              Box style_probes {
+                visible: false;
+              }
+            };
+          }
+
+          StackPage {
+            name: "search";
+
+            child: Stack search_stack {
+              styles [
+                "view",
+              ]
+
+              StackPage {
+                name: "results";
+
+                child: ScrolledWindow {
+                  hscrollbar-policy: never;
+
+                  child: Adw.Clamp {
+                    maximum-size: 600;
+
+                    child: Box {
+                      orientation: vertical;
+                      spacing: 12;
+                      margin-top: 24;
+                      margin-bottom: 24;
+                      margin-start: 12;
+                      margin-end: 12;
+
+                      Label {
+                        label: _("Events");
+                        xalign: 0;
+
+                        styles [
+                          "heading",
+                        ]
+                      }
+
+                      ListBox search_results {
+                        selection-mode: none;
+                        valign: start;
+
+                        styles [
+                          "boxed-list",
+                        ]
+                      }
+                    };
+                  };
+                };
+              }
+
+              StackPage {
+                name: "empty";
+
+                child: Adw.StatusPage {
+                  icon-name: "system-search-symbolic";
+                  title: _("No Results");
+                  description: _("Try a different search.");
+
+                  styles [
+                    "compact",
+                  ]
+                };
+              }
+            };
+          }
+        };
+
+        [bottom]
+        // The bottom bar: calendars, next event, weather… (Preferences → Bottom Bar).
+        ScrolledWindow calendar_bar {
+          vscrollbar-policy: never;
+          propagate-natural-height: true;
+
+          child: Box {
+            spacing: 6;
+            margin-top: 6;
+            margin-bottom: 6;
+            margin-start: 6;
+            margin-end: 6;
+
+            Box dock_box {
+              spacing: 12;
+
+              accessibility {
+                label: _("Bottom bar");
+              }
+            }
+
+            MenuButton {
+              icon-name: "view-more-symbolic";
+              menu-model: dock_menu;
+              tooltip-text: _("Bottom Bar Options");
+              halign: end;
+              valign: center;
+              hexpand: true;
+
+              styles [
+                "flat",
+              ]
+            }
+          };
+        }
+
+        [bottom]
+        // Narrow windows: the views move here from the header.
+        Adw.ViewSwitcherBar view_bar {
+          stack: stack;
+        }
+      };
+    };
+  };
+}
+
+// The header's title on narrow windows, where the toggles move to the bottom and the period is shown
+// under the header already.
+Adw.WindowTitle blank_title {}
+
+// Quick add, opened by either New Event button (Window.new_event).
+Popover quick_add_popover {
+  child: Box {
+    orientation: vertical;
+    spacing: 12;
+    margin-top: 6;
+    margin-bottom: 6;
+    margin-start: 6;
+    margin-end: 6;
+    width-request: 300;
+
+    Label {
+      label: _("New Event");
+      xalign: 0;
+
+      styles [
+        "heading",
+      ]
+    }
+
+    Box {
+      orientation: vertical;
+      spacing: 6;
+
+      Entry quick_add_entry {
+        placeholder-text: _("Lunch with Sam tomorrow 1pm");
+
+        accessibility {
+          label: _("Event title, date and time");
+
+          described-by: [
+            quick_add_preview,
+          ];
+        }
+      }
+
+      Label quick_add_preview {
+        xalign: 0;
+        wrap: true;
+        max-width-chars: 36;
+
+        styles [
+          "caption",
+          "dim-label",
+        ]
+      }
+    }
+
+    Box {
+      spacing: 6;
+      homogeneous: true;
+
+      Button quick_edit_button {
+        label: _("_Edit Details…");
+        use-underline: true;
+      }
+
+      Button quick_add_button {
+        label: _("_Add");
+        use-underline: true;
+
+        styles [
+          "suggested-action",
+        ]
+      }
+    }
+  };
+}
