@@ -35,7 +35,7 @@
       "description": "A calendar app for GNOME that works with the calendars you already have.",
       "applicationCategory": "UtilitiesApplication",
       "operatingSystem": "Linux",
-      "softwareVersion": "0.6.0",
+      "softwareVersion": "1.0.0",
       "license": "https://www.gnu.org/licenses/gpl-3.0.html",
       "author": {"@type": "Person", "name": "Nave Kuhar"},
       "publisher": {"@type": "Organization", "name": "Taara"},
@@ -133,7 +133,7 @@
   <main id="main">
     <section class="hero" id="top">
       <div class="wrap narrow">
-        <a class="badge" href="download.html#release-notes"><b>0.6.0</b> The first release, part of Taara <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
+        <a class="badge" href="download.html#release-notes"><b>1.0</b> Your calendars, safe on your computer <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
         <img class="app-icon" src="icon.svg" alt="" width="128" height="128">
         <h1>Din</h1>
         <p class="tagline">Plan your days.</p>
@@ -271,7 +271,7 @@
         <article class="feature reveal">
           <div class="text">
             <h2>All your calendars, in sync</h2>
-            <p>Din uses GNOME’s calendar service, so the accounts you add in Settings simply show up — and changes sync both ways.</p>
+            <p>The accounts you add in GNOME Settings simply show up, and changes sync both ways. The calendars on your computer show in GNOME Calendar and the top bar too.</p>
             <ul class="points">
               <li><svg class="icon" aria-hidden="true"><use href="#check"/></svg> Google, Microsoft 365, Exchange, Nextcloud, iCloud and any CalDAV server</li>
               <li><svg class="icon" aria-hidden="true"><use href="#check"/></svg> Subscribe to calendar links and add your country’s holidays</li>
@@ -374,8 +374,8 @@
           <p>The details that make a calendar pleasant to live in.</p>
         </header>
         <ul class="cards">
-          <li style="--dot: var(--blue)"><h3>Repeating events</h3><p>Every weekday, the second Tuesday, the last Friday. Change one, this and the following, or all.</p></li>
-          <li style="--dot: var(--orange)"><h3>Reminders</h3><p>Several per event, with a snooze button. Missed ones are waiting when you come back.</p></li>
+          <li style="--dot: var(--blue)"><h3>Repeating events</h3><p>Every weekday, the second Tuesday, the last Friday, said in a plain sentence. Change one, or all.</p></li>
+          <li style="--dot: var(--orange)"><h3>Reminders</h3><p>Several per event, with a snooze button, even while Din is closed.</p></li>
           <li style="--dot: var(--green)"><h3>Tasks</h3><p>Your to-do lists next to your events, from the same lists your other apps use.</p></li>
           <li style="--dot: var(--purple)"><h3>Travel time</h3><p>Blocks out the trip before an event and tells you when it’s time to leave.</p></li>
           <li style="--dot: var(--red)"><h3>Weather</h3><p>The forecast under each day, with the high and the low, in °C or °F.</p></li>
@@ -432,8 +432,8 @@
         <div class="privacy-icon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4" stroke-linecap="round"/></svg></div>
         <div>
           <h2 id="privacy-title">Your calendar stays yours</h2>
-          <p>Your events live in GNOME’s calendar service on your computer, or with the accounts you chose — not on anyone else’s servers. There are no accounts to create, no ads and no tracking, and Din is free software, so anyone can check.</p>
-          <p>Address suggestions and opening hours come from OpenStreetMap and forecasts from Open-Meteo. One switch in Preferences turns those lookups off.</p>
+          <p>Your events live on your computer as plain calendar files that any app can open, with a backup of each one’s previous version — or with the accounts you chose, not on anyone else’s servers. There are no accounts to create, no ads and no tracking, and Din is free software, so anyone can check.</p>
+          <p>Address suggestions and opening hours come from OpenStreetMap and forecasts from Open-Meteo, only once you turn them on in Preferences.</p>
         </div>
       </div>
     </section>
@@ -450,11 +450,11 @@
           </details>
           <details>
             <summary>Can I use it alongside GNOME Calendar? <svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></summary>
-            <div><p>Yes. Both use GNOME’s calendar service, so they show the same events, and a change in one shows up in the other — and in the clock menu in the top bar.</p></div>
+            <div><p>Yes. Din shows its calendars in GNOME Calendar and in the clock menu in the top bar, and a change in one shows up in the other. <b>Show in GNOME Calendar</b> in Preferences turns that off.</p></div>
           </details>
           <details>
             <summary>Does it work outside GNOME? <svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></summary>
-            <div><p>It works best on GNOME. On other desktops it needs GNOME’s calendar service (evolution-data-server) installed, and online accounts are added with GNOME Settings.</p></div>
+            <div><p>It works best on GNOME. Elsewhere, the calendars on your computer work as they are; online accounts need GNOME’s calendar service (evolution-data-server) and are added with GNOME Settings.</p></div>
           </details>
           <details>
             <summary>Is it on Flathub? <svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></summary>
@@ -462,7 +462,7 @@
           </details>
           <details>
             <summary>Does it need the internet? <svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></summary>
-            <div><p>Only to sync your online calendars, and for the weather, address suggestions and opening hours. Turn off <b>Look up places and weather online</b> in Preferences and nothing else leaves your computer.</p></div>
+            <div><p>Only to sync your online calendars and subscriptions. Weather, address suggestions and opening hours go online only if you turn on <b>Look Up Places and Weather Online</b> in Preferences.</p></div>
           </details>
           <details>
             <summary>Why don’t I see opening hours for a place? <svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></summary>
@@ -470,7 +470,7 @@
           </details>
           <details>
             <summary>Will reminders come when the window is closed? <svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></summary>
-            <div><p>Yes: closing the window keeps Din running in the background, and <b>Start at login</b> in Preferences starts it hidden when you log in. Reminders that came due while it wasn’t running are waiting next time, marked as missed.</p></div>
+            <div><p>Yes: GNOME sends Din’s reminders even while it’s closed (with <b>Show in GNOME Calendar</b> on, the default). Closing the window also keeps Din running in the background, and <b>Start at Login</b> in Preferences starts it hidden when you log in.</p></div>
           </details>
           <details>
             <summary>How do I back up my events? <svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></summary>

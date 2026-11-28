@@ -215,6 +215,9 @@ def show_view(name, monday: bool = False):
     """monday: show this week's Monday (a full day) rather than today."""
 
     def go(w):
+        if name == "year":  # off by default: turned on for its own shot only
+            w.config["show-year-view"] = True
+            w.apply_settings()
         w.stack.set_visible_child_name(name)
         today = date.today()
         w.go_to(today - timedelta(days=today.weekday()) if monday else today)
@@ -289,6 +292,9 @@ def reset(w) -> None:
     if dialog := w.get_visible_dialog():
         dialog.force_close()
     w.config["online"] = False
+    if w.config["show-year-view"]:  # the other shots show the views as they come
+        w.config["show-year-view"] = False
+        w.apply_settings()
     w.search_bar.set_search_mode(False)
     w.drag_layer.hide()
     grid = w.views["week"].grid

@@ -6,7 +6,9 @@
 
 **Plan your days.** Din is a calendar for GNOME, part of [Taara](design/taara/README.md), a family of small apps that each do one job. It's written in Python with GTK 4 and libadwaita, and follows the GNOME Human Interface Guidelines and the Taara layout: adaptive layout, header bar, Adwaita dialogs, toasts with Undo, light and dark styles.
 
-Din stores events in GNOME's calendar service (Evolution Data Server), the same one GNOME Calendar and the top-bar clock menu use. So it shows every calendar you already have, and syncs with accounts added in **Settings → Online Accounts**: Google, Microsoft 365, Exchange, Nextcloud, and iCloud or any CalDAV server (via "Calendar, Contacts and Files").
+Din keeps the calendars on your computer as plain iCalendar (`.ics`) files in its own folder, written safely and with a backup of each file's previous version, so they work with every other calendar app and sync tool. It also shows them in GNOME Calendar and the top-bar clock, and GNOME reminds you of their events even while Din is closed. Accounts added in **Settings → Online Accounts** show up too: Google, Microsoft 365, Exchange, Nextcloud, and iCloud or any CalDAV server (via "Calendar, Contacts and Files"), through GNOME's calendar service (Evolution Data Server).
+
+The first time it starts, Din copies the calendars GNOME kept on your computer into its own files, and turns GNOME's old copies off (nothing is deleted).
 
 It stays quick with big calendars: years of history, many repeating events, thousands of events (see [Large calendars](#large-calendars)).
 
@@ -15,12 +17,12 @@ It stays quick with big calendars: years of history, many repeating events, thou
 Din comes as a Flatpak, which works on any Linux distribution with GNOME:
 
 ```sh
-flatpak install din-0.6.0.flatpak            # the GNOME runtime comes from Flathub by itself
+flatpak install din-1.0.0.flatpak            # the GNOME runtime comes from Flathub by itself
 flatpak run io.github.taara_apps.Din         # or open Din from your apps
 flatpak uninstall io.github.taara_apps.Din   # to remove it
 ```
 
-To build the Flatpak yourself, install the builder and the GNOME SDK once, then run the build script. It installs Din for you and makes `din-0.6.0.flatpak` to share:
+To build the Flatpak yourself, install the builder and the GNOME SDK once, then run the build script. It installs Din for you and makes `din-1.0.0.flatpak` to share:
 
 ```sh
 flatpak install --user flathub org.flatpak.Builder org.gnome.Sdk//51
@@ -34,7 +36,7 @@ In the Flatpak, searching from the Activities overview works without further set
 Din uses the system's GTK bindings, so the virtual environment must see system packages:
 
 ```sh
-sudo dnf install python3-gobject gtk4 libadwaita evolution-data-server   # all present on Fedora Workstation
+sudo dnf install python3-gobject gtk4 libadwaita evolution-data-server blueprint-compiler
 uv venv --python /usr/bin/python3 --system-site-packages .venv
 uv sync
 ```
@@ -56,10 +58,11 @@ Preferences are stored in GSettings (schema `io.github.taara_apps.Din`), so desk
 
 ## Calendars
 
-- **Preferences → Calendars** (`Ctrl+,`) lists every calendar by account. You can change colors, show or hide calendars (this also affects GNOME Calendar and the top bar), remove local calendars and subscriptions, create a new calendar on this computer, subscribe to a calendar link (webcal/https `.ics`), and open Online Accounts.
-- **Opening calendar files:** double-click an `.ics` file in Files, open an invitation attached to an email, or drop a file on Din's window. A single event asks “Add “Quarterly review”?” with its date, and which calendar it goes in.
+- **Preferences → Calendars** (`Ctrl+,`) lists every calendar with where it lives and how many events it holds. Each opens its own page to rename it, change its color, show or hide it, export it or remove it (removing asks first, offers to export, and keeps the file in `backups/removed/`). The page also has **New Calendar…**, **Import From File…**, **Export Events…**, **Subscribe to Calendar…** (a webcal/https `.ics` link, refreshed daily), **Add Public Holidays…** and **Online Accounts**.
+- **The sidebar:** right-click a calendar (or press the Menu key) for **Edit Calendar…**, **Export…** and **Remove Calendar**; **New Calendar…** is at the bottom of the list.
+- **Opening calendar files:** double-click an `.ics` file in Files, open an invitation attached to an email, or drop files on Din's window (it shows “Drop to Add Events”). A single event asks “Add “Quarterly review”?” with its date, and which calendar it goes in. Several files are added one after another.
 - **Refresh** (`Ctrl+R`, main menu) asks online calendars to sync now.
-- **Import Events… / Export Events…** (on the same page) read and write standard `.ics` files. Exporting "All calendars" is a full backup, and importing it restores it. Importing takes seconds even for thousands of events, and importing a file again updates the events it added before instead of adding them twice.
+- **Import From File… / Export Events…** read and write standard `.ics` files. Exporting "All calendars" is a full backup, and importing it restores it. Importing a file again updates the events it added before instead of adding them twice, and the toast's **Undo** takes an import back, bringing back anything it replaced. Big imports show their progress, with **Stop**.
 - Events use their calendar's color unless you pick one for an event.
 - **Add Public Holidays…** subscribes to your country’s holidays (Google’s public feed, no account needed).
 - Birthdays & Anniversaries (from your contacts), holidays and subscribed calendars are read-only.
@@ -74,12 +77,13 @@ tools/install-search-provider.sh   # then log out and back in
 
 ## Using it
 
-Views: **Day**, **Week** (or 3–4 days), **Month**, **Year** and **Agenda**, switched with the round buttons at the top of the window (`Ctrl+1`…`Ctrl+5`). The period you're looking at is shown under them, with previous and next buttons.
+Views: **Day**, **Week** (or 3–4 days), **Month** and **Agenda**, switched with the round buttons at the top of the window (`Ctrl+1`, `Ctrl+2`, `Ctrl+3`, `Ctrl+5`). A **Year** view (`Ctrl+4`) can be turned on in Preferences. The period you're looking at is shown under them, with previous and next buttons.
 
 | Action | How |
 |---|---|
 | New event | `Ctrl+N` or the + button, then type it: “Lunch with Sam tomorrow 1pm at Café Luna” (quick add; **Edit Details…** opens the full editor). Or double-click a day or time slot, or drag across time slots |
-| Edit | Double-click an event, or select it and press `Enter` |
+| See an event | Click it: a popover shows its time, how it repeats, place, reminders, calendar and notes, with a trash button and **Edit…** |
+| Edit | **Edit…** in the popover, double-click the event, or select it and press `Enter` |
 | Move | Drag an event to another time or day (any view) |
 | Make all-day / timed | Drag an event between the all-day row and the time grid |
 | Resize | Drag the bottom edge of an event in Day/Week view |
@@ -97,15 +101,15 @@ Views: **Day**, **Week** (or 3–4 days), **Month**, **Year** and **Agenda**, sw
 | Refresh online calendars | `Ctrl+R` |
 | All shortcuts | `Ctrl+?` |
 
-Right-click (or long-press) for a context menu. Recurring events ask whether a change applies to only this event, this and following, or all events. When several events are selected, deleting or cutting affects only the selected occurrences.
+Right-click (or long-press, or the Menu key) for a context menu, with **Move to Calendar**. Changing, moving or deleting an occurrence of a repeating event asks whether it's for this event or all of them. When several events are selected, deleting or cutting affects only the selected occurrences.
 
-The **sidebar** (shown or hidden with the button at the top left, or `F9`) has a small month calendar to jump to any day (week numbers, today in your accent color, a dot under days with events, and the week you're looking at highlighted), your calendars grouped by account, each with a check box to show or hide it, **Upcoming** events for the next 14 days, your **Tasks** and **World Clocks**. Upcoming events and tasks show the first five, with **Show More** for the rest. In a narrower window the sidebar slides over the calendar instead of sitting beside it. In a narrow window (a phone, or half a screen) the view buttons move to the bottom, under the bottom bar, and the month view shows a dot per event with the selected day's events listed under the month.
+The **sidebar** (shown or hidden with the button at the top left, or `F9`) has a small month calendar to jump to any day (week numbers, today in your accent color, a dot under days with events, and the week you're looking at highlighted), your calendars grouped as On This Computer, each online account, and Other Calendars, each with a check box in its color to show or hide it, **Upcoming** events for the next 14 days, your **Tasks** and **World Clocks**. Upcoming events and tasks show the first five, with **Show More** for the rest. In a narrower window the sidebar slides over the calendar instead of sitting beside it. In a narrow window (a phone, or half a screen) the view buttons move to a bar at the bottom, the week view shows 3 days, and the month view shows a dot per event with the selected day's events listed under the month. It works down to 360 × 294 pixels. Din remembers whether the sidebar was open.
 
-In the month view, a day with more events than fit ends with "+N more", which lists them all. In the year view, each day with events has a dot under it for each calendar they're in (up to three).
+In the month view, a day with more events than fit ends with "+N more", which lists them all. In the year view (if turned on), each day with events has a dot under it for each calendar they're in (up to three).
 
 The event editor supports:
-- **Repeat rules:** every N days, weeks, months or years; specific weekdays (Mon/Wed/Fri); monthly on a day number, "the second Tuesday" or "the last Friday"; ending never, on a date, or after N times. Rules made in other apps that Din can't edit are kept as they are.
-- **Time zones:** each event can have its own zone. The editor shows the time in that zone plus "Your time", and daylight saving is handled.
+- **Repeat rules,** on their own page, with a plain sentence saying what will happen (“Every 2 months on the second Tuesday, 6 times”): every N days, weeks, months or years; specific weekdays; monthly on a day number, "the second Tuesday" or "the last Friday"; ending never, on a date, or after N times. Rules made in other apps that Din can't edit are kept as they are.
+- **Time zones:** each event keeps its own zone, and daylight saving is handled. An event in another zone than yours shows a Time Zone row with the time in that zone plus "Your time". To see your whole calendar in another zone (working with a team abroad, or keeping home time while travelling), pick it under **Preferences → General → Time Zone**.
 - **Several reminders per event.**
 - **Overlap warning** when the event clashes with another one.
 - **Location** with address suggestions as you type, **Show on map** (GNOME Maps, or OpenStreetMap in the browser), the **forecast** there when the event starts, and for shops, cafés and the like, their **opening hours**, with a warning when they're closed or close before the event ends (see [Weather and places](#weather-and-places)).
@@ -153,8 +157,9 @@ All text is translatable (gettext; `po/`). French is included, and still needs a
 
 Preferences (`Ctrl+,`) apply right away:
 - **New events:** default reminder and default length.
-- **Calendar view:** first day of the week, whether the week view shows 7, 4 or 3 days, hiding weekends, week numbers, and a second time zone next to the hours.
-- **Weather and places:** looking things up online, showing the weather, and the weather's place.
+- **Calendar view:** first day of the week, whether the week view shows 7, 4 or 3 days, hiding weekends, week numbers, the Year view, the time zone Din shows times in, and a second time zone next to the hours.
+- **Weather and places:** looking things up online (off until you turn it on), showing the weather, and the weather's place.
+- **GNOME:** showing Din's calendars in GNOME Calendar and the top bar (on by default).
 - **Working hours:** shade the time outside them in the day and week views, with their start and end.
 - **Background:** run in background and start at login (see below).
 - **Bottom Bar:** showing the bar, and what's in it (see [Bottom bar](#bottom-bar)).
@@ -162,7 +167,7 @@ Preferences (`Ctrl+,`) apply right away:
 
 ## Background mode
 
-Reminders are desktop notifications with a **Snooze 5 Minutes** button (and **Join** for a video meeting), sent while Din is running. They include reminders set in other apps (such as Google Calendar on your phone). Reminders that came due while Din was closed are shown as "Missed" on the next start (up to 2 days back). If GNOME's own reminder service (evolution-alarm-notify) is running, Din leaves reminders to it.
+Reminders are desktop notifications with **Snooze 10 Minutes** and **Open** (or **Join** for a video meeting). They include reminders set in other apps (such as Google Calendar on your phone). With **Show in GNOME Calendar** on (the default), GNOME's own reminder service sends them, so they come even while Din is closed; otherwise Din sends them while it's running, and ones that came due while it was closed are shown on the next start (up to 2 days back). Either way, none comes twice.
 
 By default closing the window (`Ctrl+W`) keeps Din running hidden; opening it again shows the window (only one copy ever runs). Quit with `Ctrl+Q`.
 
@@ -181,7 +186,7 @@ Din is tested with a calendar of about 8,500 events: ten years of history, 150 r
 - **Guest lists** are read only when needed (opening an event, an invitation's answer), not for every event at startup.
 - **Drawing:** text is laid out once and reused between frames; settings, colors, opening-hours warnings and screen reader descriptions are kept between frames rather than worked out for every event in every frame. The sidebar month reuses its widgets instead of making new ones.
 - **The Agenda** only rebuilds the days whose events changed. A long agenda shows its first days at once and builds the rest between frames.
-- **Imports** go to the calendar service 200 events at a time, and calendar files are read in the background.
+- **Imports** go in 200 events at a time and are written to the file once, and calendar files are read and written in the background.
 
 Threads don't help here: expanding repeating events calls back into Python for every occurrence, so with Python's global lock more threads are slower, not faster (measured: 2 threads 1.3× slower, 12 threads 9×). Din uses the hardware by doing less work, doing it ahead while idle, and leaving compositing to GTK's GPU renderer.
 

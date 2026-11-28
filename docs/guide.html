@@ -151,11 +151,11 @@
       <article class="doc-body">
         <section id="getting-started">
           <h2>Getting Started</h2>
-          <p>Din shows the calendars GNOME already knows about. If you use Google, Microsoft 365, Nextcloud or iCloud, add the account in <b>Settings → Online Accounts</b> (Din has a button for it in <b>Preferences → Calendars</b>) and its calendars appear on their own. Without an account, you can start right away with the calendar on your computer.</p>
+          <p>Din keeps the calendars on your computer as plain iCalendar files, and shows them in GNOME Calendar and the top bar too. The first time it starts, it moves over the calendars GNOME already had. If you use Google, Microsoft 365, Nextcloud or iCloud, add the account in <b>Settings → Online Accounts</b> (Din has a button for it in <b>Preferences → Calendars</b>) and its calendars appear on their own. Without an account, you can start right away with the calendar on your computer.</p>
           <p>Din is laid out like every Taara app, so it works the way you’d expect if you know another one:</p>
           <ul>
-            <li><b>The header bar</b>, with the sidebar button and <b>Today</b> on the left, the views in the middle (Day, Week, Month, Year and Agenda), and <b>+</b> for a new event, search and the main menu on the right. Under it, the period you’re looking at, with arrows to go back and forward.</li>
-            <li><b>The sidebar</b> (<kbd>F9</kbd>), with a small month calendar (days with events have a dot), your calendars with a check box to show or hide each one, <b>Upcoming</b> events for the next two weeks, your <b>Tasks</b> and <b>World Clocks</b>. Long lists show five items and a <b>Show More</b> button. In a narrower window the sidebar slides over the calendar instead of sitting beside it.</li>
+            <li><b>The header bar</b>, with the sidebar button and <b>Today</b> on the left, the views in the middle (Day, Week, Month and Agenda, and Year if you turn it on in Preferences), and <b>+</b> for a new event, search and the main menu on the right. Under it, the period you’re looking at, with arrows to go back and forward.</li>
+            <li><b>The sidebar</b> (<kbd>F9</kbd>), with a small month calendar (days with events have a dot), your calendars grouped by where they live, with a check box in each calendar’s color to show or hide it (right-click one to edit, export or remove it, and <b>New Calendar…</b> is at the bottom), <b>Upcoming</b> events for the next two weeks, your <b>Tasks</b> and <b>World Clocks</b>. Long lists show five items and a <b>Show More</b> button. In a narrower window the sidebar slides over the calendar instead of sitting beside it, and in a narrow one the views move to a bar at the bottom.</li>
             <li><b>The bottom bar</b>, with a button per calendar to show or hide it, the next event and the weather now. You choose what it holds — see <a href="#bottom-bar">Bottom Bar</a>.</li>
           </ul>
           <div class="callout">
@@ -170,7 +170,7 @@
           <ul>
             <li><b>Day</b> and <b>Week</b> show the hours, with all-day events in a row at the top. The week can show 7, 4 or 3 days, and can leave out weekends.</li>
             <li><b>Month</b> shows the whole month; events spanning several days stretch across them. When a day has more than fits, its last line says <b>+3 more</b>: click it to see them all. In a narrow window each event is a dot, and the selected day’s events are listed under the month.</li>
-            <li><b>Year</b> shows twelve months, with a dot in each event’s color under the busy days. Double-click a day to open it.</li>
+            <li><b>Year</b> (turn it on under <b>Preferences → General</b>) shows twelve months, with a dot in each event’s color under the busy days. Double-click a day to open it.</li>
             <li><b>Agenda</b> lists the coming days’ events and the tasks due each day.</li>
           </ul>
           <figure>
@@ -220,7 +220,7 @@
           </ul>
           <p>You can also double-click a day or a time, or drag across the hours in the day and week views, to make an event right there.</p>
           <h3 id="editor">The event editor</h3>
-          <p>Double-click an event, or select it and press <kbd>Enter</kbd>, to open the editor. Besides the title, time and calendar, it has:</p>
+          <p>Click an event to see its details at a glance: when, how it repeats, where, its reminders, calendar and notes, with a trash button and <b>Edit…</b>. <b>Edit…</b>, double-clicking the event, or selecting it and pressing <kbd>Enter</kbd> opens the editor. Besides the title, time and calendar, it has:</p>
           <ul>
             <li><b>Location</b>, with address suggestions as you type, a button to show it on a map, the forecast there and opening hours — see <a href="#places">Places and Weather</a>.</li>
             <li><b>Repeat</b> rules — see <a href="#repeating">Repeating Events</a>.</li>
@@ -262,19 +262,19 @@
 
         <section id="repeating">
           <h2>Repeating Events</h2>
-          <p>In the editor, <b>Repeat</b> can be:</p>
+          <p>In the editor, <b>Repeat</b> opens its own page, with a plain sentence under it saying what will happen (“Every 2 months on the second Tuesday, 6 times”). It can be:</p>
           <ul>
             <li>every so many days, weeks, months or years;</li>
             <li>on chosen weekdays, like Monday, Wednesday and Friday;</li>
             <li>monthly on a day number, on “the second Tuesday”, or on “the last Friday”;</li>
             <li>forever, until a date, or a number of times.</li>
           </ul>
-          <p>When you change or delete one occurrence, Din asks whether it’s for <b>only this event</b>, <b>this and the following</b>, or <b>all</b> of them. Rules made in other apps that the editor can’t show are kept as they are.</p>
+          <p>When you change, move or delete one occurrence, Din asks whether it’s for <b>this event</b> or <b>all events</b>. Rules made in other apps that the editor can’t show are kept as they are.</p>
         </section>
 
         <section id="reminders">
           <h2>Reminders</h2>
-          <p>Reminders are desktop notifications with a <b>Snooze 5 Minutes</b> button. They include reminders set in other apps, such as a calendar on your phone. Reminders that came due while Din wasn’t running are shown as missed the next time it starts, up to two days back.</p>
+          <p>Reminders are desktop notifications with <b>Snooze 10 Minutes</b> and <b>Open</b> (or <b>Join</b> for a video meeting). They include reminders set in other apps, such as a calendar on your phone. With <b>Show in GNOME Calendar</b> on (the default), GNOME sends them, even while Din is closed. Otherwise Din sends them while it runs, and ones that came due while it wasn’t running are shown the next time it starts, up to two days back.</p>
           <p>With <b>travel time</b> set, the time before the event is shaded in the day and week views, and a “Time to Leave” notification tells you when to go. It’s saved the same way Apple Calendar saves it, so it also shows on iPhones and Macs.</p>
           <h3 id="background">Running in the background</h3>
           <p>Closing the window (<kbd>Ctrl</kbd> <kbd>W</kbd>) keeps Din running, hidden, so reminders still arrive; opening it again brings the window back. <kbd>Ctrl</kbd> <kbd>Q</kbd> quits. In Preferences:</p>
@@ -375,18 +375,18 @@
 
         <section id="calendars">
           <h2>Managing Calendars</h2>
-          <p><b>Preferences → Calendars</b> (<kbd>Ctrl</kbd> <kbd>,</kbd>) lists every calendar by account. There you can:</p>
+          <p><b>Preferences → Calendars</b> (<kbd>Ctrl</kbd> <kbd>,</kbd>) lists every calendar with where it lives and how many events it holds. There you can:</p>
           <ul>
-            <li>change a calendar’s color, and show or hide it — this also applies to GNOME Calendar and the top bar;</li>
-            <li>create a calendar on this computer, or remove one;</li>
+            <li>open a calendar’s own page to rename it, change its color, show or hide it, export it or remove it (removing asks first, and offers to export);</li>
+            <li>create a calendar on this computer;</li>
             <li>subscribe to a calendar link (webcal or https .ics);</li>
             <li><b>Add Public Holidays…</b> for your country, with no account needed;</li>
             <li>open Online Accounts to add Google, Microsoft 365, Nextcloud or iCloud.</li>
           </ul>
           <p>Events take their calendar’s color, unless you pick one for an event. Birthdays from your contacts, holidays and subscriptions are read-only.</p>
           <h3 id="import-export">Import, export and backups</h3>
-          <p><b>Import Events…</b> and <b>Export Events…</b> read and write standard .ics files, which other calendar apps understand. Exporting “All calendars” is a full backup, and importing it brings everything back. Importing takes seconds even for thousands of events, and importing the same file again updates the events it added the first time instead of adding them twice.</p>
-          <p>You can also open an .ics file straight from Files, open an invitation attached to an email, or drop a file on Din’s window. For a single event Din asks “Add “Quarterly review”?”, with its date and the calendar it goes in.</p>
+          <p>Each calendar on your computer is a plain .ics file in Din’s folder, and Din keeps a backup of each file’s previous version. <b>Import From File…</b> and <b>Export Events…</b> read and write standard .ics files, which other calendar apps understand. Exporting “All calendars” is a full backup, and importing it brings everything back. Importing takes seconds even for thousands of events, and importing the same file again updates the events it added the first time instead of adding them twice.</p>
+          <p>You can also open an .ics file straight from Files, open an invitation attached to an email, or drop files on Din’s window. An import can be undone from its toast, and a big one shows its progress, with <b>Stop</b>. For a single event Din asks “Add “Quarterly review”?”, with its date and the calendar it goes in.</p>
           <p><b>Refresh</b> in the main menu (<kbd>Ctrl</kbd> <kbd>R</kbd>) asks your online calendars to sync now.</p>
           <h3 id="invitations">Invitations and meetings</h3>
           <p>Events with guests show who’s invited and their answers: going, maybe, not going or no reply yet. When someone else invited you, <b>Going?</b> in the event answers Yes, Maybe or No, and your calendar’s account (Google, Nextcloud, iCloud…) lets the organizer know. Invitations you declined look faded in the views.</p>
@@ -449,7 +449,7 @@
                   <tr><td>Day view</td><td><kbd>Ctrl</kbd> <kbd>1</kbd></td></tr>
                   <tr><td>Week view</td><td><kbd>Ctrl</kbd> <kbd>2</kbd></td></tr>
                   <tr><td>Month view</td><td><kbd>Ctrl</kbd> <kbd>3</kbd></td></tr>
-                  <tr><td>Year view</td><td><kbd>Ctrl</kbd> <kbd>4</kbd></td></tr>
+                  <tr><td>Year view (when turned on)</td><td><kbd>Ctrl</kbd> <kbd>4</kbd></td></tr>
                   <tr><td>Agenda view</td><td><kbd>Ctrl</kbd> <kbd>5</kbd></td></tr>
                   <tr><td>Move between days or times</td><td><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></td></tr>
                   <tr><td>Select the next or previous event</td><td><kbd>Space</kbd> / <kbd>Shift</kbd> <kbd>Space</kbd></td></tr>
