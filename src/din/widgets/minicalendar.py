@@ -13,9 +13,9 @@ from datetime import date, timedelta
 
 from gi.repository import Gtk
 
-from .dates import date_format
+from ..i18n import N_, _
+from ..model.dates import date_format
 from .draw import is_weekend, row_week_number, week_start
-from .i18n import N_, _
 
 WEEKS = 6  # rows, so the calendar never changes height
 

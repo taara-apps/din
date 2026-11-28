@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
-from din.models import Freq
-from din.quickadd import parse
+from din.model.models import Freq
+from din.model.quickadd import parse
 
 NOW = datetime(2026, 9, 24, 10, 17)  # a Thursday
 

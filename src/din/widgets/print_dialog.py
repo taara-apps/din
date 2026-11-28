@@ -12,10 +12,10 @@ from datetime import date
 import cairo
 from gi.repository import Adw, Gio, GLib, Gtk
 
-from . import printing
-from .i18n import N_, _
-from .printing import PrintOptions, Printout
-from .resources import RESOURCE_BASE
+from .. import printing
+from ..i18n import N_, _
+from ..printing import PrintOptions, Printout
+from ..resources import RESOURCE_BASE
 
 SHOW = [("both", N_("Calendar and agenda")), ("calendar", N_("Calendar")), ("agenda", N_("Agenda"))]
 POSITIONS = [

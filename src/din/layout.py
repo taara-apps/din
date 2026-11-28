@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from .models import Occurrence
+from .model.models import Occurrence
 
 MIN_BLOCK = timedelta(minutes=25)  # smallest visual height of a timed event
 DRAG_THRESHOLD = 6  # px the pointer must travel before a press becomes a drag

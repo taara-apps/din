@@ -9,8 +9,8 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 
-from din import draw
-from din.models import Event, Occurrence
+from din.model.models import Event, Occurrence
+from din.widgets import draw
 
 
 def occ(start, end, **kw) -> Occurrence:

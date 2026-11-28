@@ -9,9 +9,9 @@ from datetime import datetime
 
 from gi.repository import GLib
 
-from . import ical
-from .draw import fmt_time
 from .i18n import _, ngettext
+from .model import ical
+from .widgets.draw import fmt_time
 
 
 def city_name(tzid: str) -> str:

@@ -12,13 +12,13 @@ from typing import TYPE_CHECKING
 
 from gi.repository import Adw, Gdk, GObject, Graphene, Gtk, Pango
 
-from . import worldclock
+from .. import worldclock
+from ..i18n import N_, _, ngettext
 from .draw import fmt_time
-from .i18n import N_, _, ngettext
 from .style import color_css_class
 
 if TYPE_CHECKING:
-    from .window import Window
+    from ..window import Window
 
 # id, name, description (in Preferences)
 ITEMS = [

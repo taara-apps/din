@@ -5,8 +5,9 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from din import draw, places
+from din import places
 from din.places import OpeningHours, parse_feature
+from din.widgets import draw
 
 
 @pytest.fixture(autouse=True)

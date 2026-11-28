@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 from gi.repository import GLib, Gtk
 
-from .i18n import _
+from ..i18n import _
 from .style import color_css_class
 
 NOTES_LINES = 3  # the notes' first lines; Edit… shows the rest

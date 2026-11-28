@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import locale
 
-from .i18n import _
+from ..i18n import _
 
 # The US English pattern → the same with the day before the month.
 DAY_FIRST = {

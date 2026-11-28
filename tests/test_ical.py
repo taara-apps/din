@@ -9,8 +9,8 @@ import pytest
 gi.require_version("ICalGLib", "3.0")
 from gi.repository import ICalGLib as I
 
-from din import ical
-from din.models import Event, Freq
+from din.model import ical
+from din.model.models import Event, Freq
 
 
 def roundtrip(ev: Event) -> Event:
@@ -170,7 +170,7 @@ def test_travel_time_uses_apple_property():
 def test_task_roundtrip_and_completion():
     from datetime import date as d
 
-    from din.models import Task
+    from din.model.models import Task
 
     task = Task("Buy milk", due=d(2026, 9, 25), notes="2%")
     comp = ical.component_from_task(task)

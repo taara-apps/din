@@ -9,10 +9,10 @@ from datetime import date, datetime, timedelta
 
 from gi.repository import GLib, Gtk
 
-from ..draw import fill_rect, focus_ring, hex_rgb, is_weekend, line_height, spoken_day, text, week_start
 from ..i18n import _, ngettext
-from ..models import Occurrence
+from ..model.models import Occurrence
 from .canvas import Canvas, Hits
+from .draw import fill_rect, focus_ring, hex_rgb, is_weekend, line_height, spoken_day, text, week_start
 
 MIN_MONTH_W = 168
 

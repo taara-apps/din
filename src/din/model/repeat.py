@@ -9,8 +9,8 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
+from ..i18n import N_, _, ngettext
 from .dates import date_format
-from .i18n import N_, _, ngettext
 from .models import Event, Freq
 
 _MONDAY = date(2026, 9, 21)  # any Monday, for weekday names in the user's language

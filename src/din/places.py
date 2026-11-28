@@ -18,9 +18,10 @@ from pathlib import Path
 
 from gi.repository import Gio, GLib
 
-from . import ical, online
-from .draw import fmt_time
+from . import online
 from .i18n import N_, _
+from .model import ical
+from .widgets.draw import fmt_time
 
 SEARCH_URL = "https://photon.komoot.io/api/"
 DETAILS_URL = "https://nominatim.openstreetmap.org/lookup"

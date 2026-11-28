@@ -4,7 +4,7 @@
 from datetime import date, datetime
 
 from din.layout import assign_lanes, layout_columns
-from din.models import Event, Occurrence, days_covered, sort_occurrences
+from din.model.models import Event, Occurrence, days_covered, sort_occurrences
 
 
 def test_days_covered_excludes_midnight_end():

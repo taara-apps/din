@@ -11,12 +11,12 @@ from datetime import date, datetime, time, timedelta
 from gi.repository import Adw, Gdk, GLib, Gtk, Pango
 
 from .. import APP_ID
-from ..dates import date_format
-from ..draw import fmt_time, uses_12h_clock
 from ..i18n import N_, _
-from ..models import Occurrence, days_covered
-from ..style import color_css_class
-from ..tasks import task_row
+from ..model.dates import date_format
+from ..model.models import Occurrence, days_covered
+from .draw import fmt_time, uses_12h_clock
+from .style import color_css_class
+from .tasks import task_row
 
 DAYS = 30
 BUILD_SECONDS = 0.012  # time spent building rows before letting the window draw

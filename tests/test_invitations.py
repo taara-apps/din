@@ -11,9 +11,9 @@ import gi
 gi.require_version("ICalGLib", "3.0")
 from gi.repository import ICalGLib as I
 
-from din import ical
-from din.meetings import find_meeting
-from din.models import Attendee, Event, Reply
+from din.model import ical
+from din.model.meetings import find_meeting
+from din.model.models import Attendee, Event, Reply
 
 INVITE = """BEGIN:VEVENT
 UID:invite-1@example.com
@@ -145,7 +145,7 @@ def test_guests_are_read_only_when_needed_and_never_dropped_on_save():
 
 
 def test_guest_email_check_rejects_what_does_not_belong_in_an_address():
-    from din.editor import EMAIL
+    from din.widgets.editor import EMAIL
 
     assert EMAIL.fullmatch("sam.lee+work@example.co.uk")
     for bad in (

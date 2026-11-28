@@ -15,9 +15,9 @@ from typing import TYPE_CHECKING
 
 from gi.repository import Gio, GLib
 
-from .dates import date_format
-from .draw import fmt_date_time
 from .i18n import N_
+from .model.dates import date_format
+from .widgets.draw import fmt_date_time
 
 if TYPE_CHECKING:
     from .application import Application

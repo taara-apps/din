@@ -12,17 +12,21 @@ from datetime import date, datetime, time, timedelta
 
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Graphene, Gtk, Pango
 
-from . import (
-    desktop,
-    ical,
-    places,
-    printing,
-    repeat,
-    resources,  # noqa: F401  (registers the UI templates)
-    weather,
-    worldclock,
-)
-from .calendars import (
+from . import desktop, places, printing, weather, worldclock
+from .config import Config
+from .i18n import N_, _, ngettext
+from .model import ical, repeat
+from .model.dates import date_format, month_first
+from .model.eds import Backend
+from .model.history import History
+from .model.meetings import find_meeting
+from .model.models import Event, Freq, Occurrence, Reply, Scope, Task, overlaps, sort_occurrences
+from .model.quickadd import QuickEvent
+from .model.quickadd import parse as quick_parse
+from .resources import RESOURCE_BASE
+from .weather import WeatherService
+from .widgets.agenda import AgendaView
+from .widgets.calendars import (
     can_remove,
     confirm_remove,
     edit_calendar_dialog,
@@ -30,28 +34,18 @@ from .calendars import (
     grouped_calendars,
     new_calendar_dialog,
 )
-from .config import Config
-from .dates import date_format, month_first
-from .dock import Dock
-from .draw import Theme, fmt_date_time, fmt_time, on_clock_change, set_first_weekday, spoken_event
-from .editor import CalendarChoice, EventEditor, ask_scope, open_uri, reminder_label
-from .eds import Backend
-from .eventpopover import EventDetails, EventPopover
-from .history import History
-from .i18n import N_, _, ngettext
-from .meetings import find_meeting
-from .minicalendar import MiniCalendar
-from .models import Event, Freq, Occurrence, Reply, Scope, Task, overlaps, sort_occurrences
-from .print_dialog import PrintDialog
-from .quickadd import QuickEvent
-from .quickadd import parse as quick_parse
-from .resources import RESOURCE_BASE
-from .style import check_css_class, color_css_class
-from .tasks import TaskDialog, task_row
-from .views import AgendaView, MonthView, TimeGridView, YearView
-from .views.canvas import DragLayer
-from .views.timegrid import ZOOM_STEP
-from .weather import WeatherService
+from .widgets.canvas import DragLayer
+from .widgets.dock import Dock
+from .widgets.draw import Theme, fmt_date_time, fmt_time, on_clock_change, set_first_weekday, spoken_event
+from .widgets.editor import CalendarChoice, EventEditor, ask_scope, open_uri, reminder_label
+from .widgets.eventpopover import EventDetails, EventPopover
+from .widgets.minicalendar import MiniCalendar
+from .widgets.month import MonthView
+from .widgets.print_dialog import PrintDialog
+from .widgets.style import check_css_class, color_css_class
+from .widgets.tasks import TaskDialog, task_row
+from .widgets.timegrid import ZOOM_STEP, TimeGridView
+from .widgets.year import YearView
 
 VIEWS = [  # name, shortcut, icon (for the bottom switcher), in the order of the view toggles
     ("day", "<Control>1", "view-paged-symbolic"),
@@ -2117,7 +2111,7 @@ class Window(Adw.ApplicationWindow):
     def _on_drag_value(self, target: Gtk.DropTarget, _param) -> None:
         """Only a drag with calendar files shows the overlay (judged by their names:
         nothing is read until they're dropped)."""
-        from .calendars import looks_like_calendar
+        from .widgets.calendars import looks_like_calendar
 
         value = target.get_value()
         usable = value is not None and any(looks_like_calendar(f) for f in value.get_files())
@@ -2131,7 +2125,7 @@ class Window(Adw.ApplicationWindow):
 
     def open_files(self, files) -> bool:
         """Add the events in .ics files, one file at a time (an invitation, a backup…)."""
-        from .calendars import import_file, is_calendar_file
+        from .widgets.calendars import import_file, is_calendar_file
 
         calendars = [f for f in files if is_calendar_file(f)]
         if not calendars:

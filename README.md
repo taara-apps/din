@@ -52,7 +52,7 @@ The UI follows the GNOME Human Interface Guidelines and the Taara brand book in 
 
 On first run Din registers itself with the desktop: `~/.local/share/applications/io.github.taara_apps.Din.desktop` and a matching icon. That puts Din in the app grid, and GNOME Shell needs it to display notifications.
 
-Preferences are stored in GSettings (schema `io.github.taara_apps.Din`), so desktop backups include them and you can read or change them with `gsettings` or dconf Editor. Run from the source folder, point `gsettings` at the compiled schema: `gsettings --schemadir src/din/data list-recursively io.github.taara_apps.Din`. Events live in the calendar service.
+Preferences are stored in GSettings (schema `io.github.taara_apps.Din`), so desktop backups include them and you can read or change them with `gsettings` or dconf Editor. Run from the source folder, point `gsettings` at the compiled schema: `gsettings --schemadir src/din/data list-recursively io.github.taara_apps.Din`. Calendars on this computer are `.ics` files in Din's data folder (`~/.var/app/io.github.taara_apps.Din/data/din/calendars/` in the Flatpak, `~/.local/share/din/calendars/` from source), with each file's previous version in `backups/`; online accounts and subscriptions live in the calendar service.
 
 ## Calendars
 
@@ -191,7 +191,7 @@ To see where time goes: `DIN_PROFILE=year uv run tools/benchmark.py` profiles mo
 
 The project's website is in `docs/`, a static site with no build step and nothing loaded from other servers:
 
-- `index.html`: the home page, with the views, a working quick add demo (`quickadd.js`, the same rules as `src/din/quickadd.py` in JavaScript), the features, questions and answers;
+- `index.html`: the home page, with the views, a working quick add demo (`quickadd.js`, the same rules as `src/din/model/quickadd.py` in JavaScript), the features, questions and answers;
 - `guide.html`: the user guide, with every keyboard shortcut;
 - `download.html`: installing, building, troubleshooting and what's new;
 - `404.html`: shown by GitHub Pages for missing pages;
@@ -222,51 +222,57 @@ The calendar-service tests never touch your own calendars: they run their own D-
 
 ```
 src/din/
-  models.py       Event / Occurrence model (no UI)
-  history.py      undo/redo history saved to ~/.local/state/din/history.json
+  application.py  Adw.Application: actions, preferences, about, shortcuts (wiring)
+  window.py       main window: header bar, view toggles, sidebar, event actions, undo (wiring)
+  model/          Din's data, with no GTK (tests/test_layout.py checks):
+    models.py       Event / Occurrence model
+    ical.py         Event <-> iCalendar conversion, time zones, repeat rules
+    localstore.py   Din's own calendar files: safe writes, backups, other apps' data kept
+    eds.py          the backend: Din's files and Evolution Data Server (online accounts,
+                    subscriptions, task lists); live cache, recurrence, saving, import/export
+    repeat.py       how an event repeats, in one sentence
+    dates.py        date formats that follow the region
+    quickadd.py     parses “Lunch with Sam tomorrow 1pm”
+    history.py      undo/redo history saved to ~/.local/state/din/history.json
+    holidays.py     public holiday feeds
+    meetings.py     video meeting links (Google Meet, Zoom, Teams…) for the Join button
+  widgets/        one module per component:
+    canvas.py       pointer and keyboard handling for the drawn views
+    month.py, timegrid.py (day, week), year.py, agenda.py
+    eventpopover.py what clicking an event shows
+    editor.py       the event dialog, with its Repeat page
+    calendars.py    the calendar list's dialogs and the Calendars page in Preferences
+    minicalendar.py the sidebar's month
+    dock.py         the bottom bar and its Preferences page
+    tasks.py        task dialog and task rows
+    print_dialog.py the print dialog with its preview
+    place_search.py address suggestions under an entry
+    draw.py         drawing helpers; fonts and colors read from libadwaita style classes
+    style.py        generated CSS classes for user-chosen calendar/event colors
   printing.py     printouts: calendar and agenda layouts, pages, PDF and image output
-  print_dialog.py the print dialog with its preview
-  dock.py         the bottom bar and its Preferences page
   places.py       address search, opening hours (OpenStreetMap)
-  place_search.py address suggestions under an entry
   weather.py      forecasts (Open-Meteo)
-  online.py       small background web requests
-  holidays.py     public holiday feeds
-  search_provider.py  GNOME Shell search provider (D-Bus)
-  quickadd.py     parses “Lunch with Sam tomorrow 1pm”
-  tasks.py        task dialog and task rows
-  meetings.py     video meeting links (Google Meet, Zoom, Teams…) for the Join button
-  minicalendar.py the sidebar's month
+  online.py       small background web requests (only when turned on)
   worldclock.py   world clock helpers
-  i18n.py         gettext setup (po/ has the translations)
-  eds.py          calendar-service backend: calendars, live cache, recurrence, saving, undo, import/export
-  ical.py         Event <-> iCalendar conversion, time zones, repeat rules
-  calendars.py    Manage Calendars page, new calendar / subscribe dialogs, import/export
-  layout.py       overlap/lane layout and drag state (no UI)
-  ui/             GtkBuilder files: window, editor, preferences, task dialog, print dialog,
-                  shortcuts dialog
-  icons/          custom symbolic icons
-  style.css       the few style rules libadwaita doesn't have: color dots, the sidebar month,
-                  drag handles (compiled into the GResource)
-  resources.py    loads data/din.gresource (built by tools/build-resources.sh)
-  locale/         compiled translations (built by tools/update-translations.sh)
-  application.py  Adw.Application: actions, preferences, about, shortcuts
-  window.py       main window: header bar, view toggles, sidebar, event actions, undo
-  editor.py       event editor dialog, recurring-event prompt
-  views/          canvas.py (pointer and keyboard handling), timegrid.py (day, week),
-                  month.py, year.py, agenda.py
-  draw.py         drawing helpers; fonts and colors read from libadwaita style classes
+  search_provider.py  GNOME Shell search provider (D-Bus)
   reminders.py    notification timer
   desktop.py      .desktop entry, icon, start at login
-  style.py        generated CSS classes for user-chosen calendar/event colors
   config.py       preferences, in GSettings (schema in data/)
+  i18n.py         gettext setup (po/ has the translations)
+  layout.py       overlap/lane layout and drag state (no UI)
+  resources.py    loads data/din.gresource (built by tools/build-resources.sh)
+  ui/             the UI files: window, event dialog, preferences, task dialog, print dialog,
+                  shortcuts dialog
+  icons/          custom symbolic icons
+  style.css       the few style rules libadwaita doesn't have (compiled into the GResource)
+  locale/         compiled translations (built by tools/update-translations.sh)
 po/               translations (din.pot template, fr.po)
 tests/            unit tests, and calendar-service tests run by run-eds-tests.sh
 tools/            build-resources.sh, update-translations.sh, install-search-provider.sh,
                   build-flatpak.sh, take-screenshots.py, benchmark.py
 data/             desktop entry, app metadata, settings schema and D-Bus service for installed builds
 design/taara/     the Taara brand book: principles, layout, components, logos and icons
-build-aux/        the Flatpak manifest
+build-aux/        the Flatpak manifests (release, and Devel for development builds)
 ```
 
 ## License

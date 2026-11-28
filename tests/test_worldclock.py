@@ -3,7 +3,8 @@
 
 from datetime import datetime
 
-from din import ical, worldclock
+from din import worldclock
+from din.model import ical
 
 
 def test_city_name():

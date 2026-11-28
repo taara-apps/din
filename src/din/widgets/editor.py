@@ -14,21 +14,16 @@ from urllib.parse import unquote, urlparse
 
 from gi.repository import Adw, GLib, Gtk
 
-from . import (
-    ical,
-    places,
-    repeat,
-    resources,  # noqa: F401  (registers the UI templates)
-    weather,
-)
-from .dates import date_format
+from .. import places, weather
+from ..i18n import N_, _, ngettext
+from ..model import ical, repeat
+from ..model.dates import date_format
+from ..model.meetings import find_meeting
+from ..model.models import EVENT_COLORS, Attendee, Event, Freq, Reply, Scope
+from ..places import OpeningHours, Place
+from ..resources import RESOURCE_BASE
 from .draw import first_weekday, fmt_time
-from .i18n import N_, _, ngettext
-from .meetings import find_meeting
-from .models import EVENT_COLORS, Attendee, Event, Freq, Reply, Scope
 from .place_search import PlaceSearch
-from .places import OpeningHours, Place
-from .resources import RESOURCE_BASE
 from .style import color_css_class
 
 # Labels are marked with N_() and translated where they're shown.

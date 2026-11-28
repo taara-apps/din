@@ -5,8 +5,8 @@
 
 from datetime import date, datetime
 
-from din.models import Event, Freq
-from din.repeat import join_names, sentence
+from din.model.models import Event, Freq
+from din.model.repeat import join_names, sentence
 
 TUESDAY = datetime(2026, 11, 10, 9)  # the second Tuesday of November 2026
 

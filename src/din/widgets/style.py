@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from gi.repository import Gdk, Gtk
 
-from .models import EVENT_COLORS
+from ..model.models import EVENT_COLORS
 
 _provider = Gtk.CssProvider()
 _colors: set[str] = set()

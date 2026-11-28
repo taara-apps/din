@@ -8,8 +8,12 @@ from __future__ import annotations
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 
-from ..dates import date_format
-from ..draw import (
+from ..i18n import N_, _, ngettext
+from ..layout import DragState
+from ..model.dates import date_format
+from ..model.models import Occurrence, days_covered
+from .canvas import Canvas, Hits
+from .draw import (
     event_bar,
     faded,
     fill_rect,
@@ -28,10 +32,6 @@ from ..draw import (
     vline,
     week_start,
 )
-from ..i18n import N_, _, ngettext
-from ..layout import DragState
-from ..models import Occurrence, days_covered
-from .canvas import Canvas, Hits
 
 GAP = 2  # between chips
 

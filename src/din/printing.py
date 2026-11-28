@@ -18,11 +18,11 @@ import gi
 gi.require_version("PangoCairo", "1.0")
 from gi.repository import GLib, Gtk, Pango, PangoCairo
 
-from .dates import date_format
-from .draw import fmt_time, hex_rgb, week_start
 from .i18n import N_, _, ngettext
 from .layout import layout_columns
-from .models import Occurrence, days_covered, sort_occurrences
+from .model.dates import date_format
+from .model.models import Occurrence, days_covered, sort_occurrences
+from .widgets.draw import fmt_time, hex_rgb, week_start
 
 MARGIN = 36  # page margin
 GAP = 18  # between the calendar and the agenda

@@ -11,9 +11,14 @@ from datetime import date, datetime, time, timedelta
 
 from gi.repository import Gdk, GLib, Gtk
 
-from .. import ical, worldclock
-from ..dates import date_format
-from ..draw import (
+from .. import worldclock
+from ..i18n import N_, _, ngettext, pgettext
+from ..layout import MIN_BLOCK, DragState, assign_lanes, layout_columns
+from ..model import ical
+from ..model.dates import date_format
+from ..model.models import Occurrence, days_covered, overlaps
+from .canvas import Canvas, Hits
+from .draw import (
     event_bar,
     event_chip,
     faded,
@@ -35,10 +40,6 @@ from ..draw import (
     week_number,
     week_start,
 )
-from ..i18n import N_, _, ngettext, pgettext
-from ..layout import MIN_BLOCK, DragState, assign_lanes, layout_columns
-from ..models import Occurrence, days_covered, overlaps
-from .canvas import Canvas, Hits
 
 SNAP_MIN = 15
 KEY_STEP = timedelta(minutes=30)  # arrow keys move the focused time by this much

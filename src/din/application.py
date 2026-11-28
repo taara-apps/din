@@ -14,28 +14,20 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, GObject, Gtk
 
-from . import (  # noqa: F401  (shown in About)
-    DONATE_URL,
-    ISSUE_URL,
-    VERSION,
-    WEBSITE,
-    desktop,
-    ical,
-    places,
-    resources,
-    style,
-)
-from .calendars import CalendarsPage
+from . import DONATE_URL, VERSION, desktop, places
 from .config import Config
-from .dock import DockPage
-from .draw import fmt_hour
-from .editor import REMINDER_CHOICES
-from .eds import Backend
 from .i18n import _
-from .place_search import PlaceSearch
+from .model import ical
+from .model.eds import Backend
 from .reminders import ReminderService
 from .resources import RESOURCE_BASE
 from .search_provider import SearchProvider
+from .widgets import style
+from .widgets.calendars import CalendarsPage
+from .widgets.dock import DockPage
+from .widgets.draw import fmt_hour
+from .widgets.editor import REMINDER_CHOICES
+from .widgets.place_search import PlaceSearch
 from .window import VIEWS, Window
 
 

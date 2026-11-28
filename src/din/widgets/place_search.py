@@ -10,9 +10,9 @@ from collections.abc import Callable
 
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
-from . import places
-from .i18n import _
-from .places import Place
+from .. import places
+from ..i18n import _
+from ..places import Place
 
 TYPING_PAUSE_MS = 350  # search once typing stops for this long
 MIN_CHARS = 3

@@ -9,12 +9,12 @@ from collections.abc import Callable
 
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
-from . import ical
-from .dates import date_format
+from ..i18n import N_, _, ngettext
+from ..model import ical
+from ..model.dates import date_format
+from ..model.eds import Backend, Calendar, ImportPlan
+from ..model.models import EVENT_COLORS
 from .draw import fmt_date_time
-from .eds import Backend, Calendar, ImportPlan
-from .i18n import N_, _, ngettext
-from .models import EVENT_COLORS
 from .style import color_css_class
 
 
@@ -353,7 +353,7 @@ def subscribe_dialog(backend: Backend, parent: Gtk.Widget) -> None:
 
 
 def holidays_dialog(backend: Backend, parent: Gtk.Widget) -> None:
-    from .holidays import HOLIDAYS, calendar_name, default_index, feed_url
+    from ..model.holidays import HOLIDAYS, calendar_name, default_index, feed_url
 
     row = Adw.ComboRow(
         title=_("_Country or Region"),

@@ -15,9 +15,9 @@ gi.require_version("ECal", "2.0")
 from gi.repository import ECal, GLib
 from gi.repository import ICalGLib as I
 
-from din import ical
-from din.localstore import CalendarFile, LocalStore, atomic_write, read_calendar
-from din.models import Event, Freq
+from din.model import ical
+from din.model.localstore import CalendarFile, LocalStore, atomic_write, read_calendar
+from din.model.models import Event, Freq
 
 DATA = Path(__file__).parent / "data"
 ALL, THIS, FUTURE = ECal.ObjModType.ALL, ECal.ObjModType.THIS, ECal.ObjModType.THIS_AND_FUTURE

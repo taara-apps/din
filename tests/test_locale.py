@@ -7,7 +7,7 @@ import locale
 
 import pytest
 
-from din import draw
+from din.widgets import draw
 
 
 def with_time_locale(name: str):
@@ -46,7 +46,7 @@ DAY = __import__("datetime").date(2026, 11, 10)
     ],
 )
 def test_untranslated_dates_follow_the_region(name, short, long_, monkeypatch):
-    from din import dates
+    from din.model import dates
 
     with_time_locale(name)
     monkeypatch.setattr(dates, "_", lambda text: text)  # no translation: English patterns
@@ -55,7 +55,7 @@ def test_untranslated_dates_follow_the_region(name, short, long_, monkeypatch):
 
 
 def test_a_translation_keeps_its_own_pattern(monkeypatch):
-    from din import dates
+    from din.model import dates
 
     with_time_locale("en_GB.UTF-8")
     monkeypatch.setattr(dates, "_", lambda text: "%-d %b" if text == "%b %-d" else text)

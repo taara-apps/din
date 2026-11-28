@@ -20,9 +20,9 @@ gi.require_version("GdkPixbuf", "2.0")
 import cairo
 from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango, PangoCairo
 
-from .dates import date_format
-from .desktop import IN_FLATPAK, PORTAL
-from .i18n import N_, _, ngettext, pgettext
+from ..desktop import IN_FLATPAK, PORTAL
+from ..i18n import N_, _, ngettext, pgettext
+from ..model.dates import date_format
 
 # -- locale & clock ----------------------------------------------------------
 

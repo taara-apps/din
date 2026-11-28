@@ -18,8 +18,8 @@ gi.require_version("ICalGLib", "3.0")
 from gi.repository import GLib
 from gi.repository import ICalGLib as I
 
-from din import ical
-from din.models import Event, Freq
+from din.model import ical
+from din.model.models import Event, Freq
 
 
 @pytest.fixture(autouse=True)

@@ -10,7 +10,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from typing import Any
 
-from .i18n import N_
+from ..i18n import N_
 
 # The GNOME/Adwaita accent palette.
 EVENT_COLORS = [  # names are translated where shown

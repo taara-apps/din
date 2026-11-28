@@ -8,7 +8,7 @@ from __future__ import annotations
 import locale
 import os
 
-from .i18n import N_, _
+from ..i18n import N_, _
 
 # (name, Google calendar id, ISO country codes it applies to). Every id here was
 # checked to exist.

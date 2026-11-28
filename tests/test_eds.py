@@ -14,8 +14,8 @@ if not os.environ.get("DIN_EDS_TEST"):
 
 from gi.repository import GLib
 
-from din.eds import Backend, LocalCalendar
-from din.models import Event, Freq, Scope
+from din.model.eds import Backend, LocalCalendar
+from din.model.models import Event, Freq, Scope
 
 RANGE = (datetime(2026, 9, 1), datetime(2026, 12, 1))
 
@@ -267,7 +267,7 @@ def test_subscribe_keeps_encoded_link(backend):
 def test_tasks(backend):
     from datetime import date as d
 
-    from din.models import Task
+    from din.model.models import Task
 
     uid = backend.add_local_calendar("Chores", "#3a944a", kind="tasks")
     tl = backend.connect_calendar_sync(uid)

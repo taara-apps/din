@@ -7,7 +7,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 
-from din.eventpopover import first_lines, linkify
+from din.widgets.eventpopover import first_lines, linkify
 
 
 def test_links_in_text_become_clickable_and_text_is_escaped():

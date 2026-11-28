@@ -18,12 +18,12 @@ from datetime import datetime, timedelta
 from gi.repository import Gio, GLib
 
 from .config import Config
-from .dates import date_format
-from .draw import fmt_time
-from .eds import Backend
 from .i18n import N_, _, ngettext
-from .meetings import find_meeting
-from .models import Occurrence
+from .model.dates import date_format
+from .model.eds import Backend
+from .model.meetings import find_meeting
+from .model.models import Occurrence
+from .widgets.draw import fmt_time
 
 CHECK_INTERVAL_S = 20
 MAX_CATCH_UP = timedelta(days=2)  # don't replay reminders older than this

@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 from gi.repository import Gdk, GLib, Graphene, Gtk
 
-from ..draw import Palette, event_bar, stroke_rect
+from .draw import Palette, event_bar, stroke_rect
 
 MAX_COPY_HEIGHT = 120  # the faded copy under the pointer is at most this tall
 DRAG_THRESHOLD = 6  # pixels the pointer moves before a click counts as a drag

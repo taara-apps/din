@@ -10,12 +10,11 @@ from datetime import date, datetime, time, timedelta
 
 from gi.repository import Adw, GLib, GObject, Gtk
 
-from . import resources  # noqa: F401  (registers the UI templates)
+from ..i18n import _
+from ..model.models import Task
+from ..resources import RESOURCE_BASE
 from .draw import fmt_time
 from .editor import CalendarChoice, DateButton, TimeButton, confirm_discard, fmt_date
-from .i18n import _
-from .models import Task
-from .resources import RESOURCE_BASE
 
 
 def due_text(task: Task, today: date | None = None) -> str:

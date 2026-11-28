@@ -78,10 +78,10 @@ from gi.repository import Adw, GdkPixbuf, Gio, GLib, Graphene, Gtk
 
 from din import online, places, weather
 from din.application import Application
-from din.draw import week_start
-from din.models import Event, Freq, Task
+from din.model.models import Event, Freq, Task
 from din.places import PlaceDetails
 from din.weather import Conditions, WeatherService
+from din.widgets.draw import week_start
 
 # Nothing goes online: every web request fails, and the lookups the screenshots
 # show (the forecast, a place's opening hours) get made-up answers instead.
