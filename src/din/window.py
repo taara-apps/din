@@ -531,6 +531,7 @@ class Window(Adw.ApplicationWindow):
     def apply_settings(self) -> None:
         """Preferences changed: redraw everything with the new settings."""
         self._apply_display_zone()
+        self.backend.set_sharing(self.config["share-with-gnome"])
         self._apply_first_weekday()
         weather.set_unit(self.config["temperature-unit"])
         self._fill_view_toggles()

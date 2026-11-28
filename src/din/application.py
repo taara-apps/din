@@ -119,7 +119,7 @@ class Application(Adw.Application):
         desktop.install()
         self.config = Config()
         ical.set_display_zone(self.config["time-zone"] or None)  # before anything reads a time
-        self.backend = Backend()
+        self.backend = Backend(share=self.config["share-with-gnome"])
         self.reminders = ReminderService(self, self.backend, self.config)
         self._install_actions()
 
@@ -347,6 +347,7 @@ class Application(Adw.Application):
         )
         search.set_text(place["name"] if place else "")
 
+        switch("share_with_gnome", "share-with-gnome")
         background = get("run_in_background")
         background.set_active(config["run-in-background"])
         background.connect("notify::active", self._on_background_toggled)

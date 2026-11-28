@@ -473,3 +473,42 @@ def test_times_follow_the_display_zone(backend, cal):
         }
     finally:
         ical.set_display_zone(None)
+
+
+def test_din_calendars_are_shared_with_gnome(tmp_path):
+    """With sharing on, each of Din's files is also an Evolution calendar kept in
+    that file: GNOME Calendar and the top bar see it, GNOME's alarm daemon reminds
+    of it (so Din doesn't), and what GNOME Calendar adds lands in Din's file."""
+    from gi.repository import ECal as EC
+
+    from din.model import ical
+
+    shared = Backend(local_root=tmp_path / "din", share=True)
+    pump(shared, lambda: shared._local_ready and shared._registry_settled)  # (the copying can go on)
+    cal = new_calendar(shared, "file", "Shared", "#3584e4")
+    uid = "din-" + cal.uid
+    pump(shared, lambda: shared.registry.ref_source(uid) is not None)
+    source = shared.registry.ref_source(uid)
+    local = source.get_extension("Local Backend")
+    assert local.get_custom_file().get_path() == str(cal.path) and source.get_display_name() == "Shared"
+    assert uid not in shared.calendars and shared.shared(cal)  # shown once in Din
+
+    # GNOME Calendar adds an event through Evolution: it lands in Din's file.
+    box = {}  # connected asynchronously, as GNOME Calendar does (a blocking connect waits out its timeout)
+    EC.Client.connect(
+        source, EC.ClientSourceType.EVENTS, 30, None, lambda _s, r: box.update(c=EC.Client.connect_finish(r))
+    )
+    pump(shared, lambda: "c" in box)
+    client = box["c"]
+    comp = ical.component_from_event(
+        Event("From GNOME", datetime(2026, 9, 24, 12), datetime(2026, 9, 24, 13))
+    )
+    client.create_object_sync(comp, EC.OperationFlags.NONE, None)
+    pump(shared, lambda: "From GNOME" in [o.event.title for o in occs(shared, cal)])
+
+    # Din's changes reach GNOME: the name, and removing the calendar.
+    shared.rename_calendar(cal, "Renamed")
+    pump(shared, lambda: shared.registry.ref_source(uid).get_display_name() == "Renamed")
+    shared.set_sharing(False)
+    pump(shared, lambda: shared.registry.ref_source(uid) is None)
+    assert not shared.shared(cal)

@@ -53,6 +53,7 @@ PREFETCH_SLICE_US = 6000  # idle work in slices this long, so drawing never wait
 LONG_EVENT = timedelta(days=7)  # events at least this long are checked one by one
 IMPORT_BATCH = 200  # events sent to the calendar service at once when importing
 SUBSCRIPTION_REFRESH_MINUTES = 24 * 60  # subscriptions are refreshed daily
+SHARED_PREFIX = "din-"  # Evolution's IDs for Din's own calendars, as GNOME sees them
 DISK_SETTLE_MS = 300  # wait for other programs to finish writing a calendar file
 
 
@@ -266,9 +267,11 @@ class Backend(GObject.Object):
         "calendars-changed": (GObject.SignalFlags.RUN_LAST, None, ()),
     }
 
-    def __init__(self, local_root: Path | None = None):
-        """local_root: Din's data folder (tests use a temporary one)."""
+    def __init__(self, local_root: Path | None = None, share: bool = False):
+        """local_root: Din's data folder (tests use a temporary one). share: show Din's
+        own calendars in GNOME Calendar and the top bar too (see set_sharing)."""
         super().__init__()
+        self._share = share
         # Evolution's list of calendars, connected in the background (see _on_registry).
         self.registry: E.SourceRegistry | None = None
         self._registry_settled = False  # connected, or failed (then only Din's own calendars)
@@ -318,6 +321,7 @@ class Backend(GObject.Object):
         if self.registry is not None:
             for uid in self.local.state["migrated"]:  # copied before Din turned copies off
                 self._turn_off_copied(uid)
+        self._share_all()
         self._sync_sources()
 
     # -- calendars -------------------------------------------------------------------
@@ -389,6 +393,7 @@ class Backend(GObject.Object):
         self.calendars[cal.uid] = cal
         self._store(cal, cal.__dict__.pop("_first", []), clone=False)
         cal.loaded = True
+        self._share_one(cal)
 
     def _on_local_read(self, cals: list[LocalCalendar] | None, error: GLib.Error | None) -> None:
         if error is not None:
@@ -451,6 +456,7 @@ class Backend(GObject.Object):
     def _gone(self, cal: LocalCalendar) -> None:
         if self.calendars.get(cal.uid) is cal:
             self.calendars.pop(cal.uid)
+            self._unshare(cal.uid)
             self.emit("calendars-changed")
             self._queue_changed()
 
@@ -466,6 +472,67 @@ class Backend(GObject.Object):
         self._store(cal, _events_of(added), clone=False)
         return GLib.SOURCE_REMOVE
 
+    # -- sharing Din's own calendars with GNOME -------------------------------------------
+    #
+    # GNOME Calendar, the top bar's clock and GNOME's alarm daemon read Evolution's
+    # calendars. Each of Din's files is also registered there as a calendar kept in
+    # that file (an Evolution "local" calendar with a custom file), so they show
+    # Din's calendars, GNOME reminds of their events while Din is closed, and changes
+    # made in GNOME Calendar land in Din's file (which Din notices: _watch_files).
+
+    @property
+    def sharing(self) -> bool:
+        return self._share
+
+    def set_sharing(self, share: bool) -> None:
+        if share != self._share:
+            self._share = share
+            self._share_all()
+
+    def shared(self, cal: Calendar) -> bool:
+        """Is this one of Din's calendars that GNOME sees (and reminds of)?"""
+        if not (self._share and self.registry is not None and isinstance(cal, LocalCalendar)):
+            return False
+        source = self.registry.ref_source(SHARED_PREFIX + cal.uid)
+        return source is not None and source.get_enabled()
+
+    def _share_all(self) -> None:
+        if self.registry is None or not self._local_ready:
+            return
+        for cal in list(self.calendars.values()):
+            if isinstance(cal, LocalCalendar):
+                (self._share_one if self._share else lambda c: self._unshare(c.uid))(cal)
+
+    def _share_one(self, cal: LocalCalendar) -> None:
+        """Register (or update) a calendar file with Evolution. One GNOME turned off
+        stays off; renames and colors follow Din's."""
+        if not self._share or self.registry is None or cal.client is None or cal.error:
+            return
+        uid = SHARED_PREFIX + cal.uid
+        source = self.registry.ref_source(uid)
+        if source is None:  # not registered yet
+            source = E.Source.new_with_uid(uid, None)
+            source.set_parent("local-stub")
+            local = source.get_extension(E.SOURCE_EXTENSION_LOCAL_BACKEND)
+            local.set_custom_file(Gio.File.new_for_path(str(cal.path)))
+            local.set_writable(True)
+            calendar = source.get_extension(E.SOURCE_EXTENSION_CALENDAR)
+            calendar.set_backend_name("local")
+            source.set_display_name(cal.name)
+            calendar.set_color(cal.color)
+            self._commit(source)
+            return
+        calendar = source.get_extension(E.SOURCE_EXTENSION_CALENDAR)
+        if source.get_display_name() != cal.name or calendar.get_color() != cal.color:
+            source.set_display_name(cal.name)
+            calendar.set_color(cal.color)
+            source.write(None, _report_source("update", "write_finish"))
+
+    def _unshare(self, calendar_id: str) -> None:
+        source = self.registry.ref_source(SHARED_PREFIX + calendar_id) if self.registry else None
+        if source is not None:
+            source.remove(None, _report_source("remove", "remove_finish"))
+
     # -- copying Evolution's calendars on this computer, once ---------------------------
 
     def _skip_copied(self, wanted: dict) -> None:
@@ -474,7 +541,9 @@ class Backend(GObject.Object):
         is added to it after its copy was taken. Ones made later (in GNOME Calendar,
         say) show as they are."""
         for uid, source in list(wanted.items()):
-            if _is_local_source(source) and (
+            if uid.startswith(SHARED_PREFIX):  # Din's own calendars, as GNOME sees them
+                del wanted[uid]
+            elif _is_local_source(source) and (
                 uid in self.local.state["migrated"]
                 or uid in self._migrating
                 or isinstance(self.calendars.get(uid), LocalCalendar)
@@ -736,6 +805,7 @@ class Backend(GObject.Object):
             cal.details["color"] = color
             client = cal.client
             self.run(lambda: client.set_details(color=color), self._report("change a calendar's color"))
+            self._share_one(cal)
         else:
             cal._ext.set_color(color)
             cal.source.write(None, None, None)
@@ -748,6 +818,7 @@ class Backend(GObject.Object):
             cal.details["name"] = name
             client = cal.client
             self.run(lambda: client.set_details(name=name), self._report("rename a calendar"))
+            self._share_one(cal)
         else:
             cal.source.set_display_name(name)
             cal.source.write(None, None, None)
@@ -836,6 +907,7 @@ class Backend(GObject.Object):
         removed from Evolution."""
         if isinstance(cal, LocalCalendar):
             self.calendars.pop(cal.uid, None)
+            self._unshare(cal.uid)
             path = cal.path
             self.run(lambda: self.local.remove(path), self._report("remove a calendar"))
             self.emit("calendars-changed")
@@ -1408,6 +1480,18 @@ class Backend(GObject.Object):
 
     def import_text(self, calendar_uid: str, text: str) -> int:
         return self.plan_import(calendar_uid, text)()
+
+
+def _report_source(what: str, finish: str):
+    """A callback for an Evolution source's write or remove, saying if it failed."""
+
+    def done(source, result) -> None:
+        try:
+            getattr(source, finish)(result)
+        except GLib.Error as e:
+            print(f"Din: couldn't {what} {source.get_display_name()} in GNOME: {e.message}", file=sys.stderr)
+
+    return done
 
 
 def _events_of(comps) -> list[I.Component]:

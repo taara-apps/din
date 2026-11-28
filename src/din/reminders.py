@@ -115,9 +115,11 @@ class ReminderService:
             if travel and not occ.event.all_day and since < leave_at <= now:
                 self.notify_leave(occ, now)
                 due.append(occ)
-            # GNOME's daemon shows the reminders of Evolution's calendars (but knows
-            # nothing of travel time, above); Din's own files are Din's to remind of.
-            if self.gnome_alarms and not isinstance(self.backend.calendar(occ.event.calendar), LocalCalendar):
+            # GNOME's daemon shows the reminders of the calendars it sees: Evolution's,
+            # and Din's own when shared with GNOME (it knows nothing of travel time,
+            # above). Din reminds of the rest itself.
+            cal = self.backend.calendar(occ.event.calendar)
+            if self.gnome_alarms and (not isinstance(cal, LocalCalendar) or self.backend.shared(cal)):
                 continue
             for minutes in occ.event.reminders:
                 fire_at = occ.start - timedelta(minutes=minutes)

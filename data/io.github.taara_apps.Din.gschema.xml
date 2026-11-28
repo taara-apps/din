@@ -96,6 +96,11 @@
     </key>
 
     <!-- Preferences: Background -->
+    <key name="share-with-gnome" type="b">
+      <default>true</default>
+      <summary>Show Din’s calendars in GNOME Calendar and the top bar</summary>
+      <description>Also lets GNOME remind of their events while Din is closed.</description>
+    </key>
     <key name="run-in-background" type="b">
       <default>true</default>
       <summary>Keep running after the window is closed, for reminders</summary>

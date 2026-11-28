@@ -116,8 +116,18 @@ Adw.PreferencesDialog dialog {
     }
 
     Adw.PreferencesGroup {
+      title: _("GNOME");
+
+      Adw.SwitchRow share_with_gnome {
+        title: _("Show in _GNOME Calendar");
+        subtitle: _("Your calendars also show in GNOME Calendar and the top bar, and GNOME reminds you while Din is closed");
+        use-underline: true;
+      }
+    }
+
+    Adw.PreferencesGroup {
       title: _("Background");
-      description: _("Reminders only appear while Din is running.");
+      description: _("Without Show in GNOME Calendar, reminders only appear while Din is running.");
 
       Adw.SwitchRow run_in_background {
         title: _("R_un in Background");
