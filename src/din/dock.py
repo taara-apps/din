@@ -226,7 +226,7 @@ class DockPage(Adw.PreferencesPage):
         self.window, self.config = window, window.config
         top = Adw.PreferencesGroup()
         show = Adw.SwitchRow(
-            title=_("Show the _bottom bar"), use_underline=True, active=self.config["footbar"]
+            title=_("Show the _Bottom Bar"), use_underline=True, active=self.config["footbar"]
         )
         show.connect("notify::active", self._on_show)
         top.add(show)

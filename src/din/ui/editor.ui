@@ -118,7 +118,7 @@
                 <property name="title" translatable="yes">Schedule</property>
                 <child>
                   <object class="AdwSwitchRow" id="all_day_row">
-                    <property name="title" translatable="yes">All _day</property>
+                    <property name="title" translatable="yes">All _Day</property>
                     <property name="use-underline">True</property>
                   </object>
                 </child>
@@ -136,14 +136,14 @@
                 </child>
                 <child>
                   <object class="AdwComboRow" id="travel_row">
-                    <property name="title" translatable="yes">T_ravel time</property>
+                    <property name="title" translatable="yes">T_ravel Time</property>
                     <property name="subtitle" translatable="yes">Time to get there. You’ll get a “Time to Leave” reminder.</property>
                     <property name="use-underline">True</property>
                   </object>
                 </child>
                 <child>
                   <object class="AdwSpinRow" id="travel_minutes_row">
-                    <property name="title" translatable="yes">Travel _minutes</property>
+                    <property name="title" translatable="yes">Travel _Minutes</property>
                     <property name="use-underline">True</property>
                     <property name="visible">False</property>
                     <property name="adjustment">
@@ -172,7 +172,7 @@
                 </child>
                 <child>
                   <object class="AdwComboRow" id="tz_row">
-                    <property name="title" translatable="yes">Time _zone</property>
+                    <property name="title" translatable="yes">Time _Zone</property>
                     <property name="use-underline">True</property>
                     <property name="enable-search">True</property>
                   </object>
@@ -222,7 +222,7 @@
                 </child>
                 <child>
                   <object class="AdwSwitchRow" id="busy_row">
-                    <property name="title" translatable="yes">Show as _busy</property>
+                    <property name="title" translatable="yes">Show as _Busy</property>
                     <property name="subtitle" translatable="yes">Others who see your calendar see this time as taken</property>
                     <property name="use-underline">True</property>
                   </object>
@@ -380,7 +380,7 @@
                         </child>
                         <child>
                           <object class="AdwSpinRow" id="count_row">
-                            <property name="title" translatable="yes">_Number of times</property>
+                            <property name="title" translatable="yes">_Number of Times</property>
                             <property name="use-underline">True</property>
                             <property name="adjustment">
                               <object class="GtkAdjustment">

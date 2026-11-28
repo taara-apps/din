@@ -84,7 +84,7 @@
                 </child>
                 <child>
                   <object class="AdwComboRow" id="position_row">
-                    <property name="title" translatable="yes">Calendar _position</property>
+                    <property name="title" translatable="yes">Calendar _Position</property>
                     <property name="use-underline">True</property>
                   </object>
                 </child>
@@ -107,14 +107,14 @@
                 <property name="title" translatable="yes">Details</property>
                 <child>
                   <object class="AdwSwitchRow" id="checkboxes_row">
-                    <property name="title" translatable="yes">_Checkboxes to tick off</property>
+                    <property name="title" translatable="yes">_Checkboxes to Tick Off</property>
                     <property name="subtitle" translatable="yes">In the agenda, next to each event</property>
                     <property name="use-underline">True</property>
                   </object>
                 </child>
                 <child>
                   <object class="AdwSwitchRow" id="colors_row">
-                    <property name="title" translatable="yes">Event c_olors</property>
+                    <property name="title" translatable="yes">Event C_olors</property>
                     <property name="use-underline">True</property>
                   </object>
                 </child>

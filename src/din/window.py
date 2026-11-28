@@ -324,7 +324,7 @@ class Window(Adw.ApplicationWindow):
         self._show_done_tasks = False
         self._show_all_upcoming = False
         self._show_all_tasks = False
-        self._task_entry = Adw.EntryRow(title=_("New task"), show_apply_button=True, use_underline=False)
+        self._task_entry = Adw.EntryRow(title=_("New Task"), show_apply_button=True, use_underline=False)
         self._task_entry.connect("apply", lambda e: self.add_task(e.get_text()))
         self._task_entry.connect("entry-activated", lambda e: self.add_task(e.get_text()))
         self._task_entry.connect("changed", lambda *_args: self._update_task_preview())
@@ -1157,7 +1157,7 @@ class Window(Adw.ApplicationWindow):
     def _ask_clock(self) -> None:
         zones = [z for z in ical.all_tzids() if z not in self.config["world-clocks"]]
         row = Adw.ComboRow(
-            title=_("_City or time zone"),
+            title=_("_City or Time Zone"),
             use_underline=True,
             enable_search=True,
             model=Gtk.StringList.new([ical.zone_label(z) for z in zones]),

@@ -356,7 +356,7 @@ def holidays_dialog(backend: Backend, parent: Gtk.Widget) -> None:
     from .holidays import HOLIDAYS, calendar_name, default_index, feed_url
 
     row = Adw.ComboRow(
-        title=_("_Country or region"),
+        title=_("_Country or Region"),
         use_underline=True,
         enable_search=True,
         model=Gtk.StringList.new([_(name) for name, _id, _codes in HOLIDAYS]),

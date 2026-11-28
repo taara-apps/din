@@ -54,7 +54,7 @@
               <object class="AdwPreferencesGroup">
                 <child>
                   <object class="AdwExpanderRow" id="due_row">
-                    <property name="title" translatable="yes">D_ue date</property>
+                    <property name="title" translatable="yes">D_ue Date</property>
                     <property name="use-underline">True</property>
                     <property name="show-enable-switch">True</property>
                     <child>
@@ -64,7 +64,7 @@
                     </child>
                     <child>
                       <object class="AdwSwitchRow" id="timed_row">
-                        <property name="title" translatable="yes">At a specific _time</property>
+                        <property name="title" translatable="yes">At a Specific _Time</property>
                         <property name="use-underline">True</property>
                       </object>
                     </child>

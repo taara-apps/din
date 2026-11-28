@@ -509,7 +509,7 @@ class EventEditor(Adw.Dialog):
         self._custom_rule = ev.rrule_extra if ev.freq == Freq.NONE else ""
         labels = [_(c[0]) for c in REPEAT_CHOICES]
         if self._custom_rule:
-            labels.append(_("Custom (kept as is)"))
+            labels.append(_("Custom (Kept as Is)"))
         self.repeat_row.set_model(Gtk.StringList.new(labels))
         if self._custom_rule:
             self.repeat_row.set_selected(len(REPEAT_CHOICES))
@@ -706,13 +706,13 @@ class EventEditor(Adw.Dialog):
             heading=_("Add Guest"), body=_("They’ll get an invitation from your calendar’s account.")
         )
         email = Adw.EntryRow(
-            title=_("_Email address"),
+            title=_("_Email Address"),
             use_underline=True,
             activates_default=True,
             input_purpose=Gtk.InputPurpose.EMAIL,
         )
         name = Adw.EntryRow(
-            title=_("_Name (optional)"),
+            title=_("_Name (Optional)"),
             use_underline=True,
             activates_default=True,
             input_purpose=Gtk.InputPurpose.NAME,
