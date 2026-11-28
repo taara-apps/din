@@ -20,7 +20,7 @@ from gi.repository import Gio, GLib
 from .config import Config
 from .i18n import N_, _, ngettext
 from .model.dates import date_format
-from .model.eds import Backend
+from .model.eds import Backend, LocalCalendar
 from .model.meetings import find_meeting
 from .model.models import Occurrence
 from .widgets.draw import fmt_time
@@ -108,8 +108,6 @@ class ReminderService:
         since = self._last_check
         self._last_check = now
         self._fire_snoozed(now)
-        # GNOME's daemon shows the events' own reminders, but knows nothing of travel time.
-        reminders = not self.gnome_alarms
         due = []
         for occ in self.backend.occurrences(since - timedelta(days=1), now + MAX_REMINDER):
             travel = occ.event.travel_minutes
@@ -117,7 +115,9 @@ class ReminderService:
             if travel and not occ.event.all_day and since < leave_at <= now:
                 self.notify_leave(occ, now)
                 due.append(occ)
-            if not reminders:
+            # GNOME's daemon shows the reminders of Evolution's calendars (but knows
+            # nothing of travel time, above); Din's own files are Din's to remind of.
+            if self.gnome_alarms and not isinstance(self.backend.calendar(occ.event.calendar), LocalCalendar):
                 continue
             for minutes in occ.event.reminders:
                 fire_at = occ.start - timedelta(minutes=minutes)
