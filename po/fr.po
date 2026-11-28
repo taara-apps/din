@@ -1070,7 +1070,6 @@ msgid "Delete Event"
 msgstr "_Supprimer l’évènement"
 
 #: src/din/eventpopover.py:125
-#, fuzzy
 msgid "_Details"
 msgstr "_Détails"
 
