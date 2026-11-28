@@ -22,7 +22,9 @@ ORDINALS = {
     4: N_("fourth"),
     5: N_("fifth"),
     -1: N_("last"),
+    -2: N_("second to last"),
 }
+CUSTOM = N_("Custom rule from another app, kept as is")
 
 
 def weekday_name(weekday: int) -> str:
@@ -49,7 +51,7 @@ def _every(freq: str, n: int) -> str:
 def sentence(ev: Event, first: date | None = None) -> str:
     """The rule of ev (a series' first occurrence is on first, by default its start)."""
     if not ev.is_recurring:
-        return _("Custom rule from another app, kept as is") if ev.rrule_extra else _("Never")
+        return _(CUSTOM) if ev.rrule_extra else _("Never")
     first = first or ev.start.date()
     n = ev.interval
     if ev.freq == Freq.WEEKLY:
@@ -64,12 +66,17 @@ def sentence(ev: Event, first: date | None = None) -> str:
             )
     elif ev.freq == Freq.MONTHLY:
         nth = next(((d, k) for d, k in ev.byday if k != 0), None)
-        if nth:
+        day = ev.bymonthday or first.day
+        if nth and nth[1] in ORDINALS:
             on = _("on the {ordinal} {weekday}").format(
-                ordinal=_(ORDINALS.get(nth[1], ORDINALS[1])), weekday=weekday_name(nth[0])
+                ordinal=_(ORDINALS[nth[1]]), weekday=weekday_name(nth[0])
             )
+        elif nth or day < -1:
+            return _(CUSTOM)  # a position the sentence can't say: never a wrong one
+        elif day == -1:
+            on = _("on the last day")
         else:
-            on = _("on day {day}").format(day=ev.bymonthday or first.day)
+            on = _("on day {day}").format(day=day)
         text = _("{every} {on}").format(every=_every(Freq.MONTHLY, n), on=on)
     elif ev.freq == Freq.YEARLY:
         text = _("{every} on {date}").format(

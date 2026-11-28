@@ -51,3 +51,10 @@ def test_endings():
 def test_join_names():
     assert join_names([]) == "" and join_names(["A"]) == "A"
     assert join_names(["A", "B"]) == "A and B" and join_names(["A", "B", "C"]) == "A, B and C"
+
+
+def test_positions_from_other_apps_are_never_misdescribed():
+    assert sentence(ev(freq=Freq.MONTHLY, byday=[(4, -2)])) == "Every month on the second to last Friday"
+    assert sentence(ev(freq=Freq.MONTHLY, bymonthday=-1)) == "Every month on the last day"
+    assert sentence(ev(freq=Freq.MONTHLY, byday=[(4, -3)])) == "Custom rule from another app, kept as is"
+    assert sentence(ev(freq=Freq.MONTHLY, bymonthday=-5)) == "Custom rule from another app, kept as is"
