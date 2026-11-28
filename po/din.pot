@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 11:35-0500\n"
+"POT-Creation-Date: 2026-11-28 11:41-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -3265,5 +3265,52 @@ msgid "reminder"
 msgstr ""
 
 #: data/io.github.taara_apps.Din.metainfo.xml.in:57
+msgid ""
+"Din 1.0 keeps your calendars safe on your computer and fits right into GNOME."
+msgstr ""
+
+#: data/io.github.taara_apps.Din.metainfo.xml.in:59
+msgid ""
+"Calendars on your computer are plain iCalendar files that Din writes safely, "
+"keeping a backup of each one’s previous version. Your existing calendars are "
+"moved over by themselves."
+msgstr ""
+
+#: data/io.github.taara_apps.Din.metainfo.xml.in:60
+msgid ""
+"They show in GNOME Calendar and the top bar, and GNOME reminds you of your "
+"events even while Din is closed."
+msgstr ""
+
+#: data/io.github.taara_apps.Din.metainfo.xml.in:61
+msgid "Click an event to see its details at a glance."
+msgstr ""
+
+#: data/io.github.taara_apps.Din.metainfo.xml.in:62
+msgid ""
+"Repeating events are set on their own page, described in a plain sentence."
+msgstr ""
+
+#: data/io.github.taara_apps.Din.metainfo.xml.in:63
+msgid "Show your calendar in any time zone, for working with a team abroad."
+msgstr ""
+
+#: data/io.github.taara_apps.Din.metainfo.xml.in:64
+msgid ""
+"Imports can be undone, big ones show their progress, and you can drop "
+"calendar files on the window."
+msgstr ""
+
+#: data/io.github.taara_apps.Din.metainfo.xml.in:65
+msgid ""
+"Dates follow your region, the window works down to phone size, and screen "
+"readers hear each event’s day and calendar."
+msgstr ""
+
+#: data/io.github.taara_apps.Din.metainfo.xml.in:66
+msgid "Weather and place lookups stay off until you turn them on."
+msgstr ""
+
+#: data/io.github.taara_apps.Din.metainfo.xml.in:72
 msgid "The first release of Din, part of the Taara family of apps."
 msgstr ""

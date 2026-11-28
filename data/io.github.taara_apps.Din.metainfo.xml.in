@@ -52,6 +52,21 @@
   </supports>
   <translation type="gettext">din</translation>
   <releases>
+    <release version="1.0.0" date="2026-11-28">
+      <description>
+        <p>Din 1.0 keeps your calendars safe on your computer and fits right into GNOME.</p>
+        <ul>
+          <li>Calendars on your computer are plain iCalendar files that Din writes safely, keeping a backup of each one’s previous version. Your existing calendars are moved over by themselves.</li>
+          <li>They show in GNOME Calendar and the top bar, and GNOME reminds you of your events even while Din is closed.</li>
+          <li>Click an event to see its details at a glance.</li>
+          <li>Repeating events are set on their own page, described in a plain sentence.</li>
+          <li>Show your calendar in any time zone, for working with a team abroad.</li>
+          <li>Imports can be undone, big ones show their progress, and you can drop calendar files on the window.</li>
+          <li>Dates follow your region, the window works down to phone size, and screen readers hear each event’s day and calendar.</li>
+          <li>Weather and place lookups stay off until you turn them on.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.6.0" date="2026-09-27">
       <description>
         <p>The first release of Din, part of the Taara family of apps.</p>

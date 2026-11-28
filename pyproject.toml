@@ -1,6 +1,6 @@
 [project]
 name = "din"
-version = "0.6.0"
+version = "1.0.0"
 description = "A GNOME calendar with reminders"
 license = "GPL-3.0-or-later"
 license-files = ["LICENSE"]
