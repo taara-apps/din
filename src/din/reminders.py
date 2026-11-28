@@ -131,6 +131,13 @@ class ReminderService:
             self.save()
         return due
 
+    def zone_changed(self) -> None:
+        """Times are now shown in another zone: the last check's time (a local
+        clock time) would compare wrongly, so checking starts again from now,
+        neither repeating nor skipping a reminder."""
+        self._last_check = self._saved_check = datetime.now()
+        self.save()
+
     def save(self) -> None:
         """Remember when reminders were last checked, for finding missed ones on the next start."""
         self._saved_check = self._last_check

@@ -1022,19 +1022,19 @@ class Backend(GObject.Object):
         return out
 
     def _check_expansion_zone(self) -> None:
-        """Instances are in local time: expand again if the time zone changed."""
+        """Events are in local time: when the zone changed (the computer's, or the
+        display zone chosen in Preferences), read every event again in the new one,
+        and expand repeating ones again."""
         zone = ical.local_tzid()
         if zone != self._expansion_zone:
             self._expansion_zone = zone
-            for cal in self.calendars.values():
+            for cal in (*self.calendars.values(), *self.task_lists.values()):
+                comps = [comp for group in cal.items.values() for comp, _item in group.values()]
+                cal.items.clear()
                 cal.expansions.clear()
                 cal.busy.clear()
-                for group in cal.items.values():  # floating recurrence ids moved too
-                    edited = [item for key, item in group.items() if key is not None]
-                    for key in [key for key in group if key is not None]:
-                        del group[key]
-                    for comp, ev in edited:
-                        group[self._rid_key(cal, comp)] = (comp, ev)
+                cal.index = None
+                self._store(cal, comps, clone=False)
 
     def series(self, occ: Occurrence) -> Event:
         """The master event of occ's series (occ.event may be an edited instance)."""

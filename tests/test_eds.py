@@ -440,3 +440,36 @@ def test_changes_by_other_programs_show_up(backend):
     assert backend.calendars["from-another-app"].name == "Shared"
     other.unlink()
     pump(backend, lambda: "from-another-app" not in backend.calendars)
+
+
+def test_times_follow_the_display_zone(backend, cal):
+    """Preferences can show times in another zone than the computer's: events keep
+    their own zone and show at that zone's clock time, one-off and repeating alike."""
+    from din.model import ical
+
+    london_nine = datetime(2026, 11, 2, 9)
+    one_off = Event("London call", london_nine, london_nine + timedelta(hours=1), tzid="Europe/London")
+    weekly = Event(
+        "London standup",
+        london_nine,
+        london_nine + timedelta(minutes=15),
+        tzid="Europe/London",
+        freq=Freq.WEEKLY,
+        count=2,
+    )
+    try:
+        ical.set_display_zone("Europe/London")
+        backend.create(cal.uid, one_off)
+        backend.create(cal.uid, weekly)
+        pump(backend, lambda: len(occs(backend, cal, "London")) == 3)
+        assert {o.start for o in occs(backend, cal, "London")} == {
+            london_nine,
+            london_nine + timedelta(days=7),
+        }
+        ical.set_display_zone("Asia/Tokyo")  # 9:00 in London is 18:00 in Tokyo in November
+        assert {o.start for o in occs(backend, cal, "London")} == {
+            datetime(2026, 11, 2, 18),
+            datetime(2026, 11, 9, 18),
+        }
+    finally:
+        ical.set_display_zone(None)

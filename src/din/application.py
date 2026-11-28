@@ -118,6 +118,7 @@ class Application(Adw.Application):
         style.install()
         desktop.install()
         self.config = Config()
+        ical.set_display_zone(self.config["time-zone"] or None)  # before anything reads a time
         self.backend = Backend()
         self.reminders = ReminderService(self, self.backend, self.config)
         self._install_actions()
@@ -313,6 +314,9 @@ class Application(Adw.Application):
         switch("week_numbers", "week-numbers")
         switch("show_year_view", "show-year-view")
         zones = [(_("None"), "")] + [(ical.zone_label(z), z) for z in ical.all_tzids()]
+        computer = _("This Computer’s ({zone})").format(zone=ical.zone_label(ical.COMPUTER_TZID))
+        combo("time_zone", "time-zone", [(computer, "")] + zones[1:])
+        get("time_zone").set_expression(Gtk.PropertyExpression.new(Gtk.StringObject, None, "string"))
         combo("second_timezone", "second-timezone", zones)
         get("second_timezone").set_expression(Gtk.PropertyExpression.new(Gtk.StringObject, None, "string"))
         shade = switch("shade_work_hours", "shade-work-hours")

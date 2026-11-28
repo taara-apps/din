@@ -37,6 +37,11 @@
       <default>false</default>
       <summary>Show week numbers</summary>
     </key>
+    <key name="time-zone" type="s">
+      <default>''</default>
+      <summary>The time zone Din shows times in</summary>
+      <description>Empty: the computer's own. Events keep their own zones.</description>
+    </key>
     <key name="second-timezone" type="s">
       <default>''</default>
       <summary>Second time zone</summary>

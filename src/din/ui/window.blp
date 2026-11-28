@@ -446,6 +446,18 @@ template $DinWindow: Adw.ApplicationWindow {
                   ]
                 }
 
+                // Only when Preferences shows times in another zone than the computer's.
+                Label zone_label {
+                  visible: false;
+                  margin-start: 12;
+                  ellipsize: end;
+
+                  styles [
+                    "caption",
+                    "dim-label",
+                  ]
+                }
+
                 Adw.Spinner spinner {
                   margin-start: 6;
                   visible: false;

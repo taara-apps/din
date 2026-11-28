@@ -52,6 +52,13 @@ Adw.PreferencesDialog dialog {
         use-underline: true;
       }
 
+      Adw.ComboRow time_zone {
+        title: _("Time _Zone");
+        subtitle: _("Din shows times in this zone. Events keep their own.");
+        use-underline: true;
+        enable-search: true;
+      }
+
       Adw.ComboRow second_timezone {
         title: _("Second _Time Zone");
         subtitle: _("Shown next to the hours in the day and week views");

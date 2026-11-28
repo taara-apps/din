@@ -9,6 +9,8 @@ parts) are preserved: edits start from a clone of the original component.
 
 from __future__ import annotations
 
+import os
+import time as clock
 import uuid
 from collections.abc import Callable
 from datetime import UTC, date, datetime, time, timedelta
@@ -26,6 +28,31 @@ Resolver = Callable[[str], "I.Timezone | None"]
 
 
 # -- time zones --------------------------------------------------------------
+
+
+_STARTED_TZ = os.environ.get("TZ")  # the TZ variable Din started with, if any
+
+
+def _computer_tzid() -> str:
+    return GLib.TimeZone.new_local().get_identifier() or "UTC"
+
+
+COMPUTER_TZID = _computer_tzid()  # the computer's own zone, before any display zone
+
+
+def set_display_zone(tzid: str | None) -> None:
+    """Show times in tzid instead of the computer's zone (None: the computer's).
+
+    Din works in local wall-clock time throughout (Python's datetime and GLib's
+    local zone), so this sets the process's zone: everything follows at once.
+    Events keep their own zones in the files."""
+    if tzid:
+        os.environ["TZ"] = tzid
+    elif _STARTED_TZ is None:
+        os.environ.pop("TZ", None)
+    else:
+        os.environ["TZ"] = _STARTED_TZ
+    clock.tzset()
 
 
 def local_tzid() -> str:

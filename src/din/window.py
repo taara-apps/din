@@ -180,6 +180,7 @@ class Window(Adw.ApplicationWindow):
     view_toggles: Adw.ToggleGroup = Gtk.Template.Child()
     view_bar: Adw.ViewSwitcherBar = Gtk.Template.Child()
     progress_revealer: Gtk.Revealer = Gtk.Template.Child()
+    zone_label: Gtk.Label = Gtk.Template.Child()
     progress_label: Gtk.Label = Gtk.Template.Child()
     progress_bar: Gtk.ProgressBar = Gtk.Template.Child()
     progress_stop: Gtk.Button = Gtk.Template.Child()
@@ -243,6 +244,7 @@ class Window(Adw.ApplicationWindow):
         if config["maximized"]:
             self.maximize()
         self._apply_first_weekday()
+        self._apply_display_zone()  # the zone label, when Preferences shows another zone
 
         self._event_popover: Gtk.Popover | None = None
         self._big_imports: list = []  # imports showing the progress row, in the order they run
@@ -514,8 +516,21 @@ class Window(Adw.ApplicationWindow):
         weekday = self.config["first-weekday"]
         set_first_weekday(None if weekday is None or weekday < 0 else weekday)
 
+    def _apply_display_zone(self) -> None:
+        """Show times in the zone chosen in Preferences (or the computer's), and say
+        so under the header when it isn't the computer's."""
+        zone = self.config["time-zone"] or None
+        if (zone or ical.COMPUTER_TZID) != ical.local_tzid():
+            ical.set_display_zone(zone)
+            self.get_application().reminders.zone_changed()
+        shown = bool(zone) and zone != ical.COMPUTER_TZID
+        self.zone_label.set_visible(shown)
+        if shown:
+            self.zone_label.set_label(_("Times in {zone}").format(zone=ical.zone_label(zone)))
+
     def apply_settings(self) -> None:
         """Preferences changed: redraw everything with the new settings."""
+        self._apply_display_zone()
         self._apply_first_weekday()
         weather.set_unit(self.config["temperature-unit"])
         self._fill_view_toggles()
