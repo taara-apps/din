@@ -551,7 +551,8 @@ class LocalStore:
         self.calendars = self.root / CALENDARS_DIR
         self.backups = self.root / BACKUPS_DIR
         self.state_path = self.root / STATE_FILE
-        self.state: dict = {"hidden": [], "migrated": [], "migration-done": False}
+        # turned-off: Evolution calendars Din copied and then turned off in Evolution, once.
+        self.state: dict = {"hidden": [], "migrated": [], "turned-off": [], "migration-done": False}
 
     def load_state(self) -> None:
         try:
@@ -559,7 +560,7 @@ class LocalStore:
         except (OSError, ValueError):
             return
         if isinstance(state, dict):
-            for key in ("hidden", "migrated"):
+            for key in ("hidden", "migrated", "turned-off"):
                 if isinstance(state.get(key), list):
                     self.state[key] = [str(v) for v in state[key]]
             self.state["migration-done"] = state.get("migration-done") is True

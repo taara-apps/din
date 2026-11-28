@@ -315,6 +315,9 @@ class Backend(GObject.Object):
             return
         if self.registry is not None and not self.local.state["migration-done"]:
             self._start_migration()
+        if self.registry is not None:
+            for uid in self.local.state["migrated"]:  # copied before Din turned copies off
+                self._turn_off_copied(uid)
         self._sync_sources()
 
     # -- calendars -------------------------------------------------------------------
@@ -534,9 +537,44 @@ class Backend(GObject.Object):
             print(f"Din: couldn't copy calendar {uid}: {error.message}", file=sys.stderr)
         else:
             self._add_local(cal)
+            self._turn_off_copied(uid)
         if not self._migrating:
             self._finish_migration()
         self._sync_sources()
+
+    def _turn_off_copied(self, uid: str) -> None:
+        """Turn off, in Evolution, a calendar Din copied into its own files, so GNOME
+        stops showing it and reminding of it twice (or of events since changed in
+        Din). Once: if the person turns it back on, Din leaves it. Nothing is deleted."""
+        if uid in self.local.state["turned-off"] or self.registry is None:
+            return
+        source = self.registry.ref_source(uid)
+
+        def remember(*_args) -> None:
+            def save() -> None:  # on the worker, like every change to the state file
+                if uid not in self.local.state["turned-off"]:
+                    self.local.state["turned-off"].append(uid)
+                    self.local.save_state()
+
+            self.run(save, self._report("remember a calendar turned off"))
+
+        if source is None or not source.get_enabled():
+            remember()
+            return
+
+        def written(source, result) -> None:
+            try:
+                source.write_finish(result)
+            except GLib.Error as e:
+                print(
+                    f"Din: couldn't turn off Evolution's {source.get_display_name()}: {e.message}",
+                    file=sys.stderr,
+                )
+                return  # tried again next time Din starts
+            remember()
+
+        source.set_enabled(False)
+        source.write(None, written)
 
     def _finish_migration(self) -> None:
         """Done when every calendar was copied; failed ones are tried next time Din starts."""

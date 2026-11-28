@@ -350,7 +350,9 @@ def test_evolution_calendars_are_copied_once(backend, tmp_path):
     assert [o.event.title for o in fresh.occurrences(*RANGE, calendars=[copy])] == ["Kept"]
     text = copy.path.read_text()
     assert "TZID:Europe/London" in text and "freeassociation" not in text
-    assert fresh.registry.ref_source(old.uid) is not None  # Evolution's copy is left as it was
+    # Evolution's copy is kept, but turned off, so GNOME doesn't show it or remind of it twice.
+    pump(fresh, lambda: not fresh.registry.ref_source(old.uid).get_enabled())
+    pump(fresh, lambda: old.uid in fresh.local.state["turned-off"])
     pump(
         fresh,
         lambda: (
