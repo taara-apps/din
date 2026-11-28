@@ -239,7 +239,10 @@ def read_calendar(path: Path) -> I.Component:
         text = path.read_bytes().decode("utf-8")
     except UnicodeDecodeError as e:
         raise ValueError(f"{path.name} is not UTF-8 text") from e
-    root = I.Component.new_from_string(text) if text.strip() else None
+    try:
+        root = I.Component.new_from_string(text) if text.strip() else None
+    except TypeError:  # libical couldn't parse it (PyGObject: "constructor returned NULL")
+        root = None
     if root is None or root.isa() != I.ComponentKind.VCALENDAR_COMPONENT:
         raise ValueError(f"{path.name} is not an iCalendar file")
     return root
@@ -262,6 +265,7 @@ class FileClient:
         self._depth = 0  # nested batch() calls
         self._added: list[I.Component] = []
         self._removed: list[tuple[str, str | None]] = []
+        self._changed = False  # something to write when the batch ends
         self._read_zones()
 
     # What the backend asks of every client.
@@ -288,6 +292,7 @@ class FileClient:
             plain_tzids(vtz)
             self.file.root.add_component(vtz)
             self._read_zones()
+            self._changed = True
 
     def create_object_sync(self, comp: I.Component, _flags=None, _cancellable=None):
         return True, self._create([comp])[0]
@@ -338,6 +343,12 @@ class FileClient:
                 changed.append(master)
             self._note(changed, removed)
 
+    def sync_from_disk(self) -> None:
+        """Another program may have changed the file: if so, read it again and tell
+        the backend (nothing happens if it's as Din last wrote it)."""
+        if self.error is None and self._depth == 0:
+            self._begin()
+
     # Calendar details, stored in the file itself.
 
     def set_details(self, name: str | None = None, color: str | None = None) -> None:
@@ -346,6 +357,7 @@ class FileClient:
                 self.file.name = name
             if color is not None:
                 self.file.color = color
+            self._changed = True
 
     @contextmanager
     def batch(self):
@@ -362,12 +374,21 @@ class FileClient:
             if self._depth == 0:
                 added, removed = self._added, self._removed
                 self._added, self._removed = [], []
-                if done:
-                    self.file.save()
-                    if self.listener and (added or removed):
-                        self.listener([c.clone() for c in added], removed, False)
+                changed, self._changed = self._changed, False
+                if not done:
+                    self._discard()  # failed halfway: the exception goes on
                 else:
-                    self._discard()
+                    self._finish_batch(changed, added, removed)
+
+    def _finish_batch(self, changed: bool, added, removed) -> None:
+        if changed:  # nothing to write if nothing changed (a time zone it already had)
+            try:
+                self.file.save()
+            except BaseException:
+                self._discard()  # not written: forget it, or the next save would write it too
+                raise
+        if self.listener and (added or removed):
+            self.listener([c.clone() for c in added], removed, False)
 
     # -- inside -----------------------------------------------------------------
 
@@ -399,6 +420,7 @@ class FileClient:
     def _note(self, added: list[I.Component], removed: list[tuple[str, str | None]]) -> None:
         self._added += added
         self._removed += removed
+        self._changed = True
 
     def _read_zones(self) -> None:
         zones = {}

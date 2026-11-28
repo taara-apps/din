@@ -382,3 +382,59 @@ def test_import_reports_progress_and_stops_between_batches(backend, cal):
     assert plan() == 200  # only the first batch went in
     assert seen == [(200, 451)]
     pump(backend, lambda: len(occs(backend, cal)) == 200)
+
+
+def test_gnome_alarms_only_cover_evolution_calendars(backend, cal, kind, tmp_path, monkeypatch):
+    """GNOME's alarm daemon reminds of Evolution's calendars only: Din reminds of
+    its own files even while the daemon runs."""
+    from din import reminders
+    from din.config import Config
+
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    now = datetime.now().replace(second=0, microsecond=0)
+    backend.create(
+        cal.uid, Event("Mine", now + timedelta(minutes=10), now + timedelta(minutes=40), reminders=[10])
+    )
+    pump(backend, lambda: occs_between(backend, cal, now))
+    config = Config()
+    config["reminders-checked"] = (now - timedelta(minutes=5)).isoformat()
+    service = reminders.ReminderService(FakeApp(), backend, config)
+    service._ready, service.gnome_alarms = True, True
+    fired = [o.event.title for o in service.check() if o.event.calendar == cal.uid]
+    assert fired == (["Mine"] if kind == "file" else [])
+
+
+def occs_between(backend, cal, now):
+    return backend.occurrences(now - timedelta(days=1), now + timedelta(days=1), calendars=[cal])
+
+
+def test_changes_by_other_programs_show_up(backend):
+    """A sync tool adds an event to one of Din's files, and a new calendar file:
+    both show without Din writing anything."""
+    cal = new_calendar(backend, "file", "Synced", "#3584e4")
+    backend.create(cal.uid, Event("Here", datetime(2026, 9, 24, 12), datetime(2026, 9, 24, 13)))
+    pump(backend, lambda: occs(backend, cal))
+    text = cal.path.read_text()
+    added = "\r\n".join(
+        [
+            "BEGIN:VEVENT",
+            "UID:from-phone",
+            "SUMMARY:From phone",
+            "DTSTAMP:20260101T000000Z",
+            "DTSTART:20260925T080000",
+            "DTEND:20260925T090000",
+            "END:VEVENT",
+            "END:VCALENDAR",
+        ]
+    )
+    cal.path.write_text(text.replace("END:VCALENDAR", added))
+    pump(backend, lambda: "From phone" in [o.event.title for o in occs(backend, cal)])
+
+    other = backend.local.calendars / "from-another-app.ics"
+    other.write_text(
+        "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//x//EN\r\nX-WR-CALNAME:Shared\r\nEND:VCALENDAR\r\n"
+    )
+    pump(backend, lambda: "from-another-app" in backend.calendars)
+    assert backend.calendars["from-another-app"].name == "Shared"
+    other.unlink()
+    pump(backend, lambda: "from-another-app" not in backend.calendars)

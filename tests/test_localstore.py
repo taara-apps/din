@@ -390,3 +390,45 @@ def test_google_series_with_exception_and_moved_occurrence(store):
     assert shown[0].endswith(f"09-21 {local:%H:%M}")
     late = ical.to_local(ical.make_time(datetime(2026, 9, 28, 10), ny))
     assert shown[-1] == f"Standup (late) 09-28 {late:%H:%M}"
+
+
+def test_a_failed_write_is_forgotten_and_reported(store, monkeypatch):
+    client = new_client(store)
+    _ok, uid = client.create_object_sync(weekly())
+    before = client.file.path.read_bytes()
+
+    def full_disk(*_args, **_kwargs):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr("din.model.localstore.atomic_write", full_disk)
+    with pytest.raises(OSError):
+        client.remove_object_sync(uid, None, ALL)
+    monkeypatch.undo()
+    assert [c.get_uid() for c in comps(client)] == [uid]  # still there, as on disk
+    client.create_object_sync(
+        ical.component_from_event(Event("Next", datetime(2026, 10, 1, 8), datetime(2026, 10, 1, 9)))
+    )
+    on_disk = CalendarFile.load(client.file.path, None)
+    assert sorted(c.get_summary() for c in on_disk.items()) == [
+        "Next",
+        "S",
+    ]  # the failed delete never happened
+    assert client.file.path.read_bytes() != before
+
+
+def test_a_batch_that_changes_nothing_writes_nothing(store):
+    client = new_client(store)
+    client.add_timezone_sync(ical.builtin_zone("America/Toronto"))
+    client.create_object_sync(weekly())
+    stamp = client.file.path.stat().st_mtime_ns
+    client.add_timezone_sync(ical.builtin_zone("America/Toronto"))  # already there
+    client.add_timezone_sync(ical.builtin_zone("UTC"))
+    assert client.file.path.stat().st_mtime_ns == stamp
+
+
+def test_a_file_libical_cannot_parse_is_read_only(store):
+    store.calendars.mkdir(parents=True)
+    path = store.calendars / "garbage.ics"
+    path.write_text("BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART:not a date\r\n")  # cut off mid-write
+    client = store.open(path)
+    assert client.is_readonly()

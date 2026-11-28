@@ -34,7 +34,7 @@ import gi
 gi.require_version("EDataServer", "1.2")
 gi.require_version("ECal", "2.0")
 gi.require_version("ICalGLib", "3.0")
-from gi.repository import ECal, GLib, GObject
+from gi.repository import ECal, Gio, GLib, GObject
 from gi.repository import EDataServer as E
 from gi.repository import ICalGLib as I
 
@@ -53,6 +53,7 @@ PREFETCH_SLICE_US = 6000  # idle work in slices this long, so drawing never wait
 LONG_EVENT = timedelta(days=7)  # events at least this long are checked one by one
 IMPORT_BATCH = 200  # events sent to the calendar service at once when importing
 SUBSCRIPTION_REFRESH_MINUTES = 24 * 60  # subscriptions are refreshed daily
+DISK_SETTLE_MS = 300  # wait for other programs to finish writing a calendar file
 
 
 EXTENSIONS = {"events": E.SOURCE_EXTENSION_CALENDAR, "tasks": E.SOURCE_EXTENSION_TASK_LIST}
@@ -357,6 +358,7 @@ class Backend(GObject.Object):
     def _read_local(self) -> list[LocalCalendar]:
         """On the worker: the state file and every calendar file."""
         self.local.load_state()
+        self.local.calendars.mkdir(parents=True, exist_ok=True)  # so it can be watched
         return [self._open_local(path) for path in self.local.paths()]
 
     def _open_local(self, path: Path) -> LocalCalendar:
@@ -391,7 +393,63 @@ class Backend(GObject.Object):
         for cal in cals or []:
             self._add_local(cal)
         self._local_ready = True
+        self._watch_files()
         self._start()
+
+    # -- other programs changing Din's files (a sync tool, another calendar app) --------
+
+    def _watch_files(self) -> None:
+        try:
+            folder = Gio.File.new_for_path(str(self.local.calendars))
+            self._monitor = folder.monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, None)
+        except GLib.Error as e:
+            print(f"Din: can't watch {self.local.calendars}: {e.message}", file=sys.stderr)
+            return
+        self._disk_changes: set[str] = set()
+        self._monitor.connect("changed", self._on_folder_changed)
+
+    def _on_folder_changed(self, _monitor, file, other, _event) -> None:
+        for f in (file, other):
+            name = f.get_basename() if f else None
+            if name and name.endswith(".ics") and not name.startswith("."):  # not Din's temporary files
+                if not self._disk_changes:
+                    GLib.timeout_add(DISK_SETTLE_MS, self._read_disk_changes)
+                self._disk_changes.add(name)
+
+    def _read_disk_changes(self) -> bool:
+        """Read again the files another program changed, show the ones it added, and
+        stop showing the ones it took away (nothing is deleted)."""
+        names, self._disk_changes = self._disk_changes, set()
+        for name in names:
+            path = self.local.calendars / name
+            uid = path.stem
+            cal = self.calendars.get(uid)
+            if uid in self._migrating:
+                continue  # being copied from Evolution: shown when that's done
+            if isinstance(cal, LocalCalendar):
+                if cal.client is not None:
+                    client = cal.client
+                    self.run(lambda c=client: c.sync_from_disk(), self._report("read a changed calendar"))
+            elif cal is None:
+                self.run(lambda p=path: self._open_if_there(p), self._on_disk_calendar)
+        for cal in list(self.calendars.values()):
+            if isinstance(cal, LocalCalendar) and cal.path.name in names and cal.client is not None:
+                self.run(lambda c=cal: c.path.exists(), lambda there, _e, c=cal: there or self._gone(c))
+        return GLib.SOURCE_REMOVE
+
+    def _open_if_there(self, path: Path) -> LocalCalendar | None:
+        return self._open_local(path) if path.exists() else None
+
+    def _on_disk_calendar(self, cal: LocalCalendar | None, error: GLib.Error | None) -> None:
+        if cal is not None and error is None and cal.uid not in self.calendars:
+            self._add_local(cal)
+            self.emit("calendars-changed")
+
+    def _gone(self, cal: LocalCalendar) -> None:
+        if self.calendars.get(cal.uid) is cal:
+            self.calendars.pop(cal.uid)
+            self.emit("calendars-changed")
+            self._queue_changed()
 
     def _on_file_change(self, cal: LocalCalendar, added, removed, reset: bool) -> bool:
         """A calendar file changed: Din wrote it, or (reset) another program did."""
@@ -999,8 +1057,10 @@ class Backend(GObject.Object):
     def _finish(self, on_done, result, error) -> bool:
         self._pending -= 1
         self.notify("busy")
-        if error is not None and not isinstance(error, GLib.Error):
-            raise error
+        if isinstance(error, OSError):  # Din's own files: disk full, permissions…
+            error = GLib.Error.new_literal(Gio.io_error_quark(), str(error), int(Gio.IOErrorEnum.FAILED))
+        elif error is not None and not isinstance(error, GLib.Error):
+            raise error  # a bug: let it show
         on_done(result, error)
         return GLib.SOURCE_REMOVE
 
