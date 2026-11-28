@@ -398,9 +398,20 @@ class FileClient:
         if self.error is not None:
             raise _error(Gio.IOErrorEnum.READ_ONLY, self.error)
         if self.file.changed_on_disk():
+            self._keep_known_version()
             self._reread()
             if self.listener:
                 self.listener([c.clone() for c in self.file.items()], [], True)
+
+    def _keep_known_version(self) -> None:
+        """Another program (GNOME Calendar, a sync tool) replaced the file: keep the
+        version Din knew as the backup, as Din's own saves do."""
+        if self.file.backups is None:
+            return
+        try:
+            atomic_write(self.file.backups / self.file.path.name, self.file.root.as_ical_string())
+        except OSError:
+            pass  # a backup is a convenience; reading the new version matters more
 
     def _reread(self) -> None:
         try:

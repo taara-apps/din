@@ -432,3 +432,17 @@ def test_a_file_libical_cannot_parse_is_read_only(store):
     path.write_text("BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART:not a date\r\n")  # cut off mid-write
     client = store.open(path)
     assert client.is_readonly()
+
+
+def test_a_change_by_another_program_keeps_the_version_din_knew(store):
+    client = new_client(store)
+    client.create_object_sync(weekly())
+    known = client.file.path.read_text()
+    root = read_calendar(client.file.path)
+    root.add_component(
+        ical.component_from_event(Event("From GNOME", datetime(2026, 10, 1, 8), datetime(2026, 10, 1, 9)))
+    )
+    client.file.path.write_text(root.as_ical_string())
+    client.sync_from_disk()
+    assert sorted(c.get_summary() for c in comps(client)) == ["From GNOME", "S"]
+    assert (store.backups / client.file.path.name).read_text() == known
