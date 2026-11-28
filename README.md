@@ -14,7 +14,7 @@ It stays quick with big calendars: years of history, many repeating events, thou
 
 ## Install
 
-Din comes as a Flatpak, which works on any Linux distribution with GNOME:
+Din comes as a Flatpak, which works on any Linux distribution with GNOME. Download `din-1.0.0.flatpak` from the [latest release](https://github.com/taara-apps/din/releases/latest), or see [Din's website](https://taara-apps.github.io/din/download.html) for the steps:
 
 ```sh
 flatpak install din-1.0.0.flatpak            # the GNOME runtime comes from Flathub by itself
@@ -203,7 +203,9 @@ The project's website is in `docs/`, a static site with no build step and nothin
 - `site.js` and `style.css`, shared by all pages;
 - `taara.css` (a copy of `design/taara/tokens.css`), `taara-mark.svg` and `taara-wordmark-on-dark.svg`: Taara's colors, spacing and type, and the logo in the footer. `style.css` takes its colors from `taara.css`, so the site follows the brand and looks like the app.
 
-Screenshots come in light and dark and follow the visitor's style, which they can also pick on the site. `uv run tools/take-screenshots.py` takes them all again (or some: `… week day`), with a sample week in a private, throwaway calendar service, a made-up forecast and settings kept in memory, inside a headless GNOME compositor: nothing shows on your screen, your own calendars and settings never appear, and nothing goes online. It needs `mutter`. To publish it with GitHub Pages, open the repository's **Settings → Pages**, choose **Deploy from a branch**, then the `main` branch and the `/docs` folder. Put the repository's address in `REPO` at the top of `docs/site.js`; until then the download button, the source code links and the clone step stay hidden.
+Screenshots come in light and dark and follow the visitor's style, which they can also pick on the site. `uv run tools/take-screenshots.py` takes them all again (or some: `… week day`), with a sample week in a private, throwaway calendar service, a made-up forecast and settings kept in memory, inside a headless GNOME compositor: nothing shows on your screen, your own calendars and settings never appear, and nothing goes online. It needs `mutter`. `REPO` at the top of `docs/site.js` holds the repository's address, for the download button, the source code links and the clone step.
+
+The site is published at <https://taara-apps.github.io/din/>, from the Taara website's repository ([taara-apps/taara-apps.github.io](https://github.com/taara-apps/taara-apps.github.io)), which keeps a copy of `docs/` in its `din/` folder. After changing the site here, copy `docs/` there and push it. Don't turn on GitHub Pages for this repository: it would take over the same address.
 
 The pages also work opened straight from the folder. To preview them as they'll be served: `python3 -m http.server -d docs`.
 

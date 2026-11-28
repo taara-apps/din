@@ -154,6 +154,7 @@ section { padding: 88px 0; }
 .tagline { font-size: clamp(1.3rem, 3vw, 1.6rem); font-weight: 700; margin: 12px 0 8px; color: var(--strong); }
 .lead { color: var(--muted); margin: 0 auto; max-width: 640px; }
 .actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin: 28px 0 0; }
+.actions.left { justify-content: flex-start; }
 .facts { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; margin: 20px 0 48px; padding: 0; list-style: none; color: var(--muted); font-size: 0.92rem; }
 .facts li { display: flex; align-items: center; gap: 6px; }
 .facts .icon { color: var(--green); }

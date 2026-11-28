@@ -7,7 +7,7 @@
 (() => {
 // The repository's address, like "https://github.com/you/din". While it's empty, the
 // links to the source code, the download button and the clone step stay hidden.
-const REPO = "";
+const REPO = "https://github.com/taara-apps/din";
 
 const root = document.documentElement;
 const darkQuery = matchMedia("(prefers-color-scheme: dark)");

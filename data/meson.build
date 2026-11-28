@@ -65,7 +65,7 @@ if desktop_file_validate.found()
 endif
 appstreamcli = find_program('appstreamcli', required: false)
 if appstreamcli.found()
-  # Errors fail; warnings (like the homepage link, until there is one) are only shown.
+  # Errors fail; warnings are only shown.
   test('validate-metainfo', find_program('sh'), args: ['-c',
     'out=$("$1" validate --no-net --explain "$2" 2>&1); echo "$out"; ! echo "$out" | grep -q "^E:"',
     'validate', appstreamcli, metainfo_file])
