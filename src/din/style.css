@@ -53,7 +53,7 @@
   border-radius: 9999px;
   font-weight: normal;
 }
-.mini-calendar button.day.muted > box > label { opacity: 0.55; }
+.mini-calendar button.day.muted > box > label { opacity: var(--dim-opacity); }
 .mini-calendar button.day.today {
   background-color: var(--accent-bg-color);
   color: var(--accent-fg-color);
@@ -71,21 +71,17 @@
 /* Preferences → Bottom Bar: reordering items by dragging (dock.py). The grip is
    dim until pointed at; the row being dragged floats tilted under the pointer,
    its place dims, and a line in the accent color shows where it will land. */
-.drag-handle { opacity: 0.55; padding: 6px 2px; }
+.drag-handle { opacity: var(--dim-opacity); padding: 6px 2px; }
 .drag-handle:hover { opacity: 1; }
-.drag-handle:disabled { opacity: 0.2; }
+.drag-handle:disabled { opacity: var(--disabled-opacity); }
 row.dragged-away { opacity: 0.35; transition: opacity 150ms ease-out; }
 row.drop-above { box-shadow: inset 0 2px var(--accent-bg-color); }
 row.drop-below { box-shadow: inset 0 -2px var(--accent-bg-color); }
 .dragged-row {
   margin: 16px;  /* DRAG_ICON_MARGIN in dock.py: room for the tilt and the shadow */
   transform: rotate(-2deg);
-  box-shadow: 0 2px 4px alpha(black, 0.12), 0 8px 24px alpha(black, 0.18);
+  box-shadow: 0 2px 4px var(--shade-color), 0 8px 24px var(--shade-color);
 }
-
-/* Empty states (no events, no results) use libadwaita's compact status page, with a
-   smaller icon: at full size it towers over a calendar window. */
-statuspage.compact image.icon { -gtk-icon-size: 64px; }
 
 /* DropTarget: .ics files dragged over the window. A dashed outline in the accent
    color around the views, with an icon and "Drop to Add Events". */
