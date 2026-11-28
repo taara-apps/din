@@ -9,11 +9,11 @@
   <menu id="dock_menu">
     <section>
       <item>
-        <attribute name="label" translatable="yes">_Manage Calendars…</attribute>
+        <attribute name="label" translatable="yes">_Manage Calendars</attribute>
         <attribute name="action">app.calendars</attribute>
       </item>
       <item>
-        <attribute name="label" translatable="yes">_Customize Bottom Bar…</attribute>
+        <attribute name="label" translatable="yes">_Customize Bottom Bar</attribute>
         <attribute name="action">app.customize-dock</attribute>
       </item>
     </section>
@@ -39,7 +39,7 @@
         <attribute name="action">win.refresh</attribute>
       </item>
       <item>
-        <attribute name="label" translatable="yes">_Manage Calendars…</attribute>
+        <attribute name="label" translatable="yes">_Manage Calendars</attribute>
         <attribute name="action">app.calendars</attribute>
       </item>
     </section>

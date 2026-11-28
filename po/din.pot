@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 08:42-0500\n"
+"POT-Creation-Date: 2026-11-28 08:44-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -169,7 +169,7 @@ msgid ""
 msgstr ""
 
 #: src/din/calendars.py:156
-msgid "_Online Accounts…"
+msgid "_Online Accounts"
 msgstr ""
 
 #: src/din/calendars.py:189
@@ -1044,7 +1044,7 @@ msgid "Delete Event"
 msgstr ""
 
 #: src/din/eventpopover.py:125
-msgid "_Details…"
+msgid "_Details"
 msgstr ""
 
 #: src/din/eventpopover.py:125 src/din/window.py:1281
@@ -2163,7 +2163,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: src/din/window.py:722 src/din/ui/window.ui:12 src/din/ui/window.ui:42
-msgid "_Manage Calendars…"
+msgid "_Manage Calendars"
 msgstr ""
 
 #: src/din/window.py:725
@@ -3047,7 +3047,7 @@ msgid "_Delete Task"
 msgstr ""
 
 #: src/din/ui/window.ui:16
-msgid "_Customize Bottom Bar…"
+msgid "_Customize Bottom Bar"
 msgstr ""
 
 #: src/din/ui/window.ui:24

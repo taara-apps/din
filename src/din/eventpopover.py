@@ -122,7 +122,7 @@ class EventPopover(Gtk.Popover):
             trash.connect("clicked", lambda _b: (self.popdown(), on_delete()))
             footer.append(trash)
         edit = Gtk.Button(
-            label=_("_Details…") if details.readonly else _("_Edit…"),
+            label=_("_Details") if details.readonly else _("_Edit…"),
             use_underline=True,
             halign=Gtk.Align.END,
             hexpand=True,

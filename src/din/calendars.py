@@ -153,7 +153,7 @@ class CalendarsPage(Adw.PreferencesPage):
             )
         )
         row = Adw.ButtonRow(
-            title=_("_Online Accounts…"), use_underline=True, start_icon_name="avatar-default-symbolic"
+            title=_("_Online Accounts"), use_underline=True, start_icon_name="avatar-default-symbolic"
         )
         row.connect("activated", lambda *_args: open_online_accounts())
         accounts.add(row)

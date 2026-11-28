@@ -177,8 +177,8 @@ msgstr ""
 "automatiquement."
 
 #: src/din/calendars.py:156
-msgid "_Online Accounts…"
-msgstr "_Comptes en ligne…"
+msgid "_Online Accounts"
+msgstr "_Comptes en ligne"
 
 #: src/din/calendars.py:189
 msgid "Loading…"
@@ -1071,8 +1071,8 @@ msgstr "_Supprimer l’évènement"
 
 #: src/din/eventpopover.py:125
 #, fuzzy
-msgid "_Details…"
-msgstr "_Modifier les détails…"
+msgid "_Details"
+msgstr "_Détails"
 
 #: src/din/eventpopover.py:125 src/din/window.py:1281
 msgid "_Edit…"
@@ -2195,8 +2195,8 @@ msgstr[0] "Impossible de charger {n} agenda"
 msgstr[1] "Impossible de charger {n} agendas"
 
 #: src/din/window.py:722 src/din/ui/window.ui:12 src/din/ui/window.ui:42
-msgid "_Manage Calendars…"
-msgstr "_Gérer les agendas…"
+msgid "_Manage Calendars"
+msgstr "_Gérer les agendas"
 
 #: src/din/window.py:725
 msgid "You’re offline, so changes to online calendars sync later"
@@ -3088,8 +3088,8 @@ msgid "_Delete Task"
 msgstr "_Supprimer la tâche"
 
 #: src/din/ui/window.ui:16
-msgid "_Customize Bottom Bar…"
-msgstr "_Personnaliser la barre du bas…"
+msgid "_Customize Bottom Bar"
+msgstr "_Personnaliser la barre du bas"
 
 #: src/din/ui/window.ui:24
 msgid "Go to _Today"

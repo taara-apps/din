@@ -719,7 +719,7 @@ class Window(Adw.ApplicationWindow):
                 ).format(n=len(failed))
             )
             self.banner.set_title(title)
-            self.banner.set_button_label(_("_Manage Calendars…"))
+            self.banner.set_button_label(_("_Manage Calendars"))
             self.banner.set_revealed(True)
         elif online and not self._network.get_network_available():
             self.banner.set_title(_("You’re offline, so changes to online calendars sync later"))
