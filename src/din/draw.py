@@ -35,6 +35,21 @@ def _interface_settings() -> Gio.Settings | None:
     return None
 
 
+_clock_listeners: list = []
+
+
+def on_clock_change(callback) -> None:
+    """Call callback() when the 12- or 24-hour setting is known or changes."""
+    _clock_listeners.append(callback)
+
+
+def _set_12h(clock: dict, value: bool) -> None:
+    if clock["12h"] != value:
+        clock["12h"] = value
+        for callback in _clock_listeners:
+            callback()
+
+
 @functools.cache
 def _clock() -> dict:
     """The clock format setting, kept up to date (reading it each time is slow)."""
@@ -45,37 +60,46 @@ def _clock() -> dict:
     settings = _interface_settings()
 
     def update(*_args):
-        clock["12h"] = bool(settings and settings.get_string("clock-format") == "12h")
+        _set_12h(clock, bool(settings and settings.get_string("clock-format") == "12h"))
 
     if settings:
         settings.connect("changed::clock-format", update)
-    update()
+        clock["12h"] = settings.get_string("clock-format") == "12h"
     return clock
 
 
 def _watch_portal_clock(clock: dict) -> None:
+    """Read the desktop's clock format through the Settings portal, without
+    waiting for the answer, and follow its changes."""
     namespace, key = "org.gnome.desktop.interface", "clock-format"
     try:
-        bus = Gio.bus_get_sync(Gio.BusType.SESSION)
-        reply = bus.call_sync(
-            *PORTAL,
-            "org.freedesktop.portal.Settings",
-            "Read",
-            GLib.Variant("(ss)", (namespace, key)),
-            None,
-            Gio.DBusCallFlags.NONE,
-            1000,
-            None,
-        )
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION)  # the app's connection, already open
     except GLib.Error:
         return
-    value = reply.unpack()[0]
-    clock["12h"] = (value[0] if isinstance(value, tuple) else value) == "12h"  # Read wraps it twice
+
+    def read(bus, result):
+        try:
+            value = bus.call_finish(result).unpack()[0]
+        except GLib.Error:
+            return
+        _set_12h(clock, (value[0] if isinstance(value, tuple) else value) == "12h")  # Read wraps it twice
+
+    bus.call(
+        *PORTAL,
+        "org.freedesktop.portal.Settings",
+        "Read",
+        GLib.Variant("(ss)", (namespace, key)),
+        None,
+        Gio.DBusCallFlags.NONE,
+        1000,
+        None,
+        read,
+    )
 
     def changed(_bus, _sender, _path, _iface, _signal, params):
         ns, name, new = params.unpack()
         if ns == namespace and name == key:
-            clock["12h"] = new == "12h"
+            _set_12h(clock, new == "12h")
 
     bus.signal_subscribe(
         PORTAL[0],

@@ -268,7 +268,10 @@ class Backend(GObject.Object):
     def __init__(self, local_root: Path | None = None):
         """local_root: Din's data folder (tests use a temporary one)."""
         super().__init__()
-        self.registry = E.SourceRegistry.new_sync(None)
+        # Evolution's list of calendars, connected in the background (see _on_registry).
+        self.registry: E.SourceRegistry | None = None
+        self._registry_settled = False  # connected, or failed (then only Din's own calendars)
+        self._waiting_sources: list[E.Source] = []  # added before the registry was there
         self.local = LocalStore(local_root)
         self.calendars: dict[str, Calendar] = {}
         self.task_lists: dict[str, Calendar] = {}
@@ -281,21 +284,48 @@ class Backend(GObject.Object):
         self._pending = 0
         self._local_ready = False  # Din's own calendars are read (Evolution's wait for that)
         self._migrating: set[str] = set()  # Evolution calendars being copied into Din's files
-        for signal in (
-            "source-added",
-            "source-removed",
-            "source-changed",
-            "source-enabled",
-            "source-disabled",
-        ):
-            self.registry.connect(signal, lambda *_args: GLib.idle_add(self._sync_sources))
+        E.SourceRegistry.new(None, self._on_registry)
         self.run(self._read_local, self._on_local_read)
+
+    def _on_registry(self, _source, result) -> None:
+        try:
+            self.registry = E.SourceRegistry.new_finish(result)
+        except GLib.Error as e:
+            # No Evolution Data Server: Din's own calendars still work.
+            print(f"Din: no online calendars ({e.message})", file=sys.stderr)
+        self._registry_settled = True
+        if self.registry is not None:
+            for signal in (
+                "source-added",
+                "source-removed",
+                "source-changed",
+                "source-enabled",
+                "source-disabled",
+            ):
+                self.registry.connect(signal, lambda *_args: GLib.idle_add(self._sync_sources))
+            waiting, self._waiting_sources = self._waiting_sources, []
+            for source in waiting:
+                self._commit(source)
+        self._start()
+
+    def _start(self) -> None:
+        """Once Din's own calendars are read and Evolution has answered."""
+        if not (self._local_ready and self._registry_settled):
+            return
+        if self.registry is not None and not self.local.state["migration-done"]:
+            self._start_migration()
+        self._sync_sources()
 
     # -- calendars -------------------------------------------------------------------
 
     def _sync_sources(self) -> bool:
-        if not self._local_ready:
-            return GLib.SOURCE_REMOVE  # called again once Din's own calendars are read
+        if not (self._local_ready and self._registry_settled):
+            return GLib.SOURCE_REMOVE  # called again once both are there (_start)
+        if self.registry is None:  # no Evolution: only Din's own calendars
+            self.notify("busy")
+            self.emit("calendars-changed")
+            self._queue_changed()
+            return GLib.SOURCE_REMOVE
         for kind, known in (("events", self.calendars), ("tasks", self.task_lists)):
             wanted = {s.get_uid(): s for s in self.registry.list_enabled(EXTENSIONS[kind])}
             if kind == "events":
@@ -361,9 +391,7 @@ class Backend(GObject.Object):
         for cal in cals or []:
             self._add_local(cal)
         self._local_ready = True
-        if not self.local.state["migration-done"]:
-            self._start_migration()
-        self._sync_sources()
+        self._start()
 
     def _on_file_change(self, cal: LocalCalendar, added, removed, reset: bool) -> bool:
         """A calendar file changed: Din wrote it, or (reset) another program did."""
@@ -694,6 +722,10 @@ class Backend(GObject.Object):
 
     def _commit(self, source: E.Source) -> None:
         """Save a new Evolution source without waiting for the service."""
+        if self.registry is None:
+            if not self._registry_settled:
+                self._waiting_sources.append(source)  # saved once the registry is there
+            return
 
         def done(registry, result):
             try:
@@ -975,7 +1007,7 @@ class Backend(GObject.Object):
     @property
     def starting(self) -> bool:
         """Still reading Din's own calendars, or copying Evolution's the first time."""
-        return not self._local_ready or bool(self._migrating)
+        return not self._local_ready or not self._registry_settled or bool(self._migrating)
 
     @GObject.Property(type=bool, default=False)
     def busy(self) -> bool:
@@ -983,6 +1015,7 @@ class Backend(GObject.Object):
         return (
             self._pending > 0
             or not self._local_ready
+            or not self._registry_settled
             or any(
                 not c.loaded and not c.error for c in (*self.calendars.values(), *self.task_lists.values())
             )

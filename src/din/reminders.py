@@ -63,26 +63,6 @@ def describe(occ: Occurrence, now: datetime) -> str:
     return f"{when} · {ev.location}" if ev.location else when
 
 
-def evolution_alarms_running() -> bool:
-    """GNOME's own reminder daemon; if it runs, it already shows these reminders."""
-    try:
-        bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
-        reply = bus.call_sync(
-            "org.freedesktop.DBus",
-            "/org/freedesktop/DBus",
-            "org.freedesktop.DBus",
-            "NameHasOwner",
-            GLib.Variant("(s)", (GNOME_ALARMS,)),
-            GLib.VariantType("(b)"),
-            Gio.DBusCallFlags.NONE,
-            500,
-            None,
-        )
-        return reply.unpack()[0]
-    except GLib.Error:
-        return False
-
-
 class ReminderService:
     def __init__(self, app: Gio.Application, backend: Backend, config: Config):
         self.app = app
@@ -95,8 +75,9 @@ class ReminderService:
         self._saved_check = self._last_check
         self._snoozed: list[dict] = list(config["snoozed"] or [])
         self._ready = False
-        # Checked once now, then kept up to date as the daemon starts and stops.
-        self.gnome_alarms = evolution_alarms_running()
+        # Kept up to date as the daemon starts and stops; the watch says at once
+        # whether it runs (well before calendars are loaded and reminders checked).
+        self.gnome_alarms = False
         Gio.bus_watch_name(
             Gio.BusType.SESSION,
             GNOME_ALARMS,

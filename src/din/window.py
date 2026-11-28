@@ -33,7 +33,7 @@ from .calendars import (
 from .config import Config
 from .dates import date_format, month_first
 from .dock import Dock
-from .draw import Theme, fmt_date_time, fmt_time, set_first_weekday, spoken_event
+from .draw import Theme, fmt_date_time, fmt_time, on_clock_change, set_first_weekday, spoken_event
 from .editor import CalendarChoice, EventEditor, ask_scope, open_uri, reminder_label
 from .eds import Backend
 from .eventpopover import EventDetails, EventPopover
@@ -418,6 +418,7 @@ class Window(Adw.ApplicationWindow):
         self._refresh_calendar_list()
         self._refresh_clocks()
         GLib.timeout_add_seconds(60, self._tick)
+        on_clock_change(self.refresh)  # times are written in the 12- or 24-hour style
         # The minute's tick may still be up to a minute away after waking the computer
         # or opening the window: catch up at once, so "today" is never a day behind.
         self.connect("notify::is-active", lambda *_args: self.is_active() and self._tick())
