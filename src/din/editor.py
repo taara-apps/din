@@ -346,6 +346,8 @@ class EventEditor(Adw.Dialog):
         self._loading = True
         self._readonly = event.readonly
         self._tzid = event.tzid or ical.local_tzid()
+        # DateTimePicker: a Time Zone row only for events in another zone than the system's.
+        self._other_zone = ical.plain_tzid(self._tzid) != ical.plain_tzid(ical.local_tzid())
         self._monthly_options: list = []
         self._weekday_buttons: list[Gtk.ToggleButton] = []
         self._reminder_rows: list[Adw.ComboRow] = []
@@ -914,7 +916,7 @@ class EventEditor(Adw.Dialog):
         all_day = self.all_day_row.get_active()
         self._start_time.set_visible(not all_day)
         self._end_time.set_visible(not all_day)
-        self.tz_row.set_visible(not all_day)
+        self.tz_row.set_visible(not all_day and self._other_zone)
         self.travel_row.set_visible(not all_day)
         self._on_travel_changed()
         if toggled and not all_day:
@@ -1248,14 +1250,15 @@ def confirm_discard(dialog: Adw.Dialog, current: Callable[[], object], heading: 
 
 
 SCOPE_TEXTS = {  # kind: (heading, body)
-    "change": (N_("Change Recurring Event?"), N_("“{title}” repeats. Choose which events to change.")),
-    "move": (N_("Move Recurring Event?"), N_("“{title}” repeats. Choose which events to move.")),
-    "delete": (N_("Delete Recurring Event?"), N_("“{title}” repeats. Choose which events to delete.")),
+    "change": (N_("Change Only This Event?"), N_("“{title}” repeats. Change just this one, or all of them.")),
+    "move": (N_("Move Only This Event?"), N_("“{title}” repeats. Move just this one, or all of them.")),
+    "delete": (N_("Delete Only This Event?"), N_("“{title}” repeats. Delete just this one, or all of them.")),
 }
 
 
 def ask_scope(parent: Gtk.Widget, kind: str, title: str, callback: Callable[[str | None], None]) -> None:
-    """Ask which occurrences of a recurring event a change applies to.
+    """Ask whether a change to a repeating event is for this event or all of them
+    (AlertDialog: three responses at most, Cancel first).
 
     kind: "change", "move" or "delete". Calls callback with a Scope value, or
     None when cancelled.
@@ -1264,8 +1267,7 @@ def ask_scope(parent: Gtk.Widget, kind: str, title: str, callback: Callable[[str
     dialog = Adw.AlertDialog(heading=_(heading), body=_(body).format(title=title))
     dialog.add_response("cancel", _("_Cancel"))
     dialog.add_response(Scope.ALL, _("_All Events"))
-    dialog.add_response(Scope.FUTURE, _("This and _Following"))
-    dialog.add_response(Scope.THIS, _("_Only This Event"))
+    dialog.add_response(Scope.THIS, _("_This Event"))
     dialog.set_response_appearance(
         Scope.THIS,
         Adw.ResponseAppearance.DESTRUCTIVE if kind == "delete" else Adw.ResponseAppearance.SUGGESTED,
