@@ -245,6 +245,7 @@ class Window(Adw.ApplicationWindow):
         self._apply_first_weekday()
 
         self._event_popover: Gtk.Popover | None = None
+        self._big_imports: list = []  # imports showing the progress row, in the order they run
         self.narrow = False  # below 550sp: month dots and the day's events listed underneath
         self.views = {
             "day": TimeGridView(self, "day"),
@@ -366,6 +367,7 @@ class Window(Adw.ApplicationWindow):
 
         # Quick add: type "Lunch with Sam tomorrow 1pm" and press Enter.
         self.quick_add_popover.set_default_widget(self.quick_add_button)
+        self.progress_stop.connect("clicked", lambda _b: self._stop_imports())
         # Attached to whichever New Event button is showing, and let go when it closes.
         self.quick_add_popover.connect("closed", lambda p: GLib.idle_add(self._release_quick_add))
         self.quick_add_popover.connect("show", lambda *_args: self._reset_quick_add())
@@ -2149,34 +2151,38 @@ class Window(Adw.ApplicationWindow):
 
     def import_events(self, plan, file_name: str, then=None) -> None:
         """Run an import (see Backend.plan_import); Undo removes what it added and
-        brings back what it replaced."""
-
-        if plan.total > PROGRESS_FROM:  # a big file: show how it's going, with Stop
-            self.progress_bar.set_fraction(0)
-            self.progress_label.set_label(
-                ngettext(
-                    "Importing {n} event from “{file}”", "Importing {n} events from “{file}”", plan.total
-                ).format(n=plan.total, file=file_name)
-            )
-            self._stop_handler = self.progress_stop.connect("clicked", lambda _b: plan.stop.set())
-            self.progress_revealer.set_reveal_child(True)
-            plan.progress = lambda n, total: GLib.idle_add(self._import_progress, n, total)
+        brings back what it replaced. then: called afterwards, done or not (the next
+        dropped file)."""
+        big = plan.total > PROGRESS_FROM
+        if big:  # a big file: show how it's going, with Stop
+            plan.file_name = file_name
+            self._big_imports.append(plan)
+            plan.progress = lambda n, total: GLib.idle_add(self._import_progress, plan, n, total)
+            self._show_import_progress()
 
         def finished() -> None:
-            if plan.total > PROGRESS_FROM:
-                self.progress_revealer.set_reveal_child(False)
-                self.progress_stop.disconnect(self._stop_handler)
+            if big:
+                self._big_imports.remove(plan)
+                self._show_import_progress()
 
         def done(results) -> None:
             finished()
-            count = results[0]
-            if plan.replaced:
+            updated = plan.replaced
+            added = max(results[0] - updated, 0)  # the count includes the events it replaced
+            if updated and not added:  # the same file again, say
+                message = ngettext("{n} event updated", "{n} events updated", updated).format(n=updated)
+            elif updated:
                 message = ngettext(
-                    "{n} event imported, {m} updated", "{n} events imported, {m} updated", count
-                ).format(n=count, m=plan.replaced)
+                    "{n} event imported, {m} updated", "{n} events imported, {m} updated", added
+                ).format(n=added, m=updated)
             else:
-                message = ngettext("{n} event imported", "{n} events imported", count).format(n=count)
+                message = ngettext("{n} event imported", "{n} events imported", added).format(n=added)
             self.toast(message, undo=True)
+            if then:
+                then()
+
+        def failed() -> None:
+            finished()
             if then:
                 then()
 
@@ -2186,12 +2192,31 @@ class Window(Adw.ApplicationWindow):
             plan.snapshots,
             done,
             failure=_("Couldn’t import the events"),
-            on_failure=finished,
+            on_failure=failed,
         )
 
-    def _import_progress(self, done: int, total: int) -> bool:
-        self.progress_bar.set_fraction(done / total if total else 1)
+    def _show_import_progress(self) -> None:
+        """The progress row follows the import that's running (they run one at a time)."""
+        if not self._big_imports:
+            self.progress_revealer.set_reveal_child(False)
+            return
+        plan = self._big_imports[0]
+        self.progress_label.set_label(
+            ngettext(
+                "Importing {n} event from “{file}”", "Importing {n} events from “{file}”", plan.total
+            ).format(n=plan.total, file=plan.file_name)
+        )
+        self.progress_bar.set_fraction(0)
+        self.progress_revealer.set_reveal_child(True)
+
+    def _import_progress(self, plan, done: int, total: int) -> bool:
+        if self._big_imports and self._big_imports[0] is plan:
+            self.progress_bar.set_fraction(done / total if total else 1)
         return GLib.SOURCE_REMOVE
+
+    def _stop_imports(self) -> None:
+        for plan in self._big_imports:
+            plan.stop.set()
 
     def toast(self, title: str, undo: bool = False) -> None:
         toast = Adw.Toast(title=title, timeout=5, use_markup=False)

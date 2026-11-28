@@ -463,6 +463,8 @@ def import_file(
             text = source.load_contents_finish(result)[1].decode("utf-8", "replace")
         except GLib.Error as e:
             show_error(parent, e.message, _("Couldn’t Open File"))
+            if on_cancel:
+                on_cancel()  # go on with the next file
             return
         _ask_import(backend, parent, file, text, default_uid, on_import, on_cancel)
 
@@ -487,10 +489,14 @@ def _ask_import(
             _("“{file}” has no events in it.").format(file=file.get_basename()),
             _("Couldn’t Import Events"),
         )
+        if on_cancel:
+            on_cancel()
         return
     writable = backend.writable_calendars()
     if not writable:
         show_error(parent, _("There’s no calendar you can add events to. Create one first."))
+        if on_cancel:
+            on_cancel()
         return
     uids = [c.uid for c in writable]
     picker = _calendar_picker(
@@ -533,6 +539,8 @@ def _ask_import(
                 _("“{file}” isn’t a calendar file.").format(file=file.get_basename()),
                 _("Couldn’t Import Events"),
             )
+            if on_cancel:
+                on_cancel()
             return
         on_import(plan, file.get_basename())
 
