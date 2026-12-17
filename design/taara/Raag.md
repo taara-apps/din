@@ -27,7 +27,7 @@ Description for AppStream and Flathub. List only what the current release does:
 | `raag-lockup.svg`, `raag-lockup-on-dark.svg` | Icon and wordmark together: README headers, the website |
 | `raag-banner.png`, `raag-banner-dark.png` | 1280 × 640: GitHub social preview, website and announcement posts |
 
-Raag's colours are the icon's: Dark 3 `#3d3846` on a night `#241f31` base, star `#f6d32d` and ember `#ffa348` note heads. Banners use a warm paper `#fbeedd` and a deep ember `#5c2d0e`. Inside the app, Raag uses the user's accent colour and never takes colours from cover art.
+Raag's icon uses the shared Syahi tile (ink, `#2b2638` to `#1c1825`), a warm white `#f6f5f4` mark and one part in Taara gold `#f5c211`. Banners use a warm paper `#fbeedd` and a deep ember `#5c2d0e`. Inside the app, Raag uses the user's accent colour and never takes colours from cover art.
 
 Flathub and GNOME Software banner colours (in the metainfo file):
 

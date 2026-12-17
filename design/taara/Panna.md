@@ -27,7 +27,7 @@ Description for AppStream and Flathub. List only what the current release does:
 | `panna-lockup.svg`, `panna-lockup-on-dark.svg` | Icon and wordmark together: README headers, the website |
 | `panna-banner.png`, `panna-banner-dark.png` | 1280 × 640: GitHub social preview, website and announcement posts |
 
-Panna's colours are the icon's: Green 5 `#26a269` and its deeper base `#1b6e47`, with the paper whites and an Orange 4 `#e66100` pen stroke. These are for the icon, banners and website. Inside the app, Panna uses the user's accent colour like every Taara app.
+Panna's icon uses the shared Syahi tile (ink, `#2b2638` to `#1c1825`), a warm white `#f6f5f4` mark and one part in Taara gold `#f5c211`. These are for the icon, banners and website. Inside the app, Panna uses the user's accent colour like every Taara app.
 
 Flathub and GNOME Software banner colours (in the metainfo file):
 

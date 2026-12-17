@@ -67,9 +67,9 @@ Radii follow libadwaita: `radius-button` 6px for buttons and entries, `radius-ca
 
 ## App icons
 
-Every app icon follows the GNOME HIG app icon style: a 128px canvas, a three-quarter view with an 8px base for thickness, and colours from the GNOME palette. Draw them in Inkscape and check them in the App Icon Preview app.
+Every app icon follows the Taara icon rules in `icons/RULES.md`. All apps share one tile: a 112px Syahi (ink) squircle on a 128px canvas, from `#2b2638` at the top to `#1c1825` at the bottom. On it sits one abstract mark in warm white `#f6f5f4`. The mark says what the app's name means and quietly shows what the app does.
 
-The family trait is the rising star: a quarter of a gold (`star`) circle in the lower-left corner of the icon body, as in `app-icon-template.svg`. It is the only brand element allowed on an app icon. The app's own symbol takes the centre. Symbolic (monochrome) icons have no brand trait.
+The family trait is Taara gold: exactly one part of each mark is gold (`#f5c211`). Start from `app-icon-template.svg`. Symbolic icons are 16px, with 1.8px round lines in one colour, and the gold part becomes the filled shape.
 
 ## Naming and IDs
 
@@ -92,13 +92,13 @@ App IDs use reverse DNS. Without a domain, use a GitHub organisation: `io.github
 | Din | Plan your days | `din-icon.svg` | Planned |
 | Panna | Write, sketch and plan in one place | `panna-icon.svg` | Planned |
 
-**Raag** (राग) is the melodic framework of Indian classical music. Its icon is two beamed notes whose heads are a star and an ember star, on a Dark 3 body with the rising star in the corner.
+**Raag** (राग) is the melodic framework of Indian classical music. Its icon is sound bars that fade from loud to quiet. Their outline makes a play button, and the loudest bar is gold.
 
-**Yaad** (याद) means memory in Hindi and Urdu. Its icon is two stacked photos of a night landscape where the star is the moon, on a Blue 3 body with the rising star in the corner. App ID: `io.github.taara_apps.Yaad`.
+**Yaad** (याद) means memory in Hindi and Urdu. Its icon is a photo of a hill in a frame, with a gold sun that rises past the frame, the way a memory stays bigger than the picture. App ID: `io.github.taara_apps.Yaad`.
 
-**Din** (दिन) means day in Hindi and Urdu. Its icon is a month page whose days are small grey stars, with today marked as a gold star on a night disc, on a Purple 3 body with the rising star in the corner. App ID: `io.github.taara_apps.Din`.
+**Din** (दिन) means day in Hindi and Urdu. Its icon is a gold sun rising over the horizon, above rows of dots for the days. App ID: `io.github.taara_apps.Din`.
 
-**Panna** (पन्ना) means page in Hindi and Urdu. Its icon is a page holding a heading, text lines, a small table and an ember hand-drawn mark, on a Green 5 body with the rising star in the corner. App ID: `io.github.taara_apps.Panna`.
+**Panna** (पन्ना) means page in Hindi and Urdu. Its icon is a page with lines of writing, a turned corner and a gold ribbon that keeps your place. App ID: `io.github.taara_apps.Panna`.
 
 ## Voice
 

@@ -108,7 +108,7 @@ checked.
 - Use standard icon names (`list-add-symbolic`, `edit-delete-symbolic`, `open-menu-symbolic`,
   `system-search-symbolic`, `go-previous-symbolic`, etc.). Custom symbolic icons go in the
   app's GResource under `icons/scalable/actions/`.
-- App icon: full-color, follows GNOME app icon style, plus a symbolic variant.
+- App icon: follows the Taara icon rules in `design/taara/icons/RULES.md`, plus a symbolic variant.
 
 ## Keyboard & accessibility
 - Everything must work with the keyboard alone. Logical focus order. Visible focus.
