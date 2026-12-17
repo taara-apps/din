@@ -20,7 +20,7 @@ Taara (तारा) is Hindi for "star". Each app in the family is one star: sm
 
 ## Logo
 
-The mark is a gold star rising from the corner of a night tile, with a small ember star above it. It is built from two circles and the tile's 28px corner radius, so it stays clear down to 16px.
+The mark is a gold star rising from the corner of an ink tile, with a small white star above it. It sits on the same Syahi tile as the app icons and is built from two circles, so it stays clear down to 16px.
 
 | Asset | Use |
 | --- | --- |
