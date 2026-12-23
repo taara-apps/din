@@ -45,7 +45,8 @@ configure_file(
 install_data(base_id + '.gschema.xml',
   install_dir: datadir / 'glib-2.0' / 'schemas',
 )
-install_data('../src/din/data/icon.svg',
+# Development builds wear construction stripes, to tell them from a release.
+install_data('../src/din/data' / (app_id == base_id ? 'icon.svg' : 'icon-devel.svg'),
   rename: app_id + '.svg',
   install_dir: datadir / 'icons' / 'hicolor' / 'scalable' / 'apps',
 )
