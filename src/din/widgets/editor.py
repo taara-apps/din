@@ -1243,25 +1243,47 @@ def confirm_discard(dialog: Adw.Dialog, current: Callable[[], object], heading: 
     dialog.connect("close-attempt", attempt)
 
 
-SCOPE_TEXTS = {  # kind: (heading, body)
-    "change": (N_("Change Only This Event?"), N_("“{title}” repeats. Change just this one, or all of them.")),
-    "move": (N_("Move Only This Event?"), N_("“{title}” repeats. Move just this one, or all of them.")),
-    "delete": (N_("Delete Only This Event?"), N_("“{title}” repeats. Delete just this one, or all of them.")),
+SCOPE_TEXTS = {  # kind: heading, body without and with "this and following", then the responses
+    "change": (
+        N_("Change Only This Event?"),
+        N_("“{title}” repeats. Change just this one, or all of them."),
+        N_("“{title}” repeats. Change just this one, this and the ones after it, or all of them."),
+        (N_("Change _This Event"), N_("Change This and _Following Events"), N_("Change _All Events")),
+    ),
+    "move": (
+        N_("Move Only This Event?"),
+        N_("“{title}” repeats. Move just this one, or all of them."),
+        N_("“{title}” repeats. Move just this one, this and the ones after it, or all of them."),
+        (N_("Move _This Event"), N_("Move This and _Following Events"), N_("Move _All Events")),
+    ),
+    "delete": (
+        N_("Delete Only This Event?"),
+        N_("“{title}” repeats. Delete just this one, or all of them."),
+        N_("“{title}” repeats. Delete just this one, this and the ones after it, or all of them."),
+        (N_("Delete _This Event"), N_("Delete This and _Following Events"), N_("Delete _All Events")),
+    ),
 }
 
 
-def ask_scope(parent: Gtk.Widget, kind: str, title: str, callback: Callable[[str | None], None]) -> None:
-    """Ask whether a change to a repeating event is for this event or all of them
-    (AlertDialog: three responses at most, Cancel first).
+def ask_scope(
+    parent: Gtk.Widget, kind: str, title: str, callback: Callable[[str | None], None], following: bool = True
+) -> None:
+    """Ask which of a repeating event's occurrences a change is for: this one, this and
+    the following, or all (AlertDialog, Cancel last).
 
-    kind: "change", "move" or "delete". Calls callback with a Scope value, or
-    None when cancelled.
+    kind: "change", "move" or "delete". following: there are earlier ones too, so "this
+    and following" isn't the same as all. Calls callback with a Scope value, or None
+    when cancelled.
     """
-    heading, body = SCOPE_TEXTS[kind]
-    dialog = Adw.AlertDialog(heading=_(heading), body=_(body).format(title=title))
+    heading, body, body_following, (this, rest, every) = SCOPE_TEXTS[kind]
+    dialog = Adw.AlertDialog(
+        heading=_(heading), body=_(body_following if following else body).format(title=title)
+    )
     dialog.add_response("cancel", _("_Cancel"))
-    dialog.add_response(Scope.ALL, _("_All Events"))
-    dialog.add_response(Scope.THIS, _("_This Event"))
+    dialog.add_response(Scope.ALL, _(every))
+    if following:
+        dialog.add_response(Scope.FUTURE, _(rest))
+    dialog.add_response(Scope.THIS, _(this))
     dialog.set_response_appearance(
         Scope.THIS,
         Adw.ResponseAppearance.DESTRUCTIVE if kind == "delete" else Adw.ResponseAppearance.SUGGESTED,

@@ -44,6 +44,7 @@ from .widgets.draw import (
     fmt_time_range,
     on_clock_change,
     set_first_weekday,
+    set_time_format,
     spoken_event,
 )
 from .widgets.editor import CalendarChoice, EventEditor, ask_scope, open_uri, reminder_label
@@ -539,6 +540,7 @@ class Window(Adw.ApplicationWindow):
         self._apply_display_zone()
         self.backend.set_sharing(self.config["share-with-gnome"])
         self._apply_first_weekday()
+        set_time_format(self.config["time-format"])
         weather.set_unit(self.config["temperature-unit"])
         self._fill_view_toggles()
         self._update_view_titles()
@@ -1737,11 +1739,12 @@ class Window(Adw.ApplicationWindow):
             return occs
         hidden = {d.old_key for d in self._drops}
         shown = [o for o in occs if o.key not in hidden]
-        # Once the calendar has the change, the event itself is in occs.
-        present = {(o.event.calendar, o.event.uid, o.start, o.end) for o in shown}
+        # Once the calendar has the change, the event itself is in occs (with another UID,
+        # when "this and following" made it an event of its own).
+        present = {(o.event.calendar, o.event.title, o.start, o.end) for o in shown}
         for d in self._drops:
             o = d.shown
-            if (o.event.calendar, o.event.uid, o.start, o.end) not in present and overlaps(
+            if (o.event.calendar, o.event.title, o.start, o.end) not in present and overlaps(
                 o.start, o.end, start, end
             ):
                 shown.append(o)
@@ -1809,7 +1812,7 @@ class Window(Adw.ApplicationWindow):
         if not occ.is_instance or not series.same_rule(edited) or edited.calendar != ev.calendar:
             apply(Scope.ALL)  # changing the rule or calendar only makes sense for the series
         else:
-            ask_scope(self, kind, ev.title, apply)
+            ask_scope(self, kind, ev.title, apply, following=not self.backend.is_first(occ))
 
     def move_to_calendar(self, calendar_uid: str) -> None:
         """Move the selected events (whole series) to another calendar, with Undo."""
@@ -1830,7 +1833,11 @@ class Window(Adw.ApplicationWindow):
             return
         if occ.is_instance:
             ask_scope(
-                self, "delete", occ.event.title, lambda scope: scope and self._remove([occ], scope, cut=False)
+                self,
+                "delete",
+                occ.event.title,
+                lambda scope: scope and self._remove([occ], scope, cut=False),
+                following=not self.backend.is_first(occ),
             )
         else:
             self._remove([occ], Scope.ALL, cut=False)  # no confirmation: the toast offers Undo

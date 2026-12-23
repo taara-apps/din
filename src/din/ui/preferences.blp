@@ -63,6 +63,11 @@ Adw.PreferencesPage views {
   Adw.PreferencesGroup {
     title: _("Time");
 
+    Adw.ComboRow time_format {
+      title: _("Time For_mat");
+      use-underline: true;
+    }
+
     Adw.ComboRow time_zone {
       title: _("Time _Zone");
       subtitle: _("Din shows times in this zone. Events keep their own.");

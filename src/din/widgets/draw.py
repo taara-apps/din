@@ -113,8 +113,20 @@ def _watch_portal_clock(clock: dict) -> None:
     )
 
 
+_time_format: bool | None = None  # chosen in Preferences: 12-hour (True) or 24-hour (False)
+
+
+def set_time_format(choice: str) -> None:
+    """ "12h" or "24h"; anything else follows the system's setting."""
+    global _time_format
+    before, _time_format = uses_12h_clock(), {"12h": True, "24h": False}.get(choice)
+    if uses_12h_clock() != before:
+        for callback in _clock_listeners:
+            callback()
+
+
 def uses_12h_clock() -> bool:
-    return _clock()["12h"]
+    return _clock()["12h"] if _time_format is None else _time_format
 
 
 def fmt_time(dt: datetime) -> str:

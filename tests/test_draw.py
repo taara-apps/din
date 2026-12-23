@@ -44,6 +44,22 @@ def test_time_range_24h(monkeypatch):
     assert draw.fmt_time_range(at(9), at(14, 30)) == "09:00 – 14:30"
 
 
+def test_chosen_time_format(monkeypatch):
+    """The choice in Preferences wins over the system's, and views hear of a change once."""
+    heard = []
+    monkeypatch.setattr(draw, "_clock_listeners", [lambda: heard.append(draw.fmt_time(at(15)))])
+    monkeypatch.setattr(draw, "_time_format", None)
+    monkeypatch.setattr(draw, "_clock", lambda: {"12h": True})
+    draw.set_time_format("auto")
+    draw.set_time_format("12h")
+    assert not heard
+    draw.set_time_format("24h")
+    draw.set_time_format("24h")
+    assert heard == ["15:00"]
+    draw.set_time_format("auto")
+    assert heard[0] == "15:00" and heard[1].endswith("PM") and len(heard) == 2
+
+
 @pytest.mark.parametrize(
     ("month", "monday", "sunday"),
     [

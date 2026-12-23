@@ -37,6 +37,15 @@
       <default>false</default>
       <summary>Show week numbers</summary>
     </key>
+    <key name="time-format" type="s">
+      <choices>
+        <choice value="auto"/>
+        <choice value="12h"/>
+        <choice value="24h"/>
+      </choices>
+      <default>"auto"</default>
+      <summary>12- or 24-hour times; auto follows the system’s setting</summary>
+    </key>
     <key name="time-zone" type="s">
       <default>''</default>
       <summary>The time zone Din shows times in</summary>
