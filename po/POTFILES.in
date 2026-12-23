@@ -17,6 +17,7 @@ src/din/model/meetings.py
 src/din/model/models.py
 src/din/model/quickadd.py
 src/din/model/repeat.py
+src/din/model/updates.py
 src/din/online.py
 src/din/places.py
 src/din/printing.py
@@ -41,6 +42,7 @@ src/din/widgets/print_dialog.py
 src/din/widgets/style.py
 src/din/widgets/tasks.py
 src/din/widgets/timegrid.py
+src/din/widgets/updates.py
 src/din/widgets/year.py
 src/din/window.py
 src/din/worldclock.py

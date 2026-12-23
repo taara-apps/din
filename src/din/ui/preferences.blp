@@ -43,7 +43,7 @@ Adw.PreferencesPage views {
     }
 
     Adw.SwitchRow hide_weekends {
-      title: _("_Hide Weekends");
+      title: _("Hide Wee_kends");
       subtitle: _("In the week and month views");
       use-underline: true;
     }
@@ -82,7 +82,7 @@ Adw.PreferencesPage views {
     title: _("Working Hours");
 
     Adw.SwitchRow shade_work_hours {
-      title: _("_Shade Time Outside Working Hours");
+      title: _("S_hade Time Outside Working Hours");
       subtitle: _("In the day and week views");
       use-underline: true;
     }
@@ -161,6 +161,16 @@ Adw.PreferencesPage online_extras {
 
     Adw.ComboRow temperature_unit {
       title: _("_Temperature Unit");
+      use-underline: true;
+    }
+  }
+
+  Adw.PreferencesGroup {
+    title: _("Updates");
+
+    Adw.SwitchRow check_updates {
+      title: _("Check for _Updates Automatically");
+      subtitle: _("Asks github.com for the newest version once a day. Sends nothing about you or your calendars.");
       use-underline: true;
     }
   }

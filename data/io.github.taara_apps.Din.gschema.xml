@@ -174,6 +174,20 @@
       <summary>Window maximized</summary>
     </key>
 
+    <!-- Check for Updates: nothing connects until it's turned on or asked for -->
+    <key name="check-updates" type="b">
+      <default>false</default>
+      <summary>Look for a new version of Din once a day</summary>
+    </key>
+    <key name="updates-checked" type="x">
+      <default>0</default>
+      <summary>When GitHub last answered (Unix time)</summary>
+    </key>
+    <key name="update-told" type="s">
+      <default>""</default>
+      <summary>The newest version already mentioned</summary>
+    </key>
+
     <!-- Internal state -->
     <key name="told-background" type="b">
       <default>false</default>

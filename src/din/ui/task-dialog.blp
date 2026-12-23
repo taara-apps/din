@@ -4,7 +4,7 @@ translation-domain "din";
 
 template $DinTaskDialog: Adw.Dialog {
   content-width: 480;
-  content-height: 720;
+  content-height: 740;
 
   child: Adw.ToolbarView {
     [top]
@@ -43,7 +43,7 @@ template $DinTaskDialog: Adw.Dialog {
         }
 
         Adw.SwitchRow done_row {
-          title: _("_Done");
+          title: _("Do_ne");
           use-underline: true;
         }
       }
@@ -61,7 +61,7 @@ template $DinTaskDialog: Adw.Dialog {
           }
 
           Adw.SwitchRow timed_row {
-            title: _("At a Specific _Time");
+            title: _("At a _Specific Time");
             use-underline: true;
           }
 
@@ -101,7 +101,7 @@ template $DinTaskDialog: Adw.Dialog {
 
       Adw.PreferencesGroup delete_group {
         Adw.ButtonRow delete_row {
-          title: _("_Delete Task");
+          title: _("D_elete Task");
           use-underline: true;
 
           styles [
