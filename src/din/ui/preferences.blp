@@ -10,6 +10,41 @@ Adw.PreferencesPage general {
   icon-name: "preferences-system-symbolic";
 
   Adw.PreferencesGroup {
+    title: _("Appearance");
+
+    Adw.ActionRow {
+      title: _("Style");
+
+      Adw.ToggleGroup style {
+        valign: center;
+
+        accessibility {
+          label: _("Style");
+        }
+
+        styles [
+          "round",
+        ]
+
+        Adw.Toggle {
+          name: "auto";
+          label: _("System");
+        }
+
+        Adw.Toggle {
+          name: "light";
+          label: _("Light");
+        }
+
+        Adw.Toggle {
+          name: "dark";
+          label: _("Dark");
+        }
+      }
+    }
+  }
+
+  Adw.PreferencesGroup {
     title: _("New Events");
 
     Adw.ComboRow default_reminder {

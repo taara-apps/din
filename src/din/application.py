@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import sys
 from datetime import date
+from importlib.resources import files
 
 import gi
 
@@ -123,6 +124,7 @@ class Application(Adw.Application):
         self.config = Config()
         ical.set_display_zone(self.config["time-zone"] or None)  # before anything reads a time
         set_time_format(self.config["time-format"])
+        style.set_style(self.config["style"])
         self.backend = Backend(share=self.config["share-with-gnome"])
         self.reminders = ReminderService(self, self.backend, self.config)
         self.backend.connect("notify::busy", self._ensure_calendar)
@@ -271,6 +273,10 @@ class Application(Adw.Application):
         about.set_developers(["Nave Kuhar"])
         about.set_copyright("© 2026 Nave Kuhar")
         about.set_translator_credits(_("translator-credits"))
+        icons = files("din").joinpath("data/icons", style.ICON_THEME, "LICENSE-lucide.txt")
+        if icons.is_file():
+            text = GLib.markup_escape_text(icons.read_text("utf-8"))
+            about.add_legal_section(_("Icons"), "© Lucide Icons and Contributors", Gtk.License.CUSTOM, text)
         if not _add_donate_row(about, self.window):
             about.add_link(_("Donate to Taara"), DONATE_URL)  # libadwaita's layout changed: Details page
         about.present(self.window)
@@ -309,6 +315,14 @@ class Application(Adw.Application):
             row.connect("notify::active", changed)
             return row
 
+        look = get("style")
+        look.set_active_name(config["style"])
+
+        def restyle(group, _p):
+            config["style"] = group.get_active_name()
+            style.set_style(config["style"])
+
+        look.connect("notify::active-name", restyle)
         combo(
             "default_reminder",
             "default-reminder",

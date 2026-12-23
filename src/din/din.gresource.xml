@@ -15,6 +15,7 @@
     <file>taara.css</file>
     <file>taara-dark.css</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/din-today-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/din-calendars-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/din-clock-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/din-bottom-bar-symbolic.svg</file>
     <!-- The app's symbolic icon, for empty states, found even when not installed. -->

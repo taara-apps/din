@@ -10,7 +10,9 @@ colors have no style class, so each one gets a generated class here.
 
 from __future__ import annotations
 
-from gi.repository import Gdk, Gtk
+from importlib.resources import files
+
+from gi.repository import Adw, Gdk, Gtk
 
 from ..model.models import DEFAULT_COLOR, EVENT_COLORS
 
@@ -75,7 +77,34 @@ def _reload() -> None:
     _provider.load_from_string("\n".join(_rules(c) for c in sorted(_colors)))
 
 
+ICON_THEME = "DinTaara"  # data/icons, made by tools/make-icons.py
+STYLES = {"light": Adw.ColorScheme.FORCE_LIGHT, "dark": Adw.ColorScheme.FORCE_DARK}
+
+
+def set_style(choice: str) -> None:
+    """ "light" or "dark"; anything else follows the system's style."""
+    Adw.StyleManager.get_default().set_color_scheme(STYLES.get(choice, Adw.ColorScheme.DEFAULT))
+
+
+def _use_taara_icons() -> None:
+    """The Taara icons, with Adwaita for the rest, whatever the desktop's icon theme is:
+    those often miss some, or draw them so differently that a button isn't recognised."""
+    folder = files("din").joinpath("data/icons")
+    settings = Gtk.Settings.get_default()
+    if settings is None or not folder.joinpath(ICON_THEME, "index.theme").is_file():
+        return
+    Gtk.IconTheme.get_for_display(Gdk.Display.get_default()).add_search_path(str(folder))
+
+    def keep(*_args) -> None:
+        if settings.props.gtk_icon_theme_name != ICON_THEME:
+            settings.props.gtk_icon_theme_name = ICON_THEME
+
+    settings.connect("notify::gtk-icon-theme-name", keep)
+    keep()
+
+
 def install() -> None:
+    _use_taara_icons()
     for _name, hex_color in EVENT_COLORS:
         _colors.add(hex_color.lstrip("#").lower())
     _reload()
