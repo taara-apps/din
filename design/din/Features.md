@@ -4,6 +4,7 @@ The design's feature list has 158 features and marks some as New: they weren't i
 
 ## Built
 
+- [x] Long events shown as one bar
 - [x] Tasks shown on their day
 - [x] Shift keeps the same day or the same time while dragging
 - [x] Alt resizes both ends at once
@@ -36,6 +37,7 @@ Everyday things:
 - [x] Copy My Free Times
 - [ ] Countdowns
 - [ ] Templates, also while typing
+- [ ] Find a time for everyone
 
 Tasks:
 
@@ -53,10 +55,12 @@ Reminders and preferences:
 
 Data:
 
-- [ ] Daily backups, and restoring one
+- [ ] Daily backups
+- [ ] Restore a backup
 - [ ] Work Offline switch
 - [ ] Sync: how often, and on mobile data
-- [ ] First start: a welcome page, bringing calendars from other apps
+- [ ] First start: a welcome page
+- [ ] Bring calendars from other apps
 
 Accounts inside Din (needs Din's own sign-in, and an app registration with Google and Microsoft):
 

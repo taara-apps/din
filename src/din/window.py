@@ -656,7 +656,9 @@ class Window(Adw.ApplicationWindow):
         """When you're free on the next days, as text for a message."""
 
         def busy(start: datetime, end: datetime) -> list[tuple[datetime, datetime]]:
-            occs = self.backend.occurrences(start, end)
+            # Your own calendars count even while they're hidden: that time is still taken.
+            cals = [c for c in self.backend.calendars.values() if c.visible or not c.readonly]
+            occs = self.backend.occurrences(start, end, cals)
             return [
                 (o.start - timedelta(minutes=o.event.travel_minutes), o.end)
                 for o in occs
