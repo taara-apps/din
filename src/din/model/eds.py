@@ -22,6 +22,7 @@ import threading
 import traceback
 import uuid
 from bisect import bisect_left
+from calendar import isleap
 from collections import defaultdict
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -1337,10 +1338,7 @@ class Backend(GObject.Object):
         if old.date() != new.date() and edited.same_rule(master):
             edited.move_rule((new.date() - old.date()).days, new.date())
             if whole:
-                month = began.month + 12 * (new.year - old.year) + new.month - old.month
-                day = edited.day_in(began.year, month)
-                if day:
-                    start = datetime.combine(day, start.time())
+                start = _first_after_move(edited, began, old, new) or start
         edited.start = start if edited.all_day else ical.from_zone(start, edited.tzid or ical.local_tzid())
         edited.end = edited.start + duration
 
@@ -1638,6 +1636,21 @@ def _is_local_source(source: E.Source) -> bool:
         source.has_extension(E.SOURCE_EXTENSION_CALENDAR)
         and source.get_extension(E.SOURCE_EXTENSION_CALENDAR).get_backend_name() == "local"
     )
+
+
+def _first_after_move(ev: Event, began: datetime, old: datetime, new: datetime) -> datetime | None:
+    """The start of a series that began at began, whose occurrence at old was moved to new,
+    when ev's rule names a day of the month or year: a start on another day would be an
+    occurrence too many. None: it moves by as many days as the occurrence."""
+    if ev.goes_by_start():
+        for year in range(began.year + new.year - old.year, new.year + 1):
+            if new.month != 2 or new.day != 29 or isleap(year):
+                return new.replace(year=year)
+    month = began.month + 12 * (new.year - old.year) + new.month - old.month
+    for later in range(48):  # February doesn't have a 30th: from the first month that has
+        if day := ev.day_in(began.year, month + later):
+            return datetime.combine(day, new.time())
+    return None
 
 
 def _own_time(start: datetime, ev: Event) -> datetime:

@@ -594,17 +594,23 @@ def set_recurrence_id(comp: I.Component, rid: I.Time) -> None:
 
 def moved_time(t: I.Time, old_start: I.Time, new_start: I.Time, rule: Event) -> I.Time:
     """An occurrence's time after its series, which began at old_start, was changed to begin
-    at new_start: as many days later or earlier (or on the day of the month that the rule
-    now names), at the new time of day (or all day)."""
+    at new_start: as many days later or earlier (or on the day of the month or year that the
+    rule now names), at the new time of day (or all day). One that can't be read, or would
+    be past the end of time, stays as it is."""
     zone = old_start.get_timezone()
     if zone is not None and not t.is_date():
         t = t.convert_to_zone(zone)
-    moved = _wall(t) - _wall(old_start) + _wall(new_start)  # by the clock, whatever daylight saving does
-    if (old_start.get_month(), old_start.get_day()) != (new_start.get_month(), new_start.get_day()):
-        months = 12 * (new_start.get_year() - old_start.get_year())
-        months += new_start.get_month() - old_start.get_month()
-        day = rule.day_in(t.get_year(), t.get_month() + months)
-        moved = datetime.combine(day, moved.time()) if day else moved
+    try:
+        was, old, new = _wall(t), _wall(old_start), _wall(new_start)
+        moved = was - old + new  # by the clock, whatever daylight saving does
+        if old.date() != new.date():
+            months = 12 * (new.year - old.year) + new.month - old.month
+            if rule.goes_by_start():
+                moved = moved.replace(was.year + new.year - old.year, new.month, new.day)
+            elif day := rule.day_in(was.year, was.month + months):
+                moved = datetime.combine(day, moved.time())
+    except (ValueError, OverflowError):
+        return t
     if new_start.is_date():
         return make_date(moved.date())
     result = new_start.clone()
@@ -624,16 +630,18 @@ def move_exdates(comp: I.Component, old_start: I.Time, resolve: Resolver) -> Non
     rule = event_from_component(comp, resolve)
     zone = new_start.get_timezone()
     tzid = None if new_start.is_date() or new_start.is_utc() or zone is None else plain_tzid(zone.get_tzid())
+    dates = []
     for prop in properties(comp, I.PropertyKind.EXDATE_PROPERTY):
         t = prop.get_exdate()
         if not t.is_date():
             t = t.clone()
             t.set_timezone(_zone_of(prop, t, resolve))
-        moved = moved_time(t, old_start, new_start, rule)
-        comp.remove_property(prop)
-        comp.add_property(
-            _zoned(I.Property.new_exdate, moved, tzid) if tzid else I.Property.new_exdate(moved)
-        )
+        dates.append(moved_time(t, old_start, new_start, rule))
+    # All out, then all in: one by one is slow when there are thousands.
+    remove_all(comp, I.PropertyKind.EXDATE_PROPERTY)
+    for t in dates:
+        new = I.Property.new_exdate
+        comp.add_property(_zoned(new, t, tzid) if tzid and not t.is_date() else new(t))
 
 
 def move_recurrence_ids(
@@ -650,7 +658,8 @@ def move_recurrence_ids(
     rule = event_from_component(new, resolve)
     for comp in edited:
         rid, _tzid = prop_time(comp, I.PropertyKind.RECURRENCEID_PROPERTY, resolve)
-        set_recurrence_id(comp, moved_time(rid, old_start, new_start, rule))
+        if rid is not None and not rid.is_null_time():
+            set_recurrence_id(comp, moved_time(rid, old_start, new_start, rule))
     return True
 
 

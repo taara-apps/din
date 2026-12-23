@@ -194,18 +194,25 @@ class Event:
         along: the rule has to name the new days."""
         if self.until:
             self.until += timedelta(days=days)
+        if self.freq == Freq.MONTHLY and not (self.bymonthday or self.byday or self.rrule_extra):
+            self.bymonthday = (to - timedelta(days=days)).day  # it went by the start: say so
         if self.freq == Freq.WEEKLY:
             self.byday = [((weekday + days) % 7, n) for weekday, n in self.byday]
         elif self._picks_month_day():
             last = (to + timedelta(days=1)).month != to.month
             if self.bymonthday:
-                self.bymonthday = -1 if self.bymonthday < 0 and last else to.day
+                # The 31st means the last day: as a number, it would skip the shorter months.
+                self.bymonthday = -1 if last and (to.day > 28 or self.bymonthday < 0) else to.day
             else:
                 nth = (to.day - 1) // 7 + 1
                 final = (to + timedelta(days=7)).month != to.month
                 self.byday = [(to.weekday(), -1 if nth == 5 or (self.byday[0][1] < 0 and final) else nth)]
             if self.freq == Freq.YEARLY:
                 self.rrule_extra = f"BYMONTH={to.month}"
+
+    def goes_by_start(self) -> bool:
+        """Repeats every year on the date it starts, without the rule naming it."""
+        return self.freq == Freq.YEARLY and not (self.byday or self.bymonthday or self.rrule_extra)
 
     def day_in(self, year: int, month: int) -> date | None:
         """The day this repeats on in a month, for a rule that picks one day of the month.
