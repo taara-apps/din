@@ -84,8 +84,8 @@ The shared shortcuts in Layout and Components apply. Din adds:
 
 - Each local calendar is one `.ics` file in Din's data folder. Events are standard iCalendar, repeats are RRULEs, times keep their time zone.
 - Din rewrites only the calendar file that changed, keeps unknown properties from other apps untouched, and keeps a backup of each file's previous version.
-- Subscriptions are cached locally and refreshed daily; they are the only network use, and only when the person adds one.
-- Online accounts (Google, Nextcloud, CalDAV) are a later version, through GNOME Online Accounts. Din never asks for passwords itself.
+- Subscriptions are cached locally and refreshed daily; Din only uses the network for what the person adds or turns on.
+- Online accounts (Google, Nextcloud, CalDAV) are a later version, with Din's own sign-in, because Din also runs on desktops without GNOME Online Accounts. Passwords and tokens are kept in the system keyring, never in a file.
 
 ## Reminders
 
