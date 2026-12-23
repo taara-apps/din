@@ -1497,6 +1497,8 @@ class Window(Adw.ApplicationWindow):
             freq=q.freq,
             interval=q.interval,
             byday=q.byday,
+            until=q.until,
+            count=q.count,
             calendar=calendar,
             reminders=self._default_reminders(q.all_day),
         )

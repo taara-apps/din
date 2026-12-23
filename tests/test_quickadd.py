@@ -3,6 +3,7 @@
 
 import json
 import os
+import random
 import shutil
 import subprocess
 from datetime import datetime, time, timedelta
@@ -159,40 +160,116 @@ WEBSITE_PHRASES = [
     "Sam's birthday dec 3 yearly",
     "Team retro every other week friday 3pm",
 ]
-NODE_SCRIPT = """
-const {parse} = require(process.argv[1]);
+SCRIPT = """
 const now = new Date(2026, 8, 24, 10, 17);
 const pad = n => String(n).padStart(2, "0");
-const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-  + `T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-console.log(JSON.stringify(JSON.parse(process.argv[2]).map(text => {
-  const e = parse(text, now);
-  return [e.title, iso(e.start), iso(e.end), e.allDay, e.location, e.freq, e.interval, e.byday];
-})));
+const day = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const iso = d => `${day(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const answer = phrases => JSON.stringify(phrases.map(text => {
+  const e = DinQuickAdd.parse(text, now);
+  return [e.title, iso(e.start), iso(e.end), e.allDay, e.location, e.freq, e.interval, e.byday,
+    e.until && day(e.until), e.count];
+}));
 """
+ROOT = Path(__file__).parent.parent
+PHRASES = json.loads((ROOT / "tests" / "data" / "quickadd.json").read_text())
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
-def test_website_demo_agrees():
-    js_file = Path(__file__).parent.parent / "docs" / "quickadd.js"
+def website_answers(phrases: list[str], tmp_path: Path) -> list:
+    """What docs/quickadd.js makes of the phrases, run with Node.js or GNOME's gjs."""
+    js = (ROOT / "docs" / "quickadd.js").read_text() + SCRIPT + f"const phrases = {json.dumps(phrases)};\n"
+    program = next((name for name in ("node", "gjs") if shutil.which(name)), None)
+    if program is None:
+        pytest.skip("needs Node.js or gjs")
+    script = tmp_path / "phrases.js"
+    script.write_text(js + ("console.log" if program == "node" else "print") + "(answer(phrases));\n")
     env = dict(os.environ, LC_ALL="en_US.UTF-8")  # month before day, as below
-    out = subprocess.run(
-        ["node", "-e", NODE_SCRIPT, str(js_file), json.dumps(WEBSITE_PHRASES)],
-        capture_output=True,
-        text=True,
-        check=True,
-        env=env,
-    ).stdout
-    for text, got in zip(WEBSITE_PHRASES, json.loads(out), strict=True):
-        ev = parse(text, NOW, month_first=True)
-        want = [
-            ev.title,
-            ev.start.strftime("%Y-%m-%dT%H:%M"),
-            ev.end.strftime("%Y-%m-%dT%H:%M"),
-            ev.all_day,
-            ev.location,
-            ev.freq,
-            ev.interval,
-            [d for d, _n in ev.byday],
-        ]
-        assert got == want, text
+    out = subprocess.run([program, str(script)], capture_output=True, text=True, check=True, env=env).stdout
+    return json.loads(out)
+
+
+def answer(text: str) -> list:
+    ev = parse(text, NOW, month_first=True)
+    return [
+        ev.title,
+        ev.start.strftime("%Y-%m-%dT%H:%M"),
+        ev.end.strftime("%Y-%m-%dT%H:%M"),
+        ev.all_day,
+        ev.location,
+        ev.freq,
+        ev.interval,
+        [d for d, _n in ev.byday],
+        ev.until.isoformat() if ev.until else None,
+        ev.count,
+    ]
+
+
+def test_website_demo_agrees(tmp_path):
+    phrases = WEBSITE_PHRASES + [case[0] for case in PHRASES["tuning"] + PHRASES["heldout"]]
+    for text, got in zip(phrases, website_answers(phrases, tmp_path), strict=True):
+        assert got == answer(text), text
+
+
+def test_website_demo_agrees_on_scrambled_phrases(tmp_path):
+    """Pieces of phrases in any order: nothing crashes, and both still agree."""
+    words = sorted({w for case in PHRASES["tuning"] for w in case[0].split()})
+    words += [
+        "feb 29",
+        "31/2",
+        "until",
+        "every",
+        "99",
+        "999 years",
+        "0",
+        "in",
+        "for",
+        "at",
+        "12am",
+        "25:61",
+        "-",
+    ]
+    pick = random.Random(7)
+    phrases = [" ".join(pick.choices(words, k=pick.randint(1, 7))) for _ in range(3000)]
+    for text, got in zip(phrases, website_answers(phrases, tmp_path), strict=True):
+        assert got == answer(text), text
+
+
+@pytest.mark.parametrize("case", PHRASES["tuning"], ids=lambda c: c[0])
+def test_phrases(case):
+    text, title, start, end, other = case
+    want = {"all_day": False, "location": "", "freq": "none", "interval": 1, "byday": []}
+    want |= {"until": None, "count": None} | other
+    assert answer(text) == [title, start, end, *want.values()]
+
+
+def test_heldout_phrases():
+    """How well the rules do on phrases they weren't written for."""
+    right = 0
+    for text, title, start, end, other in PHRASES["heldout"]:
+        got = answer(text)
+        right += got[:3] == [title, start, end] and all(
+            got[i] == other[key] for key, i in (("freq", 5), ("until", 8), ("location", 4)) if key in other
+        )
+    assert right >= 23
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "",
+        " ",
+        "party feb 29",
+        "x in 9999999999 days",
+        "x in 999 years",
+        "x at 3pm for 99999999999 hours",
+        "every monday at 3 " * 3000,
+        "every mon" + " " * 50000 + "x",
+        "x jan 5 0000",
+        "x 0000-01-01",
+        "x 9999-12-31 11pm for 9 days",
+        "at ３ in ² days ٣/٤ İİİ",
+    ],
+)
+def test_odd_input_never_fails(text):
+    ev = parse(text, datetime(2028, 3, 1, 9))
+    assert ev.end > ev.start and len(ev.title) <= 500
