@@ -1287,7 +1287,7 @@ class Backend(GObject.Object):
         UID of the event it adds (when the following occurrences become their own), which
         undoing the change has to remove."""
         cal = self.calendars[occ.event.calendar]
-        if scope == Scope.FUTURE and occ.is_instance and self._is_first(occ, cal):
+        if scope == Scope.FUTURE and occ.is_instance and self.is_first(occ):
             scope = Scope.ALL  # from the first on: that's all of them
         if edited.calendar and edited.calendar != cal.uid and scope == Scope.ALL:
             return self._plan_move_to_calendar(occ, edited, cal)
@@ -1342,8 +1342,9 @@ class Backend(GObject.Object):
         edited.start = start if edited.all_day else ical.from_zone(start, edited.tzid or ical.local_tzid())
         edited.end = edited.start + duration
 
-    def _is_first(self, occ: Occurrence, cal: Calendar) -> bool:
-        kind = I.PropertyKind.DTSTART_PROPERTY
+    def is_first(self, occ: Occurrence) -> bool:
+        """Does its series begin with occ?"""
+        cal, kind = self.calendars[occ.event.calendar], I.PropertyKind.DTSTART_PROPERTY
         start, _tzid = ical.prop_time(self.series(occ).raw, kind, cal.resolve_zone)
         return start is not None and ical.time_key(start) == ical.time_key(occ.rid)
 
@@ -1398,7 +1399,7 @@ class Backend(GObject.Object):
     def plan_remove(self, occ: Occurrence, scope: str) -> Callable[[], None]:
         client = self.calendars[occ.event.calendar].client
         uid = occ.event.uid
-        if not occ.is_instance or scope == Scope.ALL:
+        if not occ.is_instance or scope == Scope.ALL or (scope == Scope.FUTURE and self.is_first(occ)):
             rid, mod = None, ECal.ObjModType.ALL
         else:
             rid, mod = ical.rid_string(occ.rid), MOD_TYPES[scope]

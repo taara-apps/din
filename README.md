@@ -101,7 +101,7 @@ Views: **Day**, **Week** (or 3–4 days), **Month** and **Agenda**, switched wit
 | Refresh online calendars | `Ctrl+R` |
 | All shortcuts | `Ctrl+?` |
 
-Right-click (or long-press, or the Menu key) for a context menu, with **Move to Calendar**. Changing, moving or deleting an occurrence of a repeating event asks whether it's for this event or all of them. When several events are selected, deleting or cutting affects only the selected occurrences.
+Right-click (or long-press, or the Menu key) for a context menu, with **Move to Calendar**. Changing, moving or deleting an occurrence of a repeating event asks whether it's for this event, this and the following ones, or all of them. When several events are selected, deleting or cutting affects only the selected occurrences.
 
 The **sidebar** (shown or hidden with the button at the top left, or `F9`) has a small month calendar to jump to any day (week numbers, today in a filled circle, a dot under days with events, and the week you're looking at highlighted), your calendars grouped as On This Computer, each online account, and Other Calendars, each with a check box in its color to show or hide it, **Upcoming** events for the next 14 days, your **Tasks** and **World Clocks**. Upcoming events and tasks show the first three, with **Show More** for the rest. In a narrower window the sidebar slides over the calendar instead of sitting beside it. In a narrow window (a phone, or half a screen) the view buttons move to a bar at the bottom, the week view shows 3 days, and the month view shows a dot per event with the selected day's events listed under the month. It works down to 360 × 294 pixels. Din remembers whether the sidebar was open.
 
@@ -109,7 +109,7 @@ In the month view, a day with more events than fit ends with "+N more", which li
 
 The event editor supports:
 - **Repeat rules,** on their own page, with a plain sentence saying what will happen (“Every 2 months on the second Tuesday, 6 times”): every N days, weeks, months or years; specific weekdays; monthly on a day number, "the second Tuesday" or "the last Friday"; ending never, on a date, or after N times. Rules made in other apps that Din can't edit are kept as they are.
-- **Time zones:** each event keeps its own zone, and daylight saving is handled. An event in another zone than yours shows a Time Zone row with the time in that zone plus "Your time". To see your whole calendar in another zone (working with a team abroad, or keeping home time while travelling), pick it under **Preferences → General → Time Zone**.
+- **Time zones:** each event keeps its own zone, and daylight saving is handled. An event in another zone than yours shows a Time Zone row with the time in that zone plus "Your time". To see your whole calendar in another zone (working with a team abroad, or keeping home time while travelling), pick it under **Preferences → Views and Time → Time Zone**.
 - **Several reminders per event.**
 - **Overlap warning** when the event clashes with another one.
 - **Location** with address suggestions as you type, **Show on map** (GNOME Maps, or OpenStreetMap in the browser), the **forecast** there when the event starts, and for shops, cafés and the like, their **opening hours**, with a warning when they're closed or close before the event ends (see [Weather and places](#weather-and-places)).
@@ -161,7 +161,8 @@ All text is translatable (gettext; `po/`). French is included, and still needs a
 
 Preferences (`Ctrl+,`) apply right away:
 - **New events:** default reminder and default length.
-- **Calendar view:** first day of the week, whether the week view shows 7, 4 or 3 days, hiding weekends, week numbers, the Year view, the time zone Din shows times in, and a second time zone next to the hours.
+- **Calendar view:** first day of the week, whether the week view shows 7, 4 or 3 days, hiding weekends, week numbers, the Year view.
+- **Time:** 12 or 24-hour times (the system's setting unless you choose), the time zone Din shows times in, and a second time zone next to the hours.
 - **Weather and places:** looking things up online (off until you turn it on), showing the weather, and the weather's place.
 - **GNOME:** showing Din's calendars in GNOME Calendar and the top bar (on by default).
 - **Working hours:** shade the time outside them in the day and week views, with their start and end.

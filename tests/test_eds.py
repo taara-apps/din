@@ -209,6 +209,23 @@ def test_start_earlier_and_undo(backend, cal, kind, scope):
     assert times() == before
 
 
+@pytest.mark.parametrize("nth", [0, 4])
+def test_delete_this_and_following_and_undo(backend, cal, nth):
+    """From the first one on it's the whole series, and nothing of it stays in the file."""
+    standup(backend, cal)
+    before = [o.start for o in occs(backend, cal)]
+    o = occs(backend, cal)[nth]
+    assert backend.is_first(o) == (nth == 0)
+    snap = backend.snapshot(cal.uid, o.event.uid)
+    backend.plan_remove(o, Scope.FUTURE)()
+    settle(backend, lambda: [x.start for x in occs(backend, cal)] == before[:nth])
+    assert [x.start for x in occs(backend, cal)] == before[:nth]
+    assert bool(backend.snapshot(cal.uid, o.event.uid)[2]) == (nth > 0)
+    backend.restore(snap)
+    settle(backend, lambda: [x.start for x in occs(backend, cal)] == before)
+    assert [x.start for x in occs(backend, cal)] == before
+
+
 def move(backend, cal, o, days, scope, calendar=None):
     """As Window.move_occurrence, waiting until the calendar has settled."""
     by = timedelta(days=days)

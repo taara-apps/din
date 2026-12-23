@@ -14,7 +14,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, GObject, Gtk
 
-from . import DONATE_URL, VERSION, desktop, places
+from . import DONATE_URL, HELP_URL, VERSION, desktop, places
 from .config import Config
 from .i18n import _
 from .model import ical
@@ -25,8 +25,8 @@ from .search_provider import SearchProvider
 from .widgets import style
 from .widgets.calendars import CalendarsPage
 from .widgets.dock import DockPage
-from .widgets.draw import fmt_hour
-from .widgets.editor import REMINDER_CHOICES
+from .widgets.draw import fmt_hour, set_time_format
+from .widgets.editor import REMINDER_CHOICES, open_uri
 from .widgets.place_search import PlaceSearch
 from .widgets.preferences import PreferencesDialog
 from .widgets.updates import DailyCheck, UpdatesDialog
@@ -122,6 +122,7 @@ class Application(Adw.Application):
         desktop.install()
         self.config = Config()
         ical.set_display_zone(self.config["time-zone"] or None)  # before anything reads a time
+        set_time_format(self.config["time-format"])
         self.backend = Backend(share=self.config["share-with-gnome"])
         self.reminders = ReminderService(self, self.backend, self.config)
         self._install_actions()
@@ -193,6 +194,7 @@ class Application(Adw.Application):
             ("preferences", self._show_preferences),
             ("shortcuts", self._show_shortcuts),
             ("check-updates", self._check_updates),
+            ("help", self._show_help),
         ]:
             action = Gio.SimpleAction.new(name, None)
             action.connect("activate", lambda _a, _p, h=handler: h())
@@ -219,6 +221,7 @@ class Application(Adw.Application):
             "app.quit": ["<Control>q"],
             "app.preferences": ["<Control>comma"],
             "app.shortcuts": ["<Control>question"],
+            "app.help": ["F1"],
             "win.close": ["<Control>w"],
             "win.toggle-sidebar": ["F9"],
             "win.refresh": ["<Control>r"],
@@ -242,6 +245,11 @@ class Application(Adw.Application):
     def _on_show_date(self, _action, param) -> None:
         self.activate()
         self.window.open_day(date.fromisoformat(param.get_string()))
+
+    def _show_help(self) -> None:
+        """The user guide, on Din's website, in the browser."""
+        self.activate()
+        open_uri(HELP_URL, self.window)
 
     def _check_updates(self) -> None:
         self.activate()
@@ -323,6 +331,11 @@ class Application(Adw.Application):
         switch("hide_weekends", "hide-weekends")
         switch("week_numbers", "week-numbers")
         switch("show_year_view", "show-year-view")
+        combo(
+            "time_format",
+            "time-format",
+            [(_("Use the system setting"), "auto"), (_("12-hour"), "12h"), (_("24-hour"), "24h")],
+        )
         zones = [(_("None"), "")] + [(ical.zone_label(z), z) for z in ical.all_tzids()]
         computer = _("This Computer’s ({zone})").format(zone=ical.zone_label(ical.COMPUTER_TZID))
         combo("time_zone", "time-zone", [(computer, "")] + zones[1:])
@@ -330,9 +343,18 @@ class Application(Adw.Application):
         combo("second_timezone", "second-timezone", zones)
         get("second_timezone").set_expression(Gtk.PropertyExpression.new(Gtk.StringObject, None, "string"))
         shade = switch("shade_work_hours", "shade-work-hours")
-        hours = [(fmt_hour(h) if h < 24 else fmt_hour(0), h) for h in range(25)]
+        hours = [(fmt_hour(h % 24), h) for h in range(25)]
         combo("work_start", "work-start", hours[:24])
         combo("work_end", "work-end", hours[1:])
+
+        def write_hours(*_args):
+            """The hours above, in the time format just chosen."""
+            for row_id, first in (("work_start", 0), ("work_end", 1)):
+                texts = get(row_id).get_model()
+                for i in range(texts.get_n_items()):
+                    texts.splice(i, 1, [fmt_hour((first + i) % 24)])
+
+        get("time_format").connect("notify::selected", write_hours)  # after combo()'s own handler
         for row_id in ("work_start", "work_end"):
             shade.bind_property("active", get(row_id), "sensitive", GObject.BindingFlags.SYNC_CREATE)
 
