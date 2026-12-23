@@ -397,6 +397,8 @@ class EventEditor(Adw.Dialog):
     notes_view: Gtk.TextView = Gtk.Template.Child()
     delete_group: Adw.PreferencesGroup = Gtk.Template.Child()
     delete_row: Adw.ButtonRow = Gtk.Template.Child()
+    template_group: Adw.PreferencesGroup = Gtk.Template.Child()
+    template_row: Adw.ButtonRow = Gtk.Template.Child()
 
     def __init__(
         self,
@@ -413,11 +415,13 @@ class EventEditor(Adw.Dialog):
         near: tuple[float, float] | None = None,
         me: Callable[[str | None], str | None] | None = None,
         on_count_down: Callable[[bool], None] | None = None,
+        on_template: Callable[[Event, Gtk.Widget], None] | None = None,
     ):
         """online: look up the location (suggestions, forecast, opening hours);
         near: where to look first. me(calendar uid): your email in that calendar's
         account, for invitations (None where it can't send any). on_count_down: for an
-        event that's there already: "Count Down" (Event.counted) was turned on or off."""
+        event that's there already: "Count Down" (Event.counted) was turned on or off. on_template: Save as
+        Template…, with the event as it is in the editor and what to show a dialog on."""
         super().__init__(title=heading)
         self.event_page.set_title(heading)
         self.repeat_summary_row.connect("activated", lambda _r: self.nav.push_by_tag("repeat"))
@@ -486,6 +490,8 @@ class EventEditor(Adw.Dialog):
         self.notes_view.get_buffer().connect("changed", lambda *_args: self._update_meeting())
         self.delete_group.set_visible(bool(on_delete) and not self._readonly)
         self.delete_row.connect("activated", lambda _r: self._delete())
+        self.template_group.set_visible(bool(on_template) and not self._readonly)
+        self.template_row.connect("activated", lambda _r: on_template(self.result_event(), self))
         self.map_button.connect("clicked", lambda _b: self._show_map())
         self.location_row.connect("changed", lambda *_args: self._update_map_button())
         self._update_map_button()

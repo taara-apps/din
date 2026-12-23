@@ -339,3 +339,13 @@ row.countdown .number { font-size: 15pt; line-height: 1.2; }
 row.countdown .remove { opacity: 0; transition: opacity 150ms; }
 row.countdown:hover .remove, row.countdown:focus-within .remove { opacity: 1; }
 .search-row { padding: 0 24px 12px; }
+
+/* Quick add's templates and events used before. */
+.suggestions { background: none; }
+.suggestions > row { min-height: 36px; margin: 0 -8px; padding: 4px 12px; border-radius: 8px; }
+.suggestions > row:hover { background-color: var(--taara-fill); }
+.suggestions > row:focus-visible { outline: none; background-color: var(--accent-bg-color); color: var(--accent-fg-color); }
+.suggestions > row:focus-visible .dimmed { color: inherit; opacity: 1; }
+.suggestions-title { padding: 0 4px 4px; font-size: 9pt; font-weight: 600; color: var(--taara-text-secondary); }
+row.template .title { font-weight: 600; }
+row.template menubutton > button:not(:hover):not(:checked) { background: none; }

@@ -50,6 +50,12 @@ menu primary_menu {
     }
 
     item {
+      label: _("_Templates…");
+      action: "win.templates";
+      icon: "din-templates-symbolic";
+    }
+
+    item {
       label: _("Pr_int…");
       action: "win.print";
       icon: "document-print-symbolic";
@@ -907,6 +913,8 @@ Popover quick_add_popover {
         }
       }
     }
+
+    $DinSuggestions quick_add_suggestions {}
 
     Box {
       Button quick_edit_button {
