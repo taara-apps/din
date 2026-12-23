@@ -154,7 +154,7 @@
       <summary>End of working hours</summary>
     </key>
 
-    <!-- Preferences: Background -->
+    <!-- Preferences: Notifications -->
     <key name="share-with-gnome" type="b">
       <default>true</default>
       <summary>Show Din’s calendars in GNOME Calendar and the top bar</summary>
@@ -162,7 +162,7 @@
     </key>
     <key name="run-in-background" type="b">
       <default>true</default>
-      <summary>Keep running after the window is closed, for reminders</summary>
+      <summary>Keep reminding while Din is closed</summary>
     </key>
     <key name="autostart" type="b">
       <default>false</default>
@@ -248,10 +248,6 @@
     </key>
 
     <!-- Internal state -->
-    <key name="told-background" type="b">
-      <default>false</default>
-      <summary>Whether the “running in the background” notification was shown</summary>
-    </key>
     <key name="reminders-checked" type="ms">
       <default>nothing</default>
       <summary>When reminders were last checked (ISO 8601), to find missed ones</summary>

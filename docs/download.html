@@ -170,7 +170,7 @@
 
         <h3 id="uninstall">Uninstall</h3>
         <pre><code>flatpak uninstall io.github.taara_apps.Din</code></pre>
-        <p>Add <code>--delete-data</code> to remove Din’s settings too. Your events stay in your calendars either way.</p>
+        <p>Your calendars and settings stay on the computer, in <code>~/.var/app/io.github.taara_apps.Din</code>, for when you install Din again. Adding <code>--delete-data</code> deletes them too, <b>with every event in the calendars Din keeps on this computer</b>: choose <b>Export Events…</b> in Din first. Events in online accounts stay in the account.</p>
       </section>
 
       <section class="dl-section" id="build" aria-labelledby="build-title">
@@ -213,7 +213,7 @@ meson install -C build</code></pre>
           </details>
           <details>
             <summary>Reminders don’t come when Din is closed <svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></summary>
-            <div><p>Turn on <b>Run in background</b> and <b>Start at login</b> in Preferences. Closing the window then keeps Din running, hidden, and it starts by itself when you log in.</p></div>
+            <div><p>In Preferences, under Notifications, turn on <b>Show in GNOME Calendar</b> if you use GNOME. On other desktops, turn on <b>Keep Reminding Me</b> and <b>Start at Login</b>.</p></div>
           </details>
           <details>
             <summary>There’s no weather under the dates <svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></summary>

@@ -17,10 +17,9 @@ from pathlib import Path
 
 from gi.repository import Gio, GLib
 
-from . import APP_ID, PROFILE
+from . import APP_ID, PROFILE, waiting
 
 DEVEL = PROFILE == "development"
-BACKGROUND_OPTION = "background"
 IN_FLATPAK = os.path.exists("/.flatpak-info")
 PORTAL = ("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop")
 
@@ -45,7 +44,7 @@ def _desktop_entry(background: bool) -> str:
     # The project's own interpreter, so the entry works without `uv run`.
     command = f'"{sys.executable}" -m din'
     if background:
-        command += f" --{BACKGROUND_OPTION}"
+        command += f" --{waiting.BACKGROUND_OPTION}"
     else:
         command += " %U"  # .ics files opened with Din
     lines = [
@@ -133,9 +132,9 @@ def request_background(autostart: bool) -> None:
     from .i18n import _
 
     options = {
-        "reason": GLib.Variant("s", _("Din shows reminders while its window is closed")),
+        "reason": GLib.Variant("s", _("Din shows reminders while it’s closed")),
         "autostart": GLib.Variant("b", autostart),
-        "commandline": GLib.Variant("as", ["din", f"--{BACKGROUND_OPTION}"]),
+        "commandline": GLib.Variant("as", ["din", f"--{waiting.BACKGROUND_OPTION}"]),
     }
     try:
         Gio.bus_get_sync(Gio.BusType.SESSION).call(

@@ -27,7 +27,6 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import uuid
 from collections.abc import Callable
 from contextlib import contextmanager
@@ -42,11 +41,11 @@ from gi.repository import ECal, Gio, GLib
 from gi.repository import ICalGLib as I
 
 from . import ical
+from .files import CALENDARS_DIR, atomic_write, data_dir, fsync_dir
 
 PRODID = "-//Taara//Din//EN"
 NAME_PROPERTY = "X-WR-CALNAME"  # the name most calendar apps read and write
 COLOR_PROPERTY = "X-APPLE-CALENDAR-COLOR"  # a hex color, understood widely
-CALENDARS_DIR = "calendars"
 BACKUPS_DIR = "backups"
 REMOVED_DIR = "removed"
 STATE_FILE = "state.json"
@@ -56,58 +55,8 @@ Listener = Callable[[list[I.Component], list[tuple[str, str | None]], bool], Non
 ITEM_KINDS = (I.ComponentKind.VEVENT_COMPONENT, I.ComponentKind.VTODO_COMPONENT)
 
 
-def data_dir() -> Path:
-    """Din's data folder (in a Flatpak: ~/.var/app/io.github.taara_apps.Din/data/din)."""
-    return Path(GLib.get_user_data_dir()) / "din"
-
-
 def _error(code: Gio.IOErrorEnum, message: str) -> GLib.Error:
     return GLib.Error.new_literal(Gio.io_error_quark(), message, int(code))
-
-
-def _fsync_dir(path: Path) -> None:
-    try:
-        fd = os.open(path, os.O_RDONLY)
-    except OSError:
-        return
-    try:
-        os.fsync(fd)
-    except OSError:
-        pass
-    finally:
-        os.close(fd)
-
-
-def atomic_write(path: Path, text: str, backup: Path | None = None, sync: bool = True) -> None:
-    """Replace path with text in one step. With backup, the file's previous
-    version is kept there first (as a hard link when possible: instant, and
-    the old content stays exactly as it was). New files are only readable by
-    their owner; others keep their permissions. A link stays a link: the file it
-    points to is replaced. sync: wait until it's safely on the disk."""
-    path = Path(os.path.realpath(path))
-    path.parent.mkdir(parents=True, exist_ok=True)
-    if backup is not None and path.exists():
-        backup.parent.mkdir(parents=True, exist_ok=True)
-        staged = backup.with_name(f".{backup.name}.new")
-        staged.unlink(missing_ok=True)
-        try:
-            os.link(path, staged)
-        except OSError:
-            shutil.copy2(path, staged)
-        os.replace(staged, backup)
-    tmp = path.with_name(f".{path.name}.tmp")
-    tmp.unlink(missing_ok=True)  # left by a crash (or put there: never write through it)
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with open(fd, "w", encoding="utf-8", newline="") as f:
-        if path.exists():
-            os.fchmod(fd, path.stat().st_mode & 0o777)
-        f.write(text)
-        f.flush()
-        if sync:
-            os.fsync(fd)
-    os.replace(tmp, path)
-    if sync:
-        _fsync_dir(path.parent)
 
 
 def _stat(path: Path) -> tuple[int, int] | None:
@@ -666,5 +615,5 @@ class LocalStore:
         target = self.backups / REMOVED_DIR / f"{path.stem}-{datetime.now():%Y%m%d-%H%M%S}.ics"
         target.parent.mkdir(parents=True, exist_ok=True)
         os.replace(path, target)
-        _fsync_dir(path.parent)
+        fsync_dir(path.parent)
         return target

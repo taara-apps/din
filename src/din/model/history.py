@@ -14,7 +14,7 @@ import json
 import os
 from pathlib import Path
 
-from .localstore import atomic_write
+from .files import atomic_write
 
 LIMIT = 50
 

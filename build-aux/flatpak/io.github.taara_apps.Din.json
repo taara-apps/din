@@ -15,6 +15,7 @@
     "--talk-name=org.gnome.evolution.dataserver.AddressBook10",
     "--talk-name=org.gnome.evolution.dataserver.UserPrompter0",
     "--talk-name=org.gnome.Evolution-alarm-notify",
+    "--talk-name=org.gnome.Shell.CalendarServer",
     "--talk-name=org.gnome.Settings"
   ],
   "cleanup": [

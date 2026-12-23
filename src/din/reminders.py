@@ -1,22 +1,29 @@
 # SPDX-FileCopyrightText: 2026 Nave Kuhar
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Desktop notifications for event reminders.
+"""Desktop notifications for event reminders, while Din is open.
 
 Reminders come from the events' VALARMs, so reminders set in other apps
 (Google Calendar on a phone, Evolution, …) work too. Reminders that came due
 while Din wasn't running are shown on the next start, and every
 notification has a Snooze button.
+
+Where the desktop shows calendar reminders itself (GNOME), Din leaves them to it, and
+sends only what the desktop doesn't know about, such as when to leave. While Din is
+closed, a small helper does that (waiting.py), from the list made in hand_over().
 """
 
 from __future__ import annotations
 
-import json
 import math
+import sys
+from collections.abc import Iterator
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from gi.repository import Gio, GLib
 
+from . import notify, waiting
 from .config import Config
 from .i18n import _, ngettext
 from .model.dates import fmt_day
@@ -29,7 +36,12 @@ CHECK_INTERVAL_S = 20
 MAX_CATCH_UP = timedelta(days=2)  # don't replay reminders older than this
 MAX_REMINDER = timedelta(weeks=5)  # how far ahead to look for reminders
 SAVE_INTERVAL = timedelta(minutes=5)  # how often to remember the last check when nothing fired
-GNOME_ALARMS = "org.gnome.Evolution-alarm-notify"
+AHEAD = timedelta(weeks=5)  # how much of what's to come the helper gets
+READY_S = 60  # started only to look: give up on a calendar that doesn't load by then
+# Who shows calendar reminders: in newer versions of GNOME the Shell's own calendar
+# service, in older ones (and on other desktops that start it) Evolution's.
+SHELL_CALENDAR = "org.gnome.Shell.CalendarServer"
+EVOLUTION_ALARMS = "org.gnome.Evolution-alarm-notify"
 
 
 def describe(occ: Occurrence, now: datetime) -> str:
@@ -56,6 +68,72 @@ def describe(occ: Occurrence, now: datetime) -> str:
     return f"{when} · {ev.location}" if ev.location else when
 
 
+class DesktopReminders:
+    """Does the desktop show the reminders of the calendars it knows? Kept up to date as
+    its services come and go."""
+
+    def __init__(self):
+        self._shell = self._evolution = False
+        for name, appeared, vanished in (
+            (SHELL_CALENDAR, self._ask_shell, lambda *_args: setattr(self, "_shell", False)),
+            (
+                EVOLUTION_ALARMS,
+                lambda *_args: setattr(self, "_evolution", True),
+                lambda *_args: setattr(self, "_evolution", False),
+            ),
+        ):
+            Gio.bus_watch_name(Gio.BusType.SESSION, name, Gio.BusNameWatcherFlags.NONE, appeared, vanished)
+
+    @property
+    def active(self) -> bool:
+        return self._shell or self._evolution
+
+    def _ask_shell(self, bus: Gio.DBusConnection, name: str, _owner: str) -> None:
+        """Older versions of the Shell's service only list events for the top bar: one
+        that also reminds has an action to snooze."""
+
+        def answered(_bus, result) -> None:
+            try:
+                self._shell = "snooze-reminder" in bus.call_finish(result).unpack()[0]
+            except GLib.Error:
+                self._shell = False
+
+        path = "/" + name.replace(".", "/")
+        bus.call(
+            name, path, "org.gtk.Actions", "List", None, None, Gio.DBusCallFlags.NONE, -1, None, answered
+        )
+
+
+@dataclass
+class Due:
+    """Something to notify of: a reminder, or that it's time to leave."""
+
+    at: datetime
+    occ: Occurrence
+    leave: bool = False
+
+    def item(self, now: datetime, missed: bool = False) -> dict:
+        """The notification (see notify.py), as it reads at now."""
+        ev, start = self.occ.event, self.occ.start
+        join = ""
+        if self.leave:
+            body = _("Time to leave, starts at {time}").format(time=fmt_time(start))
+            if ev.location:
+                body += f" · {ev.location}"
+        else:
+            body = describe(self.occ, now)
+            meeting = None if missed else find_meeting(ev)
+            join = meeting.url if meeting else ""
+        kind = "leave" if self.leave else "reminder"
+        return {
+            "title": ev.title,
+            "body": body,
+            "day": start.date().isoformat(),
+            "id": f"{kind}-{ev.calendar}-{ev.uid}-{start.isoformat()}",
+            "join": join,
+        }
+
+
 class ReminderService:
     def __init__(self, app: Gio.Application, backend: Backend, config: Config):
         self.app = app
@@ -66,18 +144,8 @@ class ReminderService:
         self._last_check = max(datetime.fromisoformat(last), now - MAX_CATCH_UP) if last else now
         self._started = now
         self._saved_check = self._last_check
-        self._snoozed: list[dict] = list(config["snoozed"] or [])
         self._ready = False
-        # Kept up to date as the daemon starts and stops; the watch says at once
-        # whether it runs (well before calendars are loaded and reminders checked).
-        self.gnome_alarms = False
-        Gio.bus_watch_name(
-            Gio.BusType.SESSION,
-            GNOME_ALARMS,
-            Gio.BusNameWatcherFlags.NONE,
-            lambda *_args: setattr(self, "gnome_alarms", True),
-            lambda *_args: setattr(self, "gnome_alarms", False),
-        )
+        self.desktop = DesktopReminders()  # asked well before the calendars are loaded
         # Wait for calendars to load before looking for missed reminders.
         backend.connect("calendars-changed", self._on_calendars)
         GLib.timeout_add_seconds(CHECK_INTERVAL_S, self._tick)
@@ -96,40 +164,77 @@ class ReminderService:
             self.check()
         return GLib.SOURCE_CONTINUE
 
+    def _due(self, since: datetime, until: datetime) -> Iterator[Due]:
+        """What Din has to notify of after since, up to until."""
+        shown = self.backend.occurrences(since - timedelta(days=1), until + MAX_REMINDER)
+        for occ in shown:
+            travel = occ.event.travel_minutes
+            leave_at = occ.start - timedelta(minutes=travel)
+            if travel and self.config["leave-reminders"] and not occ.event.all_day:
+                if since < leave_at <= until:
+                    yield Due(leave_at, occ, leave=True)
+            if self._left_to_desktop(occ):
+                continue
+            for minutes in occ.event.reminders:
+                fire_at = occ.start - timedelta(minutes=minutes)
+                if since < fire_at <= until:
+                    yield Due(fire_at, occ)
+
+    def _left_to_desktop(self, occ: Occurrence) -> bool:
+        """The desktop reminds of the calendars it sees: Evolution's, and Din's own when
+        shared with GNOME (it knows nothing of travel time). Din reminds of the rest."""
+        cal = self.backend.calendar(occ.event.calendar)
+        return self.desktop.active and (not isinstance(cal, LocalCalendar) or self.backend.shared(cal))
+
     def check(self) -> list[Occurrence]:
         now = datetime.now()
         since = self._last_check
         self._last_check = now
         self._fire_snoozed(now)
-        due = []
-        for occ in self.backend.occurrences(since - timedelta(days=1), now + MAX_REMINDER):
-            travel = occ.event.travel_minutes
-            leave_at = occ.start - timedelta(minutes=travel)
-            if (
-                travel
-                and self.config["leave-reminders"]
-                and not occ.event.all_day
-                and since < leave_at <= now
-            ):
-                self.notify_leave(occ, now)
-                due.append(occ)
-            # GNOME's daemon shows the reminders of the calendars it sees: Evolution's,
-            # and Din's own when shared with GNOME (it knows nothing of travel time,
-            # above). Din reminds of the rest itself.
-            cal = self.backend.calendar(occ.event.calendar)
-            if self.gnome_alarms and (not isinstance(cal, LocalCalendar) or self.backend.shared(cal)):
-                continue
-            for minutes in occ.event.reminders:
-                fire_at = occ.start - timedelta(minutes=minutes)
-                if since < fire_at <= now:
-                    missed = fire_at < self._started
-                    self.notify(occ, now, missed)
-                    due.append(occ)
-                    break  # one notification per occurrence per check
+        due: dict[str, Due] = {}  # one notification per occurrence and kind
+        for one in self._due(since, now):
+            due.setdefault(one.item(now)["id"], one)
+        for one in due.values():
+            self._send(one.item(now, missed=one.at < self._started))
         # Save at once after a notification, so a restart doesn't show it again.
         if due or now - self._saved_check >= SAVE_INTERVAL:
             self.save()
-        return due
+        return [one.occ for one in due.values()]
+
+    # -- while Din is closed --------------------------------------------------------
+
+    def hand_over(self) -> bool:
+        """Quitting: write down what's still to come. True if the helper has to wait for
+        it: not when the desktop shows all of it."""
+        if not self.config["run-in-background"]:
+            return False
+        if not self._ready:  # quit before the calendars were read: the last list still holds
+            return not self.desktop.active or bool(notify.read_list()[1] or self.config["snoozed"])
+        now = datetime.now()
+        items = {}
+        for due in self._due(now, now + AHEAD):
+            item = {**due.item(due.at), "at": due.at.timestamp()}
+            items[item["id"], item["at"]] = item
+        try:
+            notify.save_list(list(items.values()))
+        except OSError as e:
+            print(f"Din: couldn’t save the coming reminders: {e}", file=sys.stderr)
+            return False
+        return not self.desktop.active or bool(items or self.config["snoozed"])
+
+    def when_ready(self, then) -> None:
+        """Call then once the calendars were read and what was missed is shown."""
+        waited = 0
+
+        def look() -> bool:
+            nonlocal waited
+            waited += 1
+            if waited < READY_S and (not self._ready or self.backend.busy):
+                return GLib.SOURCE_CONTINUE
+            then()
+            return GLib.SOURCE_REMOVE
+
+        GLib.timeout_add_seconds(1, look)
 
     def zone_changed(self) -> None:
         """Times are now shown in another zone: the last check's time (a local
@@ -143,61 +248,16 @@ class ReminderService:
         self._saved_check = self._last_check
         self.config["reminders-checked"] = self._last_check.isoformat(timespec="seconds")
 
-    def notify(self, occ: Occurrence, now: datetime, missed: bool = False) -> None:
-        # The title is the event itself; a missed one's body says when it started.
-        meeting = find_meeting(occ.event)
-        self._send(
-            occ.event.title,
-            describe(occ, now),
-            occ.start.date().isoformat(),
-            f"reminder-{occ.event.calendar}-{occ.event.uid}-{occ.start.isoformat()}",
-            join=meeting.url if meeting and not missed else "",
-        )
-
-    def notify_leave(self, occ: Occurrence, now: datetime) -> None:
-        """The travel time has started: time to set off."""
-        body = _("Time to leave, starts at {time}").format(time=fmt_time(occ.start))
-        if occ.event.location:
-            body += f" · {occ.event.location}"
-        self._send(
-            occ.event.title,
-            body,
-            occ.start.date().isoformat(),
-            f"leave-{occ.event.calendar}-{occ.event.uid}-{occ.start.isoformat()}",
-        )
-
-    def _send(self, title: str, body: str, day: str, notification_id: str, join: str = "") -> None:
-        """Two buttons, as the Reminder card has it: Snooze 10 Minutes, then Open, or
-        Join for an event with a video meeting link (join)."""
-        snooze = self.config["snooze-minutes"]
-        note = Gio.Notification.new(title)
-        note.set_body(body)
-        note.set_default_action_and_target("app.show-date", GLib.Variant.new_string(day))
-        payload = json.dumps({"title": title, "body": body, "day": day, "id": notification_id, "join": join})
-        note.add_button_with_target(
-            ngettext("Snooze {n} Minute", "Snooze {n} Minutes", snooze).format(n=snooze),
-            "app.snooze",
-            GLib.Variant.new_string(payload),
-        )
-        if join:
-            note.add_button_with_target(_("Join"), "app.join", GLib.Variant.new_string(join))
-        else:
-            note.add_button_with_target(_("Open"), "app.show-date", GLib.Variant.new_string(day))
-        self.app.send_notification(notification_id, note)
+    def _send(self, item: dict) -> None:
+        notify.send(self.app, item, self.config["snooze-minutes"])
 
     def snooze(self, payload: str) -> None:
-        item = json.loads(payload)
-        later = datetime.now() + timedelta(minutes=self.config["snooze-minutes"])
-        item["at"] = later.isoformat(timespec="seconds")
-        self.app.withdraw_notification(item["id"])
-        self._snoozed.append(item)
-        self.config["snoozed"] = self._snoozed
+        waiting.snooze(self.app, self.config, payload)
 
     def _fire_snoozed(self, now: datetime) -> None:
-        due = [s for s in self._snoozed if datetime.fromisoformat(s["at"]) <= now]
-        if not due:
-            return
-        self._snoozed = [s for s in self._snoozed if s not in due]
-        self.config["snoozed"] = self._snoozed
-        for item in due:
-            self._send(item["title"], item["body"], item["day"], item["id"], item.get("join", ""))
+        snoozed = self.config["snoozed"] or []
+        due = [s for s in snoozed if datetime.fromisoformat(s["at"]) <= now]
+        if due:
+            self.config["snoozed"] = [s for s in snoozed if s not in due]
+            for item in due:
+                self._send(item)

@@ -100,7 +100,7 @@ The shared shortcuts in Layout and Components apply. Din adds:
 ## Reminders
 
 - Sent with `GNotification` (see Reminder), so they go through the notification portal.
-- To remind while the window is closed, Din asks to run in the background and start at login through the Background portal, and says why the first time a reminder is set.
+- GNOME shows the reminders of the calendars Din shares with it, so Din quits with its window. On other desktops (or for what GNOME can’t show, such as when to leave) Din turns into a small helper without a window, which sleeps until the next reminder. In a Flatpak it asks for that, and to start at login, through the Background portal.
 - Snooze 10 Minutes and Open are the only buttons.
 
 ## GNOME guidelines checklist
