@@ -323,7 +323,7 @@ class MonthView(Canvas):
             cr.fill()
             dot_x += size + gap
 
-    def _bar(self, cr, x, y, w, h, occ: Occurrence, d: date, selected: bool, declined=False) -> None:
+    def _bar(self, cr, x, y, w, h, occ: Occurrence, d: date, selected: bool, look="") -> None:
         timed = not occ.is_banner and occ.start.date() == d
         event_bar(
             cr,
@@ -338,7 +338,7 @@ class MonthView(Canvas):
             self.theme.font("caption"),
             lead=fmt_time_short(occ.start) if timed else "",
             warning=bool(self.host.place_warning(occ)),  # its place won't be open
-            declined=declined,
+            look=look,
             inset=BAR_INSET,
         )
 
@@ -348,11 +348,11 @@ class MonthView(Canvas):
             return
         up = any(occ is o for o in self._lifted)
         ghost = not up and occ.key in self._ghosts
-        declined = self.host.declined(occ.event)
+        look = self.host.look(occ)
         if up:
             lifted_shadow(cr, x, y, w, h, pal)
-        with faded(cr, declined or ghost, GHOST if ghost else 0.6):
-            self._bar(cr, x, y, w, h, occ, d, up or (occ.key in self._selected_keys and not ghost), declined)
+        with faded(cr, look == "declined" or ghost, GHOST if ghost else 0.6):
+            self._bar(cr, x, y, w, h, occ, d, up or (occ.key in self._selected_keys and not ghost), look)
 
     # -- keyboard -----------------------------------------------------------
 

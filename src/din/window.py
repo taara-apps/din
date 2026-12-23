@@ -83,6 +83,7 @@ VIEWS = [  # name, shortcut, icon (for the bottom switcher), in the order of the
 UPCOMING_DAYS = 14
 MENU_CALENDARS = 8  # shown in an event's own menu; more of them go in a submenu
 PROGRESS_FROM = 200  # imports bigger than this show a progress row
+RECENT_SEARCHES = 5
 SIDEBAR_ROWS = 3  # upcoming events and open tasks shown before "Show More"
 LOCAL_BACKENDS = ("local", "contacts", "weather")
 DROP_WAIT_MS = 5000  # longest to show a saved drop the calendar hasn’t reported yet
@@ -231,6 +232,7 @@ class Window(Adw.ApplicationWindow):
     content_stack: Gtk.Stack = Gtk.Template.Child()
     search_stack: Gtk.Stack = Gtk.Template.Child()
     search_results: Gtk.ListBox = Gtk.Template.Child()
+    recent_searches: Gtk.ListBox = Gtk.Template.Child()
     period_label: Gtk.Label = Gtk.Template.Child()
     year_label: Gtk.Label = Gtk.Template.Child()
     spinner: Adw.Spinner = Gtk.Template.Child()
@@ -265,6 +267,7 @@ class Window(Adw.ApplicationWindow):
         self.history = History()
         self._visible_range = None
         self._select_after_refresh: set | None = None
+        self._searched = ""  # the search on screen, if it found something
         self._undo_toast: Adw.Toast | None = None  # the one about the last change
         self._drops: list[Drop] = []  # dragged events waiting for the calendar to save them
 
@@ -1284,10 +1287,17 @@ class Window(Adw.ApplicationWindow):
 
     def _update_search(self) -> None:
         text = self.search_entry.get_text().strip()
-        searching = self.search_bar.get_search_mode() and bool(text)
+        open_ = self.search_bar.get_search_mode()
+        if not (open_ and text):
+            self._remember_search()
+        recent = self.config["recent-searches"] if open_ and not text else []
+        searching = open_ and bool(text or recent)
         self.content_stack.set_visible_child_name("search" if searching else "calendar")
         self.search_results.remove_all()
         if not searching:
+            return
+        if recent:
+            self._show_recent_searches(recent)
             return
         results = self.backend.search(text, datetime.now())
         for occ in results:
@@ -1309,6 +1319,9 @@ class Window(Adw.ApplicationWindow):
             row.occurrence = occ
             self.search_results.append(row)
         self.search_stack.set_visible_child_name("results" if results else "empty")
+        # Deleting letters one by one isn't searching for what's left of the word.
+        if not self._searched.startswith(text):
+            self._searched = text if results else ""
         if not results:
             guess = self.backend.suggest(text)
             quoted = _("Nothing matches “{text}”.").format(text=text)
@@ -1321,6 +1334,34 @@ class Window(Adw.ApplicationWindow):
                 _("Search for “{text}”").format(text=guess) if guess else None,
                 lambda: self.search_entry.set_text(guess),
             )
+
+    def _remember_search(self) -> None:
+        """What was typed last and found something, once the search is over."""
+        text, self._searched = self._searched, ""
+        if text:
+            others = [t for t in self.config["recent-searches"] if t.casefold() != text.casefold()]
+            self.config["recent-searches"] = [text, *others][:RECENT_SEARCHES]
+
+    def _show_recent_searches(self, recent: list[str]) -> None:
+        self.recent_searches.remove_all()
+        for text in recent:
+            row = Adw.ActionRow(title=text, use_markup=False, activatable=True)
+            row.add_prefix(Gtk.Image(icon_name="din-clock-symbolic"))
+            row.connect("activated", lambda _r, t=text: self._search_for(t))
+            self.recent_searches.append(row)
+        clear = add_row(_("Clear Recent Searches"), "window-close-symbolic", self._clear_recent_searches)
+        self.recent_searches.append(clear)
+        self.search_stack.set_visible_child_name("recent")
+
+    def _search_for(self, text: str) -> None:
+        self.search_entry.set_text(text)
+        self.search_entry.set_position(-1)
+        self.search_entry.grab_focus()
+
+    def _clear_recent_searches(self) -> None:
+        self.config["recent-searches"] = []
+        self._update_search()
+        self.search_entry.grab_focus()
 
     def _on_result_activated(self, _list, row) -> None:
         self.search_bar.set_search_mode(False)
@@ -1537,9 +1578,16 @@ class Window(Adw.ApplicationWindow):
         cal = self.backend.calendar(calendar_uid)
         return (cal.email or None) if cal else None
 
-    def declined(self, ev: Event) -> bool:
-        """An invitation you said no to (drawn faded)."""
-        return ev.my_reply(self.my_email(ev.calendar)) == Reply.NO
+    def look(self, occ: Occurrence) -> str:
+        """How it's drawn, other than filled: "declined" (an invitation you said no to),
+        "maybe" (it, or you, may not come) or "free" (it takes none of your time)."""
+        ev, reply = occ.event, occ.event.my_reply(self.my_email(occ.event.calendar))
+        if reply == Reply.NO:
+            return "declined"
+        if ev.tentative or reply == Reply.MAYBE:
+            return "maybe"
+        # All-day events are free as a rule: a holiday, a birthday.
+        return "" if ev.busy or occ.is_banner else "free"
 
     def takes_time(self, ev: Event) -> bool:
         """Does it block your time? Not when shown as free, or an invitation you declined."""

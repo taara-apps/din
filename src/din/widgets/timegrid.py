@@ -585,10 +585,10 @@ class _Header(Canvas):
                 self._hits.add(x0, y, bw, bh, "occ", occ)
                 continue
             selected = up or (occ.key in self.view.selected_keys and not ghost)
-            declined = self.host.declined(occ.event)
+            look = self.host.look(occ)
             if up:
                 lifted_shadow(cr, x0, y, bw, bh, pal)
-            with faded(cr, declined or ghost, GHOST if ghost else 0.6):
+            with faded(cr, look == "declined" or ghost, GHOST if ghost else 0.6):
                 event_bar(
                     cr,
                     self,
@@ -600,7 +600,7 @@ class _Header(Canvas):
                     occ.event.title,
                     selected,
                     caption_heading,
-                    declined=declined,
+                    look=look,
                 )
             if not up:
                 self._hits.add(x0, y, bw, bh, "occ", occ)
@@ -882,8 +882,8 @@ class _Grid(Canvas):
                 y0 = self._y(s, day_start, m)
                 y1 = max(self._y(e, day_start, m), y0 + min_h)
                 box = (x, y0 + 1, bw, y1 - y0 - 2)
-                declined = self.host.declined(occ.event)
-                with faded(cr, declined or ghost, GHOST if ghost else 0.6):
+                look = self.host.look(occ)
+                with faded(cr, look == "declined" or ghost, GHOST if ghost else 0.6):
                     self._draw_block(
                         cr,
                         *box,
@@ -892,7 +892,7 @@ class _Grid(Canvas):
                         bold,
                         m.caption_h,
                         selected=occ.key in self.view.selected_keys and not ghost,
-                        declined=declined,
+                        look=look,
                         alone=ncols == 1,
                     )
                 self._hits.add(*box, "occ", (occ, s == occ.start, e == occ.end))
@@ -1014,10 +1014,11 @@ class _Grid(Canvas):
             text(cr, self, label, chip_text_x(x), y0, w - 21, y1 - y0, pal.dim, font=font)
 
     def _draw_block(
-        self, cr, x, y, w, h, occ: Occurrence, font, bold, lh, selected=False, declined=False, alone=False
+        self, cr, x, y, w, h, occ: Occurrence, font, bold, lh, selected=False, look="", alone=False
     ):
         """alone: nothing beside it, so there's room for the repeat sign."""
-        fg = event_chip(cr, self, x, y, w, h, occ.color, selected, declined)
+        fg = event_chip(cr, self, x, y, w, h, occ.color, selected, look)
+        declined = look == "declined"
         left, right = chip_text_x(x), x + w - 7
         one_line = h < 2 * lh + 8
         top = y + 5
