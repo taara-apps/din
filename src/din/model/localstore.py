@@ -112,16 +112,8 @@ def _stat(path: Path) -> tuple[int, int] | None:
 # -- components ------------------------------------------------------------------
 
 
-def _children(root: I.Component, kind=I.ComponentKind.ANY_COMPONENT) -> list[I.Component]:
-    out, c = [], root.get_first_component(kind)
-    while c:
-        out.append(c)
-        c = root.get_next_component(kind)
-    return out
-
-
 def _items(root: I.Component) -> list[I.Component]:
-    return [c for c in _children(root) if c.isa() in ITEM_KINDS]
+    return [c for c in ical.children(root) if c.isa() in ITEM_KINDS]
 
 
 def plain_tzids(comp: I.Component) -> None:
@@ -135,7 +127,7 @@ def plain_tzids(comp: I.Component) -> None:
         if param is not None and param.get_tzid() != ical.plain_tzid(param.get_tzid()):
             param.set_tzid(ical.plain_tzid(param.get_tzid()))
         prop = comp.get_next_property(I.PropertyKind.ANY_PROPERTY)
-    for child in _children(comp):
+    for child in ical.children(comp):
         plain_tzids(child)
 
 
@@ -148,27 +140,19 @@ def tzids_of(comp: I.Component) -> set[str]:
         if param is not None and param.get_tzid():
             out.add(param.get_tzid())
         prop = comp.get_next_property(I.PropertyKind.ANY_PROPERTY)
-    for child in _children(comp):
+    for child in ical.children(comp):
         out |= tzids_of(child)
     return out
 
 
 def _x_value(root: I.Component, name: str) -> str | None:
-    prop = root.get_first_property(I.PropertyKind.X_PROPERTY)
-    while prop:
-        if prop.get_x_name() == name:
-            return prop.get_value_as_string()
-        prop = root.get_next_property(I.PropertyKind.X_PROPERTY)
-    return None
+    prop = ical.x_property(root, name)
+    return prop.get_value_as_string() if prop else None
 
 
 def _set_x_value(root: I.Component, name: str, value: str) -> None:
-    prop = root.get_first_property(I.PropertyKind.X_PROPERTY)
-    while prop:
-        if prop.get_x_name() == name:
-            root.remove_property(prop)
-            break
-        prop = root.get_next_property(I.PropertyKind.X_PROPERTY)
+    if old := ical.x_property(root, name):
+        root.remove_property(old)
     new = I.Property.new_x(value)
     new.set_x_name(name)
     root.add_property(new)
@@ -266,6 +250,10 @@ class FileClient:
         self._added: list[I.Component] = []
         self._removed: list[tuple[str, str | None]] = []
         self._changed = False  # something to write when the batch ends
+        # The file's events and tasks by UID, so finding one doesn't read the whole file.
+        # Always change them through _add_item and _remove_item.
+        self._by_uid: dict[str, list[I.Component]] = {}
+        self._index_items()
         self._read_zones()
 
     # What the backend asks of every client.
@@ -329,13 +317,13 @@ class FileClient:
             master = self._master(group)
             if not rid or mod == ECal.ObjModType.ALL:
                 for comp in group:
-                    self.file.root.remove_component(comp)
+                    self._remove_item(comp)
                 self._note([], [(uid, None)])
                 return
             when = self._rid_time(rid, master)
             removed = []
             for comp in list(self._detached(group, when, mod == ECal.ObjModType.THIS_AND_FUTURE)):
-                self.file.root.remove_component(comp)
+                self._remove_item(comp)
                 removed.append((uid, ical.rid_string(comp.get_recurrenceid())))
             changed = []
             if master is not None and ical.is_recurring(master):
@@ -419,6 +407,7 @@ class FileClient:
         except (OSError, ValueError) as e:
             self.error = str(e)
             raise _error(Gio.IOErrorEnum.READ_ONLY, self.error) from e
+        self._index_items()
         self._read_zones()
 
     def _discard(self) -> None:
@@ -435,7 +424,7 @@ class FileClient:
 
     def _read_zones(self) -> None:
         zones = {}
-        for vtz in _children(self.file.root, I.ComponentKind.VTIMEZONE_COMPONENT):
+        for vtz in ical.children(self.file.root, I.ComponentKind.VTIMEZONE_COMPONENT):
             zone = I.Timezone.new()
             if zone.set_component(vtz.clone()):
                 tzid = ical.plain_tzid(zone.get_tzid())
@@ -452,7 +441,26 @@ class FileClient:
         return self._resolve(tzid)
 
     def _group(self, uid: str) -> list[I.Component]:
-        return [c for c in self.file.items() if c.get_uid() == uid]
+        return list(self._by_uid.get(uid, ()))
+
+    def _index_items(self) -> None:
+        self._by_uid = {}
+        for comp in self.file.items():
+            self._by_uid.setdefault(comp.get_uid(), []).append(comp)
+
+    def _add_item(self, comp: I.Component) -> None:
+        self.file.root.add_component(comp)
+        self._by_uid.setdefault(comp.get_uid(), []).append(comp)
+
+    def _remove_item(self, comp: I.Component) -> None:
+        """comp: one from _group."""
+        uid = comp.get_uid()
+        self.file.root.remove_component(comp)
+        group = [c for c in self._by_uid[uid] if c is not comp]
+        if group:
+            self._by_uid[uid] = group
+        else:
+            del self._by_uid[uid]
 
     @staticmethod
     def _master(group: list[I.Component]) -> I.Component | None:
@@ -506,7 +514,7 @@ class FileClient:
                 new.append(comp)
             for comp in new:
                 plain_tzids(comp)
-                self.file.root.add_component(comp)
+                self._add_item(comp)
             self._note(new, [])
             return [c.get_uid() for c in new]
 
@@ -517,36 +525,29 @@ class FileClient:
         rid = comp.get_recurrenceid()
         plain_tzids(comp)
         if rid.is_null_time():  # the whole series (or a one-off event)
-            self.file.root.remove_component(master)
-            self.file.root.add_component(comp)
+            self._remove_item(master)
+            self._add_item(comp)
             return [comp], []
         when = self._rid_of(comp)
         if mod == ECal.ObjModType.THIS_AND_FUTURE and master is not None and ical.is_recurring(master):
             # Split the series: it ends before this occurrence, and a new one starts here.
             removed = []
             for old in list(self._detached(group, when, True)):
-                self.file.root.remove_component(old)
+                self._remove_item(old)
                 removed.append((uid, ical.rid_string(old.get_recurrenceid())))
             master_start, _tzid = ical.prop_time(master, I.PropertyKind.DTSTART_PROPERTY, self._resolve)
             future = ECal.util_split_at_instance_ex(comp, when, master_start, self._tz_cb, None)
             future = future if future is not None else comp
             future.set_uid(str(uuid.uuid4()))
-            _remove_all(future, I.PropertyKind.RECURRENCEID_PROPERTY)
+            ical.remove_all(future, I.PropertyKind.RECURRENCEID_PROPERTY)
             ECal.util_remove_instances_ex(master, when, ECal.ObjModType.THIS_AND_FUTURE, self._tz_cb, None)
-            self.file.root.add_component(future)
+            self._add_item(future)
             return [master, future], removed
         # One occurrence: replace its edited copy, or add one.
         for old in list(self._detached(group, when, False)):
-            self.file.root.remove_component(old)
-        self.file.root.add_component(comp)
+            self._remove_item(old)
+        self._add_item(comp)
         return [comp], []
-
-
-def _remove_all(comp: I.Component, kind) -> None:
-    prop = comp.get_first_property(kind)
-    while prop:
-        comp.remove_property(prop)
-        prop = comp.get_first_property(kind)
 
 
 # -- the folder --------------------------------------------------------------------

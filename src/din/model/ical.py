@@ -33,11 +33,11 @@ Resolver = Callable[[str], "I.Timezone | None"]
 _STARTED_TZ = os.environ.get("TZ")  # the TZ variable Din started with, if any
 
 
-def _computer_tzid() -> str:
+def local_tzid() -> str:
     return GLib.TimeZone.new_local().get_identifier() or "UTC"
 
 
-COMPUTER_TZID = _computer_tzid()  # the computer's own zone, before any display zone
+COMPUTER_TZID = local_tzid()  # the computer's own zone, before any display zone
 
 
 def set_display_zone(tzid: str | None) -> None:
@@ -53,10 +53,6 @@ def set_display_zone(tzid: str | None) -> None:
     else:
         os.environ["TZ"] = _STARTED_TZ
     clock.tzset()
-
-
-def local_tzid() -> str:
-    return GLib.TimeZone.new_local().get_identifier() or "UTC"
 
 
 def builtin_zone(tzid: str | None) -> I.Timezone | None:
@@ -226,7 +222,7 @@ def event_from_component(
     if geo:
         g = geo.get_geo()
         ev.geo = (g.get_lat(), g.get_lon())
-    place = _x_property(comp, PLACE_PROPERTY)
+    place = x_property(comp, PLACE_PROPERTY)
     if place:
         ev.place = place.get_value_as_string() or ""
     transp = comp.get_first_property(I.PropertyKind.TRANSP_PROPERTY)
@@ -243,7 +239,7 @@ def event_from_component(
         or comp.get_first_property(I.PropertyKind.ATTENDEE_PROPERTY) is not None
     ):
         ev.people_loader = lambda: read_people(comp)  # read when needed: guest lists can be long
-    travel = _x_property(comp, TRAVEL_PROPERTY)
+    travel = x_property(comp, TRAVEL_PROPERTY)
     if travel:
         try:
             ev.travel_minutes = max(
@@ -280,7 +276,7 @@ TRAVEL_PROPERTY = "X-APPLE-TRAVEL-DURATION"  # Apple's name, so travel time sync
 PLACE_PROPERTY = "X-DIN-PLACE"  # the location's OpenStreetMap id, for its opening hours
 
 
-def _x_property(comp: I.Component, name: str) -> I.Property | None:
+def x_property(comp: I.Component, name: str) -> I.Property | None:
     prop = comp.get_first_property(I.PropertyKind.X_PROPERTY)
     while prop:
         if prop.get_x_name() == name:
@@ -290,8 +286,8 @@ def _x_property(comp: I.Component, name: str) -> I.Property | None:
 
 
 def _set_place(comp: I.Component, geo: tuple[float, float] | None, place: str) -> None:
-    _remove_all(comp, I.PropertyKind.GEO_PROPERTY)
-    while prop := _x_property(comp, PLACE_PROPERTY):
+    remove_all(comp, I.PropertyKind.GEO_PROPERTY)
+    while prop := x_property(comp, PLACE_PROPERTY):
         comp.remove_property(prop)
     if geo:
         comp.add_property(I.Property.new_geo(I.Geo.new(*geo)))
@@ -333,7 +329,9 @@ def read_people(comp: I.Component) -> tuple[Attendee | None, list[Attendee]]:
     """The organizer and the attendees of an event."""
     prop = comp.get_first_property(I.PropertyKind.ORGANIZER_PROPERTY)
     organizer = _person(prop, prop.get_organizer()) if prop is not None else None
-    return organizer, [_person(p, p.get_attendee()) for p in _all(comp, I.PropertyKind.ATTENDEE_PROPERTY)]
+    return organizer, [
+        _person(p, p.get_attendee()) for p in properties(comp, I.PropertyKind.ATTENDEE_PROPERTY)
+    ]
 
 
 def _set_param(prop: I.Property, kind, new_param) -> None:
@@ -346,7 +344,7 @@ def _set_people(comp: I.Component, ev: Event, organizer_email: str | None) -> No
     """Write ev's attendees, changing existing ATTENDEE lines in place so that
     what Din doesn't edit (delegation, RSVP flags, server data) is kept."""
     existing = {
-        email_of(p.get_attendee()).casefold(): p for p in _all(comp, I.PropertyKind.ATTENDEE_PROPERTY)
+        email_of(p.get_attendee()).casefold(): p for p in properties(comp, I.PropertyKind.ATTENDEE_PROPERTY)
     }
     wanted = {a.email.casefold() for a in ev.attendees}
     for key, prop in existing.items():
@@ -382,13 +380,13 @@ def _set_transp_class(comp: I.Component, ev: Event, base_ev: Event | None) -> No
     """Busy or free, private or not: written when they differ from what's there,
     so events that never said either stay as they were."""
     if base_ev is None or base_ev.busy != ev.busy:
-        _remove_all(comp, I.PropertyKind.TRANSP_PROPERTY)
+        remove_all(comp, I.PropertyKind.TRANSP_PROPERTY)
         if not ev.busy or base_ev is not None:
             comp.add_property(
                 I.Property.new_transp(I.PropertyTransp.OPAQUE if ev.busy else I.PropertyTransp.TRANSPARENT)
             )
     if base_ev is None or base_ev.private != ev.private:
-        _remove_all(comp, I.PropertyKind.CLASS_PROPERTY)
+        remove_all(comp, I.PropertyKind.CLASS_PROPERTY)
         if ev.private or base_ev is not None:
             comp.add_property(
                 I.Property.new_class(I.Property_Class.PRIVATE if ev.private else I.Property_Class.PUBLIC)
@@ -396,7 +394,7 @@ def _set_transp_class(comp: I.Component, ev: Event, base_ev: Event | None) -> No
 
 
 def _set_travel(comp: I.Component, minutes: int) -> None:
-    while prop := _x_property(comp, TRAVEL_PROPERTY):
+    while prop := x_property(comp, TRAVEL_PROPERTY):
         comp.remove_property(prop)
     if minutes > 0:
         prop = I.Property.new_x(I.Duration.new_from_int(minutes * 60).as_ical_string())
@@ -407,27 +405,27 @@ def _set_travel(comp: I.Component, minutes: int) -> None:
 
 def _attach_props(comp: I.Component) -> list[I.Property]:
     """ATTACH properties that are links (not embedded file data)."""
-    out = []
-    prop = comp.get_first_property(I.PropertyKind.ATTACH_PROPERTY)
-    while prop:
-        attach = prop.get_attach()
-        if attach and attach.get_is_url():
-            out.append(prop)
-        prop = comp.get_next_property(I.PropertyKind.ATTACH_PROPERTY)
-    return out
+    return [
+        p
+        for p in properties(comp, I.PropertyKind.ATTACH_PROPERTY)
+        if (attach := p.get_attach()) and attach.get_is_url()
+    ]
 
 
 def _attachment_uris(comp: I.Component) -> list[str]:
     return [p.get_attach().get_url() for p in _attach_props(comp)]
 
 
-def _alarms(comp: I.Component) -> list[I.Component]:
-    out = []
-    alarm = comp.get_first_component(I.ComponentKind.VALARM_COMPONENT)
-    while alarm:
-        out.append(alarm)
-        alarm = comp.get_next_component(I.ComponentKind.VALARM_COMPONENT)
+def children(comp: I.Component, kind=I.ComponentKind.ANY_COMPONENT) -> list[I.Component]:
+    out, child = [], comp.get_first_component(kind)
+    while child:
+        out.append(child)
+        child = comp.get_next_component(kind)
     return out
+
+
+def _alarms(comp: I.Component) -> list[I.Component]:
+    return children(comp, I.ComponentKind.VALARM_COMPONENT)
 
 
 def _alarm_minutes(alarm: I.Component) -> int | None:
@@ -454,7 +452,7 @@ def _set_text(comp: I.Component, kind, value: str, new_prop) -> None:
         comp.add_property(new_prop(value))
 
 
-def _all(comp: I.Component, kind) -> list[I.Property]:
+def properties(comp: I.Component, kind) -> list[I.Property]:
     props, prop = [], comp.get_first_property(kind)
     while prop:
         props.append(prop)
@@ -462,7 +460,7 @@ def _all(comp: I.Component, kind) -> list[I.Property]:
     return props
 
 
-def _remove_all(comp: I.Component, kind) -> None:
+def remove_all(comp: I.Component, kind) -> None:
     prop = comp.get_first_property(kind)
     while prop:
         comp.remove_property(prop)
@@ -528,9 +526,9 @@ def component_from_event(
         for uri in ev.attachments:
             comp.add_property(I.Property.new_attach(I.Attach.new_from_url(uri)))
 
-    _remove_all(comp, I.PropertyKind.DTSTART_PROPERTY)
-    _remove_all(comp, I.PropertyKind.DTEND_PROPERTY)
-    _remove_all(comp, I.PropertyKind.DURATION_PROPERTY)
+    remove_all(comp, I.PropertyKind.DTSTART_PROPERTY)
+    remove_all(comp, I.PropertyKind.DTEND_PROPERTY)
+    remove_all(comp, I.PropertyKind.DURATION_PROPERTY)
     if ev.all_day:
         comp.set_dtstart(make_date(ev.start.date()))
         comp.set_dtend(make_date(max(ev.end.date(), ev.start.date() + timedelta(days=1))))
@@ -544,19 +542,10 @@ def component_from_event(
     if base is not None:
         base_ev = event_from_component(base, lambda _t: None)
     if base_ev is None or not base_ev.same_rule(ev) or ev.freq == Freq.NONE:
-        _remove_all(comp, I.PropertyKind.RRULE_PROPERTY)
+        remove_all(comp, I.PropertyKind.RRULE_PROPERTY)
         rule = rrule_string(ev)
         if rule:
             comp.add_property(I.Property.new_rrule(I.Recurrence.new_from_string(rule)))
-    for d in sorted(ev.exdates):
-        if ev.all_day:
-            comp.add_property(I.Property.new_exdate(make_date(d)))
-        else:
-            tzid = ev.tzid or local_tzid()
-            when = to_zone(datetime.combine(d, ev.start.time()), tzid)
-            prop = I.Property.new_exdate(make_time(when, None))
-            prop.add_parameter(I.Parameter.new_tzid(tzid))
-            comp.add_property(prop)
 
     _set_transp_class(comp, ev, base_ev)
     ev.load_people()  # compare what's really there, so guests are never dropped by accident
@@ -580,12 +569,12 @@ def strip_recurrence(comp: I.Component) -> None:
         I.PropertyKind.EXDATE_PROPERTY,
         I.PropertyKind.EXRULE_PROPERTY,
     ):
-        _remove_all(comp, kind)
+        remove_all(comp, kind)
 
 
 def set_recurrence_id(comp: I.Component, rid: I.Time) -> None:
     """Set RECURRENCE-ID with a proper TZID parameter (libical's setter drops it)."""
-    _remove_all(comp, I.PropertyKind.RECURRENCEID_PROPERTY)
+    remove_all(comp, I.PropertyKind.RECURRENCEID_PROPERTY)
     ecomp = ECal.Component.new_from_icalcomponent(comp)
     zone = rid.get_timezone()
     tzid = None if rid.is_date() or rid.is_utc() or zone is None else plain_tzid(zone.get_tzid())
@@ -634,7 +623,7 @@ def fast_forward(comp: I.Component, before: datetime, resolve: Resolver) -> I.Co
     same instances from there on, as long as the rule doesn't count instances
     (COUNT) and the event is an ordinary one (one RRULE, no EXRULE).
     """
-    rrules = _all(comp, I.PropertyKind.RRULE_PROPERTY)
+    rrules = properties(comp, I.PropertyKind.RRULE_PROPERTY)
     start_prop = comp.get_first_property(I.PropertyKind.DTSTART_PROPERTY)
     if len(rrules) != 1 or start_prop is None or comp.get_first_property(I.PropertyKind.EXRULE_PROPERTY):
         return comp
@@ -766,15 +755,8 @@ def parse_calendar(text: str) -> tuple[list[I.Component], list[I.Component]]:
         raise ValueError("Not an iCalendar file")
     if root.isa() == I.ComponentKind.VEVENT_COMPONENT:
         return [root], []
-    events, zones = [], []
-    for kind, bucket in (
-        (I.ComponentKind.VEVENT_COMPONENT, events),
-        (I.ComponentKind.VTIMEZONE_COMPONENT, zones),
-    ):
-        c = root.get_first_component(kind)
-        while c:
-            bucket.append(c.clone())
-            c = root.get_next_component(kind)
+    events = [c.clone() for c in children(root, I.ComponentKind.VEVENT_COMPONENT)]
+    zones = [c.clone() for c in children(root, I.ComponentKind.VTIMEZONE_COMPONENT)]
     return events, zones
 
 
@@ -810,7 +792,7 @@ def component_from_task(task: Task, base: I.Component | None = None) -> I.Compon
         comp.set_uid(task.uid or str(uuid.uuid4()))
     comp.set_summary(task.title)
     _set_text(comp, I.PropertyKind.DESCRIPTION_PROPERTY, task.notes, I.Property.new_description)
-    _remove_all(comp, I.PropertyKind.DUE_PROPERTY)
+    remove_all(comp, I.PropertyKind.DUE_PROPERTY)
     if isinstance(task.due, datetime):
         tzid = local_tzid()
         comp.add_property(_zoned(I.Property.new_due, make_time(task.due, builtin_zone(tzid)), tzid))
@@ -823,7 +805,7 @@ def component_from_task(task: Task, base: I.Component | None = None) -> I.Compon
             I.PropertyKind.COMPLETED_PROPERTY,
             I.PropertyKind.PERCENTCOMPLETE_PROPERTY,
         ):
-            _remove_all(comp, kind)
+            remove_all(comp, kind)
         comp.add_property(
             I.Property.new_status(I.PropertyStatus.COMPLETED if task.done else I.PropertyStatus.NEEDSACTION)
         )

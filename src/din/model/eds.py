@@ -24,7 +24,7 @@ from bisect import bisect_left
 from collections import defaultdict
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import ExitStack, nullcontext
+from contextlib import ExitStack, contextmanager, nullcontext
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -131,6 +131,17 @@ class Calendar:
     _account_name: str = ""
     _is_account: bool = False
 
+    def time_index(self) -> TimeIndex:
+        if self.index is None:
+            self.index = TimeIndex.of(self.items)
+        return self.index
+
+    def items_changed(self) -> None:
+        """Forget what was worked out from all the items together. (Expansions are kept
+        by event: whoever changes an event drops its own.)"""
+        self.index = None
+        self.busy.clear()
+
     def resolve_zone(self, tzid: str) -> I.Timezone | None:
         if tzid in self.zones:
             return self.zones[tzid]
@@ -227,6 +238,15 @@ class Expansion:
 
 
 @dataclass
+class Parsed:
+    """Components read into events (or tasks), ready to be shown. Reading many takes a
+    while, so for Din's own files it's done on the worker."""
+
+    zone: str  # the local zone their times are in
+    entries: list[tuple]  # (uid, rid key or None, component, Event or Task)
+
+
+@dataclass
 class TimeIndex:
     """A calendar's one-off events sorted by start, to find a range's events quickly."""
 
@@ -240,7 +260,7 @@ class TimeIndex:
         events, long, groups = [], [], []
         for group in items.values():
             master = group.get(None)
-            if len(group) == 1 and master and not (master[1].is_recurring or master[1].rrule_extra):
+            if len(group) == 1 and master and not master[1].repeats:
                 ev = master[1]
                 (long if ev.end - ev.start >= LONG_EVENT else events).append(ev)
             else:
@@ -371,10 +391,12 @@ class Backend(GObject.Object):
     def _open_local(self, path: Path) -> LocalCalendar:
         """On the worker: one calendar file, ready to be shown."""
         cal = LocalCalendar(path=path)
-        client = self.local.open(
-            path,
-            lambda added, removed, reset: GLib.idle_add(self._on_file_change, cal, added, removed, reset),
-        )
+
+        def changed(added, removed, reset: bool) -> None:  # on the worker
+            parsed = self._parse(cal, _events_of(added))
+            GLib.idle_add(self._on_file_change, cal, parsed, removed, reset)
+
+        client = self.local.open(path, changed)
         cal.client = client
         cal.error = client.error
         cal.details = {
@@ -382,7 +404,8 @@ class Backend(GObject.Object):
             "color": client.file.color,
             "visible": path.stem not in self.local.state["hidden"],
         }
-        cal._first = _events_of(client.file.items())
+        # Copies: the file's own components change on the worker.
+        cal._first = self._parse(cal, [c.clone() for c in _events_of(client.file.items())])
         return cal
 
     def _add_local(self, cal: LocalCalendar) -> None:
@@ -391,7 +414,7 @@ class Backend(GObject.Object):
         if old is not None and old.view:  # Evolution's copy, now replaced by Din's own
             old.view.stop()
         self.calendars[cal.uid] = cal
-        self._store(cal, cal.__dict__.pop("_first", []), clone=False)
+        self._merge(cal, cal.__dict__.pop("_first"))
         cal.loaded = True
         self._share_one(cal)
 
@@ -460,7 +483,7 @@ class Backend(GObject.Object):
             self.emit("calendars-changed")
             self._queue_changed()
 
-    def _on_file_change(self, cal: LocalCalendar, added, removed, reset: bool) -> bool:
+    def _on_file_change(self, cal: LocalCalendar, added: Parsed, removed, reset: bool) -> bool:
         """A calendar file changed: Din wrote it, or (reset) another program did."""
         if self.calendars.get(cal.uid) is not cal:
             return GLib.SOURCE_REMOVE  # removed meanwhile
@@ -469,7 +492,7 @@ class Backend(GObject.Object):
             cal.expansions.clear()
         if removed:
             self._forget(cal, [ECal.ComponentId.new(uid, rid) for uid, rid in removed])
-        self._store(cal, _events_of(added), clone=False)
+        self._merge(cal, added)
         return GLib.SOURCE_REMOVE
 
     # -- sharing Din's own calendars with GNOME -------------------------------------------
@@ -479,10 +502,6 @@ class Backend(GObject.Object):
     # that file (an Evolution "local" calendar with a custom file), so they show
     # Din's calendars, GNOME reminds of their events while Din is closed, and changes
     # made in GNOME Calendar land in Din's file (which Din notices: _watch_files).
-
-    @property
-    def sharing(self) -> bool:
-        return self._share
 
     def set_sharing(self, share: bool) -> None:
         if share != self._share:
@@ -703,26 +722,35 @@ class Backend(GObject.Object):
         self._queue_changed()
 
     def _store(self, cal: Calendar, comps, clone: bool = True) -> None:
+        self._merge(cal, self._parse(cal, [c.clone() for c in comps] if clone else comps))
+
+    def _parse(self, cal: Calendar, comps) -> Parsed:
+        """Changes nothing, so it can run on the worker."""
+        parsed = Parsed(ical.local_tzid(), [])
         for comp in comps:
-            comp = comp.clone() if clone else comp
             rid = comp.get_recurrenceid()
             key = None if rid.is_null_time() else self._rid_key(cal, comp)
             if cal.kind == "tasks":
                 item = ical.task_from_component(comp, cal.resolve_zone, cal.uid, cal.readonly)
             else:
                 item = ical.event_from_component(comp, cal.resolve_zone, cal.uid, cal.readonly)
-            cal.items[comp.get_uid()][key] = (comp, item)
-            cal.expansions.pop(comp.get_uid(), None)
-        cal.index = None
-        cal.busy.clear()
+            parsed.entries.append((comp.get_uid(), key, comp, item))
+        return parsed
+
+    def _merge(self, cal: Calendar, parsed: Parsed) -> None:
+        if parsed.zone != ical.local_tzid():  # the zone changed since: read the times again
+            parsed = self._parse(cal, [comp for _uid, _key, comp, _item in parsed.entries])
+        for uid, key, comp, item in parsed.entries:
+            cal.items[uid][key] = (comp, item)
+            cal.expansions.pop(uid, None)
+        cal.items_changed()
         self._queue_changed()
 
     def _forget(self, cal: Calendar, ids) -> None:
         for cid in ids:
             uid, rid = cid.get_uid(), cid.get_rid()
             cal.expansions.pop(uid, None)
-            cal.index = None
-            cal.busy.clear()
+            cal.items_changed()
             group = cal.items.get(uid)
             if group is None:
                 continue
@@ -955,14 +983,13 @@ class Backend(GObject.Object):
         for cal in calendars if calendars is not None else self.calendars.values():
             if calendars is None and not cal.visible:
                 continue
-            if cal.index is None:
-                cal.index = TimeIndex.of(cal.items)
+            index = cal.time_index()
             color = cal.color
             out.extend(
                 Occurrence(ev, ev.start, ev.end, color=ev.color or color)
-                for ev in cal.index.events_in(start, end)
+                for ev in index.events_in(start, end)
             )
-            for group in cal.index.groups:
+            for group in index.groups:
                 out.extend(self._group_occurrences(cal, group, start, end))
         return sort_occurrences(out)
 
@@ -984,8 +1011,7 @@ class Backend(GObject.Object):
 
     def _busy_of(self, cal: Calendar, year: int) -> dict:
         start, end = datetime(year, 1, 1), datetime(year + 1, 1, 1)
-        if cal.index is None:
-            cal.index = TimeIndex.of(cal.items)
+        index = cal.time_index()
         days: dict = defaultdict(list)
 
         def add(s: datetime, e: datetime, color: str) -> None:
@@ -993,12 +1019,12 @@ class Backend(GObject.Object):
                 if d.year == year:
                     days[d].append(color)
 
-        for ev in cal.index.events_in(start, end):
+        for ev in index.events_in(start, end):
             add(ev.start, ev.end, ev.color or cal.color)
-        for group in cal.index.groups:  # like _group_occurrences, without making Occurrences
+        for group in index.groups:  # like _group_occurrences, without making Occurrences
             master = group.get(None)
             detached = {k: v for k, v in group.items() if k is not None}
-            if master and (master[1].is_recurring or master[1].rrule_extra):
+            if master and master[1].repeats:
                 color = master[1].color or cal.color
                 for s, e, _rid, key in self._instances(cal, master[0], start, end):
                     if not detached or key not in detached:
@@ -1025,7 +1051,7 @@ class Backend(GObject.Object):
                 for cal in list(self.calendars.values()):
                     for uid, group in list(cal.items.items()):
                         master = group.get(None)
-                        if master and (master[1].is_recurring or master[1].rrule_extra):
+                        if master and master[1].repeats:
                             yield cal, uid, master[0], year
                 if busy_days:
                     yield None, None, None, year
@@ -1040,8 +1066,7 @@ class Backend(GObject.Object):
                     return GLib.SOURCE_CONTINUE  # a bigger step: give the main loop a turn
                 if cal.items.get(uid, {}).get(None, (None,))[0] is not comp:
                     continue  # changed since: its new version is expanded when it's needed
-                if cal.index is None:
-                    cal.index = TimeIndex.of(cal.items)  # dropped by a change: build it while idle too
+                cal.time_index()  # dropped by a change: build it while idle too
                 years = cal.expansions.setdefault(uid, {})
                 if year not in years:
                     first = datetime(year, 1, 1)
@@ -1057,7 +1082,7 @@ class Backend(GObject.Object):
     def _group_occurrences(self, cal: Calendar, group: dict, start, end):
         master = group.get(None)
         detached = {k: v for k, v in group.items() if k is not None}
-        if master and (master[1].is_recurring or master[1].rrule_extra):
+        if master and master[1].repeats:
             comp, ev = master
             color = ev.color or cal.color
             for s, e, rid, key in self._instances(cal, comp, start, end):
@@ -1104,8 +1129,6 @@ class Backend(GObject.Object):
                 comps = [comp for group in cal.items.values() for comp, _item in group.values()]
                 cal.items.clear()
                 cal.expansions.clear()
-                cal.busy.clear()
-                cal.index = None
                 self._store(cal, comps, clone=False)
 
     def series(self, occ: Occurrence) -> Event:
@@ -1201,6 +1224,15 @@ class Backend(GObject.Object):
                 except GLib.Error:
                     pass
 
+    def batch(self, calendar_uids: list[str]):
+        """For the worker, once: "with batch:" around several operations on these calendars.
+        Each of Din's own files is written once, at the end, or not at all if one of
+        them fails. The calendar given last is written first, so when moving an event,
+        name the one it leaves first: the event is saved in its new place before it's
+        taken out of the old one."""
+        cals = [self.calendar(uid) for uid in dict.fromkeys(calendar_uids)]
+        return _batch([cal.client for cal in cals if cal is not None and cal.client is not None])
+
     def plan_create(self, calendar_uid: str, ev: Event) -> Callable[[], str]:
         client = self.calendars[calendar_uid].client
         comp = ical.component_from_event(ev, me=self.calendars[calendar_uid].email or None)
@@ -1262,12 +1294,15 @@ class Backend(GObject.Object):
         uid = occ.event.uid
         tzids = [edited.tzid or ical.local_tzid()] if not edited.all_day else []
 
+        batch = self.batch([old.uid, new.uid])
+
         def op() -> None:
-            self._add_zones(new.client, tzids)
-            new.client.create_object_sync(comp, FLAGS, None)
-            for extra in extras:
-                new.client.modify_object_sync(extra, ECal.ObjModType.THIS, FLAGS, None)
-            old.client.remove_object_sync(uid, None, ECal.ObjModType.ALL, FLAGS, None)
+            with batch:
+                self._add_zones(new.client, tzids)
+                new.client.create_object_sync(comp, FLAGS, None)
+                for extra in extras:
+                    new.client.modify_object_sync(extra, ECal.ObjModType.THIS, FLAGS, None)
+                old.client.remove_object_sync(uid, None, ECal.ObjModType.ALL, FLAGS, None)
 
         return op
 
@@ -1372,14 +1407,12 @@ class Backend(GObject.Object):
 
     def plan_restore_all(self, snaps: list) -> Callable[[], None]:
         """Restore several snapshots; Din's own files are written once per calendar."""
-        ops = [(self.calendar(snap[0]), self.plan_restore(snap)) for snap in snaps]
+        ops = [self.plan_restore(snap) for snap in snaps]
+        batch = self.batch([snap[0] for snap in snaps])
 
         def op() -> None:
-            clients = {id(cal.client): cal.client for cal, _op in ops if cal is not None and cal.client}
-            with ExitStack() as stack:
-                for client in clients.values():
-                    stack.enter_context(getattr(client, "batch", nullcontext)())
-                for _cal, restore in ops:
+            with batch:
+                for restore in ops:
                     restore()
 
         return op
@@ -1482,6 +1515,14 @@ class Backend(GObject.Object):
         return self.plan_import(calendar_uid, text)()
 
 
+@contextmanager
+def _batch(clients: list):
+    with ExitStack() as stack:
+        for client in clients:
+            stack.enter_context(getattr(client, "batch", nullcontext)())
+        yield
+
+
 def _report_source(what: str, finish: str):
     """A callback for an Evolution source's write or remove, saying if it failed."""
 
@@ -1513,7 +1554,5 @@ def _keep_exdates(source: I.Component | None, target: I.Component) -> None:
         return
     if not target.get_first_property(I.PropertyKind.RRULE_PROPERTY):
         return
-    prop = source.get_first_property(I.PropertyKind.EXDATE_PROPERTY)
-    while prop:
+    for prop in ical.properties(source, I.PropertyKind.EXDATE_PROPERTY):
         target.add_property(prop.clone())
-        prop = source.get_next_property(I.PropertyKind.EXDATE_PROPERTY)
