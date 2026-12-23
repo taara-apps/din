@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from gi.repository import Gdk, Gtk
 
-from ..model.models import EVENT_COLORS
+from ..model.models import DEFAULT_COLOR, EVENT_COLORS
 
 _provider = Gtk.CssProvider()
 _colors: set[str] = set()
@@ -26,9 +26,18 @@ def _foreground(hex_color: str) -> str:
     return "rgb(0 0 6 / 80%)" if lum > 0.65 else "white"
 
 
+def _key(color: str) -> str:
+    """Six hex digits, and nothing else: colors come from calendar files (as anything,
+    or as a name like "red"), and what's returned is written into CSS."""
+    rgba = Gdk.RGBA()
+    if not rgba.parse(color):
+        rgba.parse(DEFAULT_COLOR)
+    return "".join(f"{round(c * 255):02x}" for c in (rgba.red, rgba.green, rgba.blue))
+
+
 def color_css_class(hex_color: str) -> str:
     """CSS class that paints a swatch or dot in hex_color, registering it if new."""
-    key = hex_color.lstrip("#").lower()
+    key = _key(hex_color)
     if key not in _colors:
         _colors.add(key)
         _reload()
@@ -44,7 +53,7 @@ def check_css_class(hex_color: str) -> str:
     """CSS class for a check button whose box is filled with hex_color when checked
     (the sidebar's calendars: the only place their color shows there)."""
     color_css_class(hex_color)
-    return f"calendar-check-{hex_color.lstrip('#').lower()}"
+    return f"calendar-check-{_key(hex_color)}"
 
 
 def _rules(c: str) -> str:

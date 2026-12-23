@@ -421,6 +421,9 @@ def is_calendar_file(file: Gio.File) -> bool:
     return Gio.content_type_is_a(info.get_content_type() or "", "text/calendar")
 
 
+MAX_IMPORT = 100_000_000  # bytes: hundreds of thousands of events
+
+
 def import_file(
     backend: Backend,
     parent: Gtk.Widget,
@@ -443,7 +446,22 @@ def import_file(
             return
         _ask_import(backend, parent, file, text, default_uid, on_import, on_cancel)
 
-    file.load_contents_async(None, loaded)
+    def sized(source, result):
+        try:
+            size = source.query_info_finish(result).get_size()
+        except GLib.Error:
+            size = 0  # loading says what's wrong
+        if size > MAX_IMPORT:
+            show_error(
+                parent,
+                _("“{file}” is too big to import.").format(file=file.get_basename()),
+                _("Couldn’t Import Events"),
+            )
+            on_cancel()
+            return
+        source.load_contents_async(None, loaded)
+
+    file.query_info_async("standard::size", Gio.FileQueryInfoFlags.NONE, GLib.PRIORITY_DEFAULT, None, sized)
 
 
 def _ask_import(
@@ -475,9 +493,12 @@ def _ask_import(
     picker = _calendar_picker(
         [(c.uid, c.name) for c in writable], uids.index(default_uid) if default_uid in uids else 0
     )
-    events = ical.parse_calendar(text)[0] if count == 1 else []
-    if len(events) == 1:  # one event, like an invitation: say what it is
-        ev = ical.event_from_component(events[0], ical.builtin_zone)
+    try:
+        events = ical.parse_calendar(text)[0] if count == 1 else []
+        ev = ical.event_from_component(events[0], ical.builtin_zone) if len(events) == 1 else None
+    except (ValueError, OverflowError, OSError):
+        ev = None  # said when importing it
+    if ev:  # one event, like an invitation: say what it is
         when = fmt_day(ev.start)
         if not ev.all_day:
             when = fmt_date_time(when, ev.start)

@@ -31,7 +31,7 @@ import shutil
 import uuid
 from collections.abc import Callable
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import gi
@@ -78,10 +78,13 @@ def _fsync_dir(path: Path) -> None:
         os.close(fd)
 
 
-def atomic_write(path: Path, text: str, backup: Path | None = None) -> None:
+def atomic_write(path: Path, text: str, backup: Path | None = None, sync: bool = True) -> None:
     """Replace path with text in one step. With backup, the file's previous
     version is kept there first (as a hard link when possible: instant, and
-    the old content stays exactly as it was)."""
+    the old content stays exactly as it was). New files are only readable by
+    their owner; others keep their permissions. A link stays a link: the file it
+    points to is replaced. sync: wait until it's safely on the disk."""
+    path = Path(os.path.realpath(path))
     path.parent.mkdir(parents=True, exist_ok=True)
     if backup is not None and path.exists():
         backup.parent.mkdir(parents=True, exist_ok=True)
@@ -93,12 +96,18 @@ def atomic_write(path: Path, text: str, backup: Path | None = None) -> None:
             shutil.copy2(path, staged)
         os.replace(staged, backup)
     tmp = path.with_name(f".{path.name}.tmp")
-    with open(tmp, "w", encoding="utf-8", newline="") as f:
+    tmp.unlink(missing_ok=True)  # left by a crash (or put there: never write through it)
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with open(fd, "w", encoding="utf-8", newline="") as f:
+        if path.exists():
+            os.fchmod(fd, path.stat().st_mode & 0o777)
         f.write(text)
         f.flush()
-        os.fsync(f.fileno())
+        if sync:
+            os.fsync(fd)
     os.replace(tmp, path)
-    _fsync_dir(path.parent)
+    if sync:
+        _fsync_dir(path.parent)
 
 
 def _stat(path: Path) -> tuple[int, int] | None:
@@ -223,12 +232,15 @@ def read_calendar(path: Path) -> I.Component:
         text = path.read_bytes().decode("utf-8")
     except UnicodeDecodeError as e:
         raise ValueError(f"{path.name} is not UTF-8 text") from e
+    if max(map(len, text.split("\n"))) > ical.MAX_LINE:
+        raise ValueError(f"{path.name} has a line that is too long")
     try:
         root = I.Component.new_from_string(text) if text.strip() else None
     except TypeError:  # libical couldn't parse it (PyGObject: "constructor returned NULL")
         root = None
     if root is None or root.isa() != I.ComponentKind.VCALENDAR_COMPONENT:
         raise ValueError(f"{path.name} is not an iCalendar file")
+    ical.unique_uids(root)
     return root
 
 
@@ -320,6 +332,8 @@ class FileClient:
                     self._remove_item(comp)
                 self._note([], [(uid, None)])
                 return
+            if mod == ECal.ObjModType.THIS_AND_FUTURE:
+                self._check_rule(master)
             when = self._rid_time(rid, master)
             removed = []
             for comp in list(self._detached(group, when, mod == ECal.ObjModType.THIS_AND_FUTURE)):
@@ -484,6 +498,13 @@ class FileClient:
                 t.set_timezone(zone)
         return t
 
+    @staticmethod
+    def _check_rule(master: I.Component | None) -> None:
+        """Splitting a series steps through it: refuse one that would take forever."""
+        now = datetime.now()
+        if master is not None and ical.too_many(master, now, now + timedelta(days=366)):
+            raise _error(Gio.IOErrorEnum.NOT_SUPPORTED, "This event repeats too often to split")
+
     def _detached(self, group: list[I.Component], when: I.Time, and_future: bool):
         key = ical.time_key(when)
         for comp in group:
@@ -523,6 +544,8 @@ class FileClient:
         group = self._group(uid)
         master = self._master(group)
         rid = comp.get_recurrenceid()
+        if mod == ECal.ObjModType.THIS_AND_FUTURE:
+            self._check_rule(master)
         plain_tzids(comp)
         if rid.is_null_time():  # the whole series (or a one-off event)
             self._remove_item(master)
@@ -569,7 +592,7 @@ class LocalStore:
     def load_state(self) -> None:
         try:
             state = json.loads(self.state_path.read_text("utf-8"))
-        except (OSError, ValueError):
+        except (OSError, RecursionError, ValueError):
             return
         if isinstance(state, dict):
             for key in ("hidden", "migrated", "turned-off"):
@@ -589,6 +612,8 @@ class LocalStore:
             return []
 
     def path_for(self, calendar_id: str) -> Path:
+        if not calendar_id or "/" in calendar_id or "\0" in calendar_id or calendar_id.startswith("."):
+            raise ValueError(f"Not a calendar's name: {calendar_id!r}")
         return self.calendars / f"{calendar_id}.ics"
 
     def open(self, path: Path, listener: Listener | None = None) -> FileClient:
@@ -600,7 +625,7 @@ class LocalStore:
         except (OSError, ValueError) as e:
             empty = CalendarFile.create(path, path.stem, "", self.backups)
             empty.stamp = _stat(path)
-            return FileClient(empty, listener, error=str(e))
+            return FileClient(empty, listener, error=str(e) or type(e).__name__)
 
     def create(
         self,
