@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+import re
+from calendar import monthrange
 from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
@@ -178,6 +180,47 @@ class Event:
 
     def same_rule(self, other: Event) -> bool:
         return self.rule() == other.rule()
+
+    def _picks_month_day(self) -> bool:
+        """Repeats on one day of the month: the 14th, or the second Wednesday."""
+        if self.freq == Freq.YEARLY and not re.fullmatch(r"BYMONTH=\d+", self.rrule_extra):
+            return False
+        if self.freq not in (Freq.MONTHLY, Freq.YEARLY) or "BYSETPOS" in self.rrule_extra:
+            return False
+        return bool(self.bymonthday) != (len(self.byday) == 1 and self.byday[0][1] != 0)
+
+    def move_rule(self, days: int, to: date) -> None:
+        """An occurrence was moved by this many days, to this date, and the others go
+        along: the rule has to name the new days."""
+        if self.until:
+            self.until += timedelta(days=days)
+        if self.freq == Freq.WEEKLY:
+            self.byday = [((weekday + days) % 7, n) for weekday, n in self.byday]
+        elif self._picks_month_day():
+            last = (to + timedelta(days=1)).month != to.month
+            if self.bymonthday:
+                self.bymonthday = -1 if self.bymonthday < 0 and last else to.day
+            else:
+                nth = (to.day - 1) // 7 + 1
+                final = (to + timedelta(days=7)).month != to.month
+                self.byday = [(to.weekday(), -1 if nth == 5 or (self.byday[0][1] < 0 and final) else nth)]
+            if self.freq == Freq.YEARLY:
+                self.rrule_extra = f"BYMONTH={to.month}"
+
+    def day_in(self, year: int, month: int) -> date | None:
+        """The day this repeats on in a month, for a rule that picks one day of the month.
+        month may run past 12, or below 1."""
+        if not self._picks_month_day():
+            return None
+        year, month = year + (month - 1) // 12, (month - 1) % 12 + 1
+        first_weekday, length = monthrange(year, month)
+        if self.bymonthday:
+            day = self.bymonthday if self.bymonthday > 0 else length + 1 + self.bymonthday
+        else:
+            weekday, n = self.byday[0]
+            day = 1 + (weekday - first_weekday) % 7
+            day += 7 * (n - 1) if n > 0 else 7 * ((length - day) // 7 + 1 + n)
+        return date(year, month, day) if 1 <= day <= length else None
 
 
 @dataclass

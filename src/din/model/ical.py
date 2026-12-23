@@ -548,7 +548,9 @@ def component_from_event(
     base_ev = None
     if base is not None:
         base_ev = event_from_component(base, lambda _t: None)
-    if base_ev is None or not base_ev.same_rule(ev) or ev.freq == Freq.NONE:
+    # (With another start, the last day is written anew: UNTIL can be the exact old time.)
+    moved = base_ev is not None and ev.until and (base_ev.start, base_ev.all_day) != (ev.start, ev.all_day)
+    if base_ev is None or moved or not base_ev.same_rule(ev) or ev.freq == Freq.NONE:
         remove_all(comp, I.PropertyKind.RRULE_PROPERTY)
         rule = rrule_string(ev)
         if rule:
@@ -588,6 +590,80 @@ def set_recurrence_id(comp: I.Component, rid: I.Time) -> None:
     ecomp.set_recurid(
         ECal.ComponentRange.new(ECal.ComponentRangeKind.SINGLE, ECal.ComponentDateTime.new(rid, tzid))
     )
+
+
+def moved_time(t: I.Time, old_start: I.Time, new_start: I.Time, rule: Event) -> I.Time:
+    """An occurrence's time after its series, which began at old_start, was changed to begin
+    at new_start: as many days later or earlier (or on the day of the month that the rule
+    now names), at the new time of day (or all day)."""
+    zone = old_start.get_timezone()
+    if zone is not None and not t.is_date():
+        t = t.convert_to_zone(zone)
+    moved = _wall(t) - _wall(old_start) + _wall(new_start)  # by the clock, whatever daylight saving does
+    if (old_start.get_month(), old_start.get_day()) != (new_start.get_month(), new_start.get_day()):
+        months = 12 * (new_start.get_year() - old_start.get_year())
+        months += new_start.get_month() - old_start.get_month()
+        day = rule.day_in(t.get_year(), t.get_month() + months)
+        moved = datetime.combine(day, moved.time()) if day else moved
+    if new_start.is_date():
+        return make_date(moved.date())
+    result = new_start.clone()
+    result.set_date(moved.year, moved.month, moved.day)
+    result.set_time(moved.hour, moved.minute, moved.second)
+    return result
+
+
+def move_exdates(comp: I.Component, old_start: I.Time, resolve: Resolver) -> None:
+    """The occurrences deleted from a series, after its start changed from old_start to
+    the one comp has: otherwise they would come back."""
+    new_start, _tzid = prop_time(comp, I.PropertyKind.DTSTART_PROPERTY, resolve)
+    if new_start is None or (
+        new_start.is_date() == old_start.is_date() and time_key(new_start) == time_key(old_start)
+    ):
+        return
+    rule = event_from_component(comp, resolve)
+    zone = new_start.get_timezone()
+    tzid = None if new_start.is_date() or new_start.is_utc() or zone is None else plain_tzid(zone.get_tzid())
+    for prop in properties(comp, I.PropertyKind.EXDATE_PROPERTY):
+        t = prop.get_exdate()
+        if not t.is_date():
+            t = t.clone()
+            t.set_timezone(_zone_of(prop, t, resolve))
+        moved = moved_time(t, old_start, new_start, rule)
+        comp.remove_property(prop)
+        comp.add_property(
+            _zoned(I.Property.new_exdate, moved, tzid) if tzid else I.Property.new_exdate(moved)
+        )
+
+
+def move_recurrence_ids(
+    edited: list[I.Component], old: I.Component, new: I.Component, resolve: Resolver
+) -> bool:
+    """The series old became new: occurrences edited on their own keep taking the place of
+    theirs, or both would show. False if it starts when it did, so nothing changed."""
+    old_start, _tzid = prop_time(old, I.PropertyKind.DTSTART_PROPERTY, resolve)
+    new_start, _tzid = prop_time(new, I.PropertyKind.DTSTART_PROPERTY, resolve)
+    if old_start is None or new_start is None or not is_recurring(new):
+        return False
+    if old_start.is_date() == new_start.is_date() and time_key(old_start) == time_key(new_start):
+        return False
+    rule = event_from_component(new, resolve)
+    for comp in edited:
+        rid, _tzid = prop_time(comp, I.PropertyKind.RECURRENCEID_PROPERTY, resolve)
+        set_recurrence_id(comp, moved_time(rid, old_start, new_start, rule))
+    return True
+
+
+def split_series(comp: I.Component, rid: I.Time, master: I.Component, resolve: Resolver) -> I.Component:
+    """The series that begins at the occurrence rid of master, described by comp ("this and
+    following"), as an event of its own. master still has to end before rid."""
+    start, _tzid = prop_time(master, I.PropertyKind.DTSTART_PROPERTY, resolve)
+    future = ECal.util_split_at_instance_ex(comp, rid, start, lambda tzid, *_rest: resolve(tzid), None)
+    future = future if future is not None else comp
+    future.set_uid(str(uuid.uuid4()))
+    remove_all(future, I.PropertyKind.RECURRENCEID_PROPERTY)
+    move_exdates(future, rid, resolve)
+    return future
 
 
 def rid_string(rid: I.Time) -> str:

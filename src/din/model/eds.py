@@ -27,7 +27,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, contextmanager, nullcontext
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import gi
@@ -1281,9 +1281,13 @@ class Backend(GObject.Object):
 
         return op
 
-    def plan_save(self, occ: Occurrence, edited: Event, scope: str) -> Callable[[], None]:
-        """Store edited, which describes occ with new values."""
+    def plan_save(self, occ: Occurrence, edited: Event, scope: str) -> Callable[[], str | None]:
+        """Store edited, which describes occ with new values. The operation returns the
+        UID of the event it adds (when the following occurrences become their own), which
+        undoing the change has to remove."""
         cal = self.calendars[occ.event.calendar]
+        if scope == Scope.FUTURE and occ.is_instance and self._is_first(occ, cal):
+            scope = Scope.ALL  # from the first on: that's all of them
         if edited.calendar and edited.calendar != cal.uid and scope == Scope.ALL:
             return self._plan_move_to_calendar(occ, edited, cal)
         client, me = cal.client, cal.email or None
@@ -1293,11 +1297,9 @@ class Backend(GObject.Object):
         elif scope == Scope.ALL:
             # Shift the whole series by however far this occurrence was moved.
             master = self.series(occ)
-            shift, duration = edited.start - occ.start, edited.duration
-            edited.start = master.start + shift
-            edited.end = edited.start + duration
+            self._move_series(occ, edited, whole=True)
             comp = ical.component_from_event(edited, master.raw, me=me)
-            _keep_exdates(master.raw, comp)
+            _keep_exdates(master.raw, comp, cal.resolve_zone)
             mod = ECal.ObjModType.ALL
         else:
             base = (
@@ -1305,15 +1307,67 @@ class Backend(GObject.Object):
                 if occ.event.raw.get_first_property(I.PropertyKind.RECURRENCEID_PROPERTY)
                 else self.series(occ).raw
             )
+            if scope == Scope.FUTURE:
+                self._move_series(occ, edited, whole=False)
             comp = ical.component_from_event(edited, base, me=me)
             if scope == Scope.THIS:
                 ical.strip_recurrence(comp)
             ical.set_recurrence_id(comp, occ.rid)
             mod = MOD_TYPES[scope]
+        if scope == Scope.FUTURE and occ.is_instance:
+            return self._plan_split(occ, comp, cal, tzids)
 
         def op() -> None:
             self._add_zones(client, tzids)
             client.modify_object_sync(comp, mod, FLAGS, None)
+
+        return op
+
+    def _move_series(self, occ: Occurrence, edited: Event, whole: bool) -> None:
+        """edited is occ with new values: make it stand for the whole series, or for the one
+        that begins at occ. On another day, the rule goes along (every Wednesday becomes
+        every Thursday), unless it was changed too."""
+        master, duration = self.series(occ), edited.duration
+        old, new = _own_date(occ.start, master), _own_date(edited.start, edited)
+        follows = old != new and edited.same_rule(master)
+        if whole:
+            edited.start += master.start - occ.start
+        if follows:
+            edited.move_rule((new - old).days, new)
+            if whole:
+                began = _own_date(master.start, master)
+                month = began.month + 12 * (new.year - old.year) + new.month - old.month
+                day = edited.day_in(began.year, month)
+                if day:
+                    edited.start += day - _own_date(edited.start, edited)
+        edited.end = edited.start + duration
+
+    def _is_first(self, occ: Occurrence, cal: Calendar) -> bool:
+        kind = I.PropertyKind.DTSTART_PROPERTY
+        start, _tzid = ical.prop_time(self.series(occ).raw, kind, cal.resolve_zone)
+        return start is not None and ical.time_key(start) == ical.time_key(occ.rid)
+
+    def _plan_split(self, occ: Occurrence, comp: I.Component, cal: Calendar, tzids: list[str]):
+        """This and the following occurrences become an event of their own. Done in two
+        steps here, not by the calendar, so that its UID is known."""
+        master, client, uid = self.series(occ).raw.clone(), cal.client, occ.event.uid
+        rid, batch = occ.rid, self.batch([cal.uid])
+
+        def op() -> str:
+            now = datetime.now()
+            if ical.too_many(master, now, now + timedelta(days=366)):
+                raise GLib.Error("This event repeats too often to split")
+            future = ical.split_series(comp, rid, master, cal.resolve_zone)
+            with batch:
+                self._add_zones(client, tzids)
+                new = client.create_object_sync(future, FLAGS, None)[1]
+                try:
+                    every = ECal.ObjModType.THIS_AND_FUTURE
+                    client.remove_object_sync(uid, ical.rid_string(rid), every, FLAGS, None)
+                except GLib.Error:
+                    client.remove_object_sync(new, None, ECal.ObjModType.ALL, FLAGS, None)
+                    raise
+            return new
 
         return op
 
@@ -1322,10 +1376,10 @@ class Backend(GObject.Object):
         extras = [c.clone() for c in old.components(occ.event.uid) if not c.get_recurrenceid().is_null_time()]
         master = self.series(occ)
         if occ.is_instance:
-            shift, duration = edited.start - occ.start, edited.duration
-            edited.start, edited.end = master.start + shift, master.start + shift + duration
+            self._move_series(occ, edited, whole=True)
         comp = ical.component_from_event(edited, master.raw, me=new.email or None)
-        _keep_exdates(master.raw, comp)
+        _keep_exdates(master.raw, comp, old.resolve_zone)
+        ical.move_recurrence_ids(extras, master.raw, comp, old.resolve_zone)
         uid = occ.event.uid
         tzids = [edited.tzid or ical.local_tzid()] if not edited.all_day else []
 
@@ -1353,8 +1407,8 @@ class Backend(GObject.Object):
     def create(self, calendar_uid: str, ev: Event) -> str:
         return self.plan_create(calendar_uid, ev)()
 
-    def save(self, occ: Occurrence, edited: Event, scope: str) -> None:
-        self.plan_save(occ, edited, scope)()
+    def save(self, occ: Occurrence, edited: Event, scope: str) -> str | None:
+        return self.plan_save(occ, edited, scope)()
 
     def remove(self, occ: Occurrence, scope: str) -> None:
         self.plan_remove(occ, scope)()
@@ -1584,11 +1638,19 @@ def _is_local_source(source: E.Source) -> bool:
     )
 
 
-def _keep_exdates(source: I.Component | None, target: I.Component) -> None:
-    """Carry EXDATEs over when a series is rewritten (they are not editable)."""
-    if source is None or target.get_first_property(I.PropertyKind.EXDATE_PROPERTY):
+def _own_date(start: datetime, ev: Event) -> date:
+    """The day of a (local) start in ev's own time zone, which its repeat rule goes by."""
+    return start.date() if ev.all_day else ical.to_zone(start, ev.tzid or ical.local_tzid()).date()
+
+
+def _keep_exdates(source: I.Component | None, target: I.Component, resolve: ical.Resolver) -> None:
+    """Carry EXDATEs over when a series is rewritten (they are not editable), moved
+    along if it starts at another time."""
+    if source is None or not target.get_first_property(I.PropertyKind.RRULE_PROPERTY):
         return
-    if not target.get_first_property(I.PropertyKind.RRULE_PROPERTY):
-        return
-    for prop in ical.properties(source, I.PropertyKind.EXDATE_PROPERTY):
-        target.add_property(prop.clone())
+    if not target.get_first_property(I.PropertyKind.EXDATE_PROPERTY):
+        for prop in ical.properties(source, I.PropertyKind.EXDATE_PROPERTY):
+            target.add_property(prop.clone())
+    start, _tzid = ical.prop_time(source, I.PropertyKind.DTSTART_PROPERTY, resolve)
+    if start is not None:
+        ical.move_exdates(target, start, resolve)

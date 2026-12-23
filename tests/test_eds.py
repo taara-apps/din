@@ -5,7 +5,7 @@
 calendars, through the same code. Run via tests/run-eds-tests.sh."""
 
 import os
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -28,6 +28,15 @@ def pump(backend, until, timeout=10.0):
     while not until() and GLib.get_monotonic_time() < deadline:
         ctx.iteration(True)
     assert until(), "timed out waiting for the calendar service"
+
+
+def settle(backend, until, timeout=4.0):
+    """Like pump, but leaves it to the caller to compare what's there in the end."""
+    deadline = GLib.get_monotonic_time() + int(timeout * 1e6)
+    wake = GLib.timeout_add(50, lambda: True)  # iteration() must not wait for an event forever
+    while not until() and GLib.get_monotonic_time() < deadline:
+        GLib.MainContext.default().iteration(True)
+    GLib.source_remove(wake)
 
 
 @pytest.fixture(scope="module")
@@ -146,7 +155,8 @@ def test_edit_only_this_occurrence(backend, cal):
 def test_this_and_following(backend, cal):
     o = standup(backend, cal)[6]  # Mon Oct 5
     backend.save(o, o.event.clone(title="Standup v2"), Scope.FUTURE)
-    pump(backend, lambda: occs(backend, cal, "Standup v2"))
+    # Two steps (the new series is added before the old one is cut short): wait for both.
+    pump(backend, lambda: occs(backend, cal, "Standup v2") and len(occs(backend, cal)) == 10)
     titles = [x.event.title for x in occs(backend, cal)]
     assert titles.count("Standup") == 6 and titles.count("Standup v2") == 4
 
@@ -157,6 +167,129 @@ def test_edit_all_shifts_series(backend, cal):
     backend.save(o, edited, Scope.ALL)
     pump(backend, lambda: occs(backend, cal)[0].start.minute == 30)
     assert all(x.start.minute == 30 for x in occs(backend, cal))
+
+
+@pytest.mark.parametrize("scope", [Scope.THIS, Scope.FUTURE, Scope.ALL])
+def test_start_earlier_and_undo(backend, cal, kind, scope):
+    """Dragging the top edge of an event that repeats: it starts earlier and ends when it
+    did, for what was chosen. Occurrences deleted before stay deleted, one edited before
+    isn't doubled, and Undo brings everything back."""
+    standup(backend, cal)
+    for i in (1, 6):
+        n = len(occs(backend, cal))
+        backend.remove(occs(backend, cal)[i], Scope.THIS)
+        pump(backend, lambda n=n: len(occs(backend, cal)) == n - 1)
+    if kind == "file":  # (Evolution drops or doubles these by itself)
+        o = occs(backend, cal)[2]
+        backend.save(o, o.event.clone(title="Edited", start=o.start, end=o.end), Scope.THIS)
+        pump(backend, lambda: occs(backend, cal, "Edited"))
+    before = [(o.start, o.end) for o in occs(backend, cal)]
+    assert len(before) == 8
+    o = occs(backend, cal)[3]
+    snap = backend.snapshot(cal.uid, o.event.uid)
+    edited = o.event.clone(start=o.start - timedelta(hours=1), end=o.end)  # as Window.move_occurrence
+    edited.set_rule(backend.series(o).rule())
+    edited.uid, edited.raw = o.event.uid, o.event.raw
+    added = backend.save(o, edited, scope)
+    chosen = {Scope.THIS: [3], Scope.FUTURE: range(3, 8), Scope.ALL: range(8)}[scope]
+    if kind == "file" and scope == Scope.ALL:
+        chosen = [i for i in chosen if i != 2]  # edited on its own: it keeps its time
+    after = [(s - timedelta(hours=1) if i in chosen else s, e) for i, (s, e) in enumerate(before)]
+
+    def times():
+        return [(x.start, x.end) for x in occs(backend, cal)]
+
+    settle(backend, lambda: times() == after)
+    assert times() == after
+    assert bool(added) == (scope == Scope.FUTURE)
+    backend.restore(snap)
+    if added:
+        backend.restore((cal.uid, added, []))
+    settle(backend, lambda: times() == before)
+    assert times() == before
+
+
+def move(backend, cal, o, days, scope, calendar=None):
+    """As Window.move_occurrence, waiting until the calendar has settled."""
+    by = timedelta(days=days)
+    edited = o.event.clone(start=o.start + by, end=o.end + by, calendar=calendar or cal.uid)
+    edited.set_rule(backend.series(o).rule())
+    edited.uid, edited.raw = o.event.uid, o.event.raw
+    added = backend.save(o, edited, scope)
+    settle(backend, lambda: False, timeout=0.4)
+    return added
+
+
+@pytest.mark.parametrize("by", [1, -1])
+def test_weekly_series_to_another_weekday(backend, cal, by):
+    """Every Monday, Wednesday and Friday, dragged one day over: the others follow, and
+    no stray occurrence is left behind."""
+    standup(backend, cal)
+    before = [o.start for o in occs(backend, cal)]
+    move(backend, cal, occs(backend, cal)[4], by, Scope.FUTURE)
+    shift = timedelta(days=by)
+    assert [o.start for o in occs(backend, cal)] == before[:4] + [s + shift for s in before[4:]]
+    for o in occs(backend, cal)[::-1]:
+        if o.start >= before[4] + shift:
+            backend.remove(o, Scope.ALL)
+            settle(backend, lambda: len(occs(backend, cal)) == 4)
+            break
+    move(backend, cal, occs(backend, cal)[2], by, Scope.ALL)
+    assert [o.start for o in occs(backend, cal)] == [s + shift for s in before[:4]]
+
+
+def test_monthly_series_to_another_day(backend, cal, kind):
+    """The second Wednesday becomes the third Thursday, also for the deleted and the edited one."""
+    start = datetime(2026, 9, 9, 9)
+    rule = {"freq": Freq.MONTHLY, "byday": [(2, 2)], "until": date(2027, 2, 28)}
+    backend.create(cal.uid, Event("Review", start, start + timedelta(hours=1), **rule))
+    span = (datetime(2026, 9, 1), datetime(2027, 4, 1))
+
+    def shown():
+        return backend.occurrences(*span, calendars=[cal])
+
+    settle(backend, lambda: len(shown()) == 6)
+    backend.remove(shown()[2], Scope.THIS)  # 11 November
+    settle(backend, lambda: len(shown()) == 5)
+    if kind == "file":
+        o = shown()[2]  # 9 December
+        backend.save(o, o.event.clone(title="Edited", start=o.start, end=o.end), Scope.THIS)
+        settle(backend, lambda: any(x.event.title == "Edited" for x in shown()))
+    move(backend, cal, shown()[1], 1, Scope.ALL)  # 14 October to the 15th
+    december = "12-09" if kind == "file" else "12-17"  # edited on its own: it stays
+    assert [o.start.strftime("%m-%d") for o in shown()] == ["09-17", "10-15", december, "01-21", "02-18"]
+
+
+def test_series_to_another_calendar_and_day(backend, cal, kind):
+    if kind != "file":
+        pytest.skip("Evolution's calendars place edited occurrences by themselves")
+    other = new_calendar(backend, "file", "Other", "#3584e4")
+    standup(backend, cal)
+    backend.remove(occs(backend, cal)[1], Scope.THIS)
+    settle(backend, lambda: len(occs(backend, cal)) == 9)
+    o = occs(backend, cal)[2]
+    backend.save(o, o.event.clone(title="Edited", start=o.start, end=o.end), Scope.THIS)
+    settle(backend, lambda: occs(backend, cal, "Edited"))
+    before = [o.start for o in occs(backend, cal)]
+    move(backend, cal, occs(backend, cal)[3], 1, Scope.ALL, calendar=other.uid)
+    after = [s if i == 2 else s + timedelta(days=1) for i, s in enumerate(before)]
+    assert occs(backend, cal) == [] and [o.start for o in occs(backend, other)] == after
+
+
+def test_all_day_and_back_keeps_deleted_occurrences(backend, cal):
+    standup(backend, cal)
+    backend.remove(occs(backend, cal)[1], Scope.THIS)
+    pump(backend, lambda: len(occs(backend, cal)) == 9)
+    days = [o.start.date() for o in occs(backend, cal)]
+    for all_day in (True, False):
+        o = occs(backend, cal)[2]
+        start = datetime.combine(o.start.date(), datetime.min.time()) + timedelta(hours=0 if all_day else 14)
+        end = start + (timedelta(days=1) if all_day else timedelta(hours=1))
+        edited = o.event.clone(start=start, end=end, all_day=all_day, tzid=None)
+        edited.set_rule(backend.series(o).rule())
+        backend.save(o, edited, Scope.ALL)
+        settle(backend, lambda a=all_day: {x.event.all_day for x in occs(backend, cal)} == {a})
+        assert [x.start.date() for x in occs(backend, cal)] == days
 
 
 def test_delete_one_occurrence_then_undo(backend, cal):
