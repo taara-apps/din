@@ -14,7 +14,8 @@ from ..i18n import _
 from ..model.models import Task
 from ..resources import RESOURCE_BASE
 from .draw import fmt_time
-from .editor import CalendarChoice, DateButton, TimeButton, confirm_discard, fmt_date
+from .editor import CalendarChoice, confirm_discard
+from .pickers import DateButton, TimeButton, fmt_date
 from .taskdrag import drag_source
 
 

@@ -155,18 +155,26 @@ def describe_occurrence(occ: Occurrence, calendar_name: str = "") -> str:
     return spoken_event(occ, calendar_name, date_format(N_("%A, %B %-d")))
 
 
-def describe_when(start: datetime, end: datetime, all_day: bool) -> str:
-    day = start.strftime(date_format(N_("%a, %b %-d")))
+def describe_when(start: datetime, end: datetime, all_day: bool, full: bool = False) -> str:
+    """ "Thu, November 26 · 6:00 – 7:00 PM"; full: "Thursday, November 26 · …". With the
+    year when it isn't this one."""
+
+    def written(day: datetime) -> str:
+        if day.year != date.today().year:
+            return day.strftime(date_format(N_("%A, %B %-d, %Y") if full else N_("%a, %B %-d, %Y")))
+        return day.strftime(date_format(N_("%A, %B %-d") if full else N_("%a, %B %-d")))
+
+    day = written(start)
     if all_day:
         days = (end.date() - start.date()).days
         if days <= 1:
-            return _("{day}, all day").format(day=day)
-        last = (end - timedelta(days=1)).strftime(date_format(N_("%a, %b %-d")))
+            return _("{day} · All day").format(day=day)
+        last = written(end - timedelta(days=1))
         return _("{first} – {last}").format(first=day, last=last)
     same_day = end.date() == start.date() or end == datetime.combine(start.date() + timedelta(days=1), time())
     if same_day:
-        return pgettext("day and time", "{day}, {time}").format(day=day, time=fmt_time_range(start, end))
-    return _("{day}, {start} – {end} ({end_day})").format(
+        return _("{day} · {time}").format(day=day, time=fmt_time_range(start, end))
+    return _("{day} · {start} – {end} ({end_day})").format(
         day=day, start=fmt_time(start), end=fmt_time(end), end_day=end.strftime("%a")
     )
 
@@ -1971,7 +1979,7 @@ class Window(Adw.ApplicationWindow):
         details = EventDetails(
             title=ev.title,
             color=occ.color,
-            when=describe_when(occ.start, occ.end, occ.is_banner),
+            when=describe_when(occ.start, occ.end, occ.is_banner, full=True),
             repeats=repeats,
             location=ev.location,
             reminder=", ".join(reminder_label(m) for m in sorted(set(ev.reminders))),

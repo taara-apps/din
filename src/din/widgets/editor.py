@@ -17,15 +17,18 @@ from gi.repository import Adw, GLib, Gtk
 from .. import places, weather
 from ..i18n import N_, _, ngettext, pgettext
 from ..model import ical, repeat
-from ..model.dates import date_format, fmt_day
+from ..model.dates import fmt_day
 from ..model.meetings import find_meeting
 from ..model.models import EVENT_COLORS, NO_RULE, Attendee, Event, Freq, Reply, Scope
 from ..places import OpeningHours, Place
 from ..resources import RESOURCE_BASE
 from .dialogs import FormDialog, add_row
-from .draw import first_weekday, fmt_time, uses_12h_clock
+from .draw import first_weekday, fmt_time
+from .pickers import DateButton, TimeButton
 from .place_search import PlaceSearch
 from .style import color_css_class
+
+FULL_HEIGHT, REPEAT_HEIGHT = 880, 470  # the dialog's, on its first page and on Repeat
 
 # Labels are marked with N_() and translated where they're shown.
 REPEAT_CHOICES = [  # label, frequency
@@ -75,13 +78,6 @@ class CalendarChoice:
     uid: str
     name: str
     color: str
-
-
-def fmt_date(d: date) -> str:
-    """Short enough for narrow screens; the year only when it isn't this year."""
-    return d.strftime(
-        date_format(N_("%a, %b %-d")) if d.year == date.today().year else date_format(N_("%a, %b %-d, %Y"))
-    )
 
 
 def reminder_label(minutes: int, start: datetime | None = None) -> str:
@@ -247,106 +243,6 @@ def overlap_text(titles: list[str]) -> str:
     ).format(title=titles[0], n=len(titles) - 1)
 
 
-class DateButton(Gtk.MenuButton):
-    """Shows a date; opens a calendar popover to change it."""
-
-    def __init__(self, d: date, on_change: Callable[[], None]):
-        super().__init__(valign=Gtk.Align.CENTER, tooltip_text=_("Choose Date"), css_classes=["value"])
-        self._label = Gtk.Label()
-        self.set_child(self._label)  # no arrow, as with set_label()
-        self._on_change = on_change
-        self._calendar = Gtk.Calendar()
-        self._calendar.connect("day-selected", self._on_day_selected)
-        self.set_popover(Gtk.Popover(child=self._calendar, has_arrow=False))
-        self._date = d
-        self.set_date(d)
-
-    def get_date(self) -> date:
-        return self._date
-
-    def set_date(self, d: date) -> None:
-        self._date = d
-        self._label.set_label(fmt_date(d))
-        self._calendar.handler_block_by_func(self._on_day_selected)
-        dt = GLib.DateTime.new_local(d.year, d.month, d.day, 0, 0, 0)
-        if hasattr(self._calendar, "set_date"):  # GTK 4.20+
-            self._calendar.set_date(dt)
-        else:
-            self._calendar.select_day(dt)
-        self._calendar.handler_unblock_by_func(self._on_day_selected)
-
-    def _on_day_selected(self, calendar):
-        dt = calendar.get_date()
-        self._date = date(dt.get_year(), dt.get_month(), dt.get_day_of_month())
-        self._label.set_label(fmt_date(self._date))
-        self.get_popover().popdown()
-        self._on_change()
-
-
-class TimeButton(Gtk.MenuButton):
-    """Shows a time; opens hour and minute spinners to change it, with AM and PM on a
-    12-hour clock."""
-
-    def __init__(self, t: time, on_change: Callable[[], None]):
-        super().__init__(valign=Gtk.Align.CENTER, tooltip_text=_("Choose Time"), css_classes=["value"])
-        self._label = Gtk.Label(css_classes=["numeric"])
-        self.set_child(self._label)
-        self._on_change = on_change
-        self._12h = uses_12h_clock()
-        self._hours = self._spinner(1 if self._12h else 0, 12 if self._12h else 23, 1, _("Hour"))
-        self._minutes = self._spinner(0, 59, 5, _("Minute"))
-        self._half = Adw.ToggleGroup(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER)
-        self._half.add(Adw.Toggle(name="am", label=_("AM")))
-        self._half.add(Adw.Toggle(name="pm", label=_("PM")))
-        self._half.update_property([Gtk.AccessibleProperty.LABEL], [_("AM or PM")])
-        box = Gtk.Box(spacing=8, margin_top=6, margin_bottom=6, margin_start=6, margin_end=6)
-        box.add_css_class("time-picker")
-        box.append(self._hours)
-        box.append(Gtk.Label(label=":", css_classes=["title-2"]))
-        box.append(self._minutes)
-        if self._12h:
-            box.append(self._half)
-        self.set_popover(Gtk.Popover(child=box, has_arrow=False))
-        self.set_time(t)
-        for spin in (self._hours, self._minutes):
-            spin.connect("value-changed", self._changed)
-        self._half.connect("notify::active-name", self._changed)
-
-    @staticmethod
-    def _spinner(lower: int, upper: int, step: int, name: str) -> Gtk.SpinButton:
-        spin = Gtk.SpinButton(
-            orientation=Gtk.Orientation.VERTICAL,
-            numeric=True,
-            wrap=True,
-            adjustment=Gtk.Adjustment(lower=lower, upper=upper, step_increment=step),
-            css_classes=["title-2", "numeric"],
-        )
-        spin.update_property([Gtk.AccessibleProperty.LABEL], [name])
-        digits = 1 if lower == 1 else 2  # 7:05 on a 12-hour clock, 07:05 on a 24-hour one
-        spin.connect("output", lambda s: s.set_text(f"{int(s.get_value()):0{digits}d}") or True)
-        return spin
-
-    def get_time(self) -> time:
-        hour = int(self._hours.get_value())
-        if self._12h:
-            hour = hour % 12 + (12 if self._half.get_active_name() == "pm" else 0)
-        return time(hour, int(self._minutes.get_value()))
-
-    def set_time(self, t: time) -> None:
-        # Callers that must not react to this change guard it themselves.
-        self._half.set_active_name("pm" if t.hour >= 12 else "am")
-        self._hours.set_value(t.hour % 12 or 12 if self._12h else t.hour)
-        self._minutes.set_value(t.minute)
-        self._update_label()
-
-    def _update_label(self) -> None:
-        self._label.set_label(fmt_time(datetime.combine(date.today(), self.get_time())))
-
-    def _changed(self, *_args):
-        self._update_label()
-        self._on_change()
-
-
 @Gtk.Template(resource_path=f"{RESOURCE_BASE}/ui/editor.ui")
 class EventEditor(Adw.Dialog):
     __gtype_name__ = "DinEventEditor"
@@ -425,6 +321,10 @@ class EventEditor(Adw.Dialog):
         super().__init__(title=heading)
         self.event_page.set_title(heading)
         self.repeat_summary_row.connect("activated", lambda _r: self.nav.push_by_tag("repeat"))
+        self._growing = Adw.TimedAnimation.new(
+            self, 0, 0, 220, Adw.PropertyAnimationTarget.new(self, "content-height")
+        )
+        self.nav.connect("notify::visible-page", lambda *_args: self._fit_page())
         self._overlaps = overlaps
         self._online, self._near = online, near
         self._geo, self._place = event.geo, event.place  # where the location is, when known
@@ -438,8 +338,6 @@ class EventEditor(Adw.Dialog):
         self._loading = True
         self._readonly = event.readonly
         self._tzid = event.tzid or ical.local_tzid()
-        # DateTimePicker: a Time Zone row only for events in another zone than the system's.
-        self._other_zone = ical.plain_tzid(self._tzid) != ical.plain_tzid(ical.local_tzid())
         self._monthly_options: list = []
         self._weekday_buttons: list[Gtk.ToggleButton] = []
         self._reminder_rows: list[Adw.ComboRow] = []
@@ -532,6 +430,13 @@ class EventEditor(Adw.Dialog):
                 else _("Your changes to this event won’t be saved."),
             )
 
+    def _fit_page(self) -> None:
+        """The Repeat page is short: the dialog is as tall as it needs, and grows back."""
+        full = self.nav.get_visible_page() is self.event_page
+        self._growing.set_value_from(self.get_content_height())
+        self._growing.set_value_to(FULL_HEIGHT if full else REPEAT_HEIGHT)
+        self._growing.play()
+
     def _make_readonly(self) -> None:
         """Nothing can be changed, but links and the map still open."""
         for row in (self.title_row, self.location_row):
@@ -620,6 +525,13 @@ class EventEditor(Adw.Dialog):
             self.repeat_row.set_selected(next(i for i, c in enumerate(REPEAT_CHOICES) if c[1] == ev.freq))
         self.repeat_row.connect("notify::selected", lambda *_args: self._on_freq_changed())
         self.interval_row.set_value(ev.interval)
+        self.interval_row.set_numeric(False)
+        self.interval_row.connect("output", self._write_interval)
+        focus = Gtk.EventControllerFocus()
+        self._typing_interval = False
+        focus.connect("enter", lambda _c: self._type_interval(True))
+        focus.connect("leave", lambda _c: GLib.idle_add(self._type_interval, False))
+        self.interval_row.add_controller(focus)
         self.interval_row.connect("notify::value", lambda *_args: self._update_repeat_rows())
 
         chosen = {d for d, n in ev.byday if n == 0} or {ev.start.weekday()}
@@ -1031,7 +943,7 @@ class EventEditor(Adw.Dialog):
         all_day = self.all_day_row.get_active()
         self._start_time.set_visible(not all_day)
         self._end_time.set_visible(not all_day)
-        self.tz_row.set_visible(not all_day and self._other_zone)
+        self.tz_row.set_visible(not all_day)
         self.travel_row.set_visible(not all_day)
         self._on_travel_changed()
         if toggled and not all_day:
@@ -1095,8 +1007,9 @@ class EventEditor(Adw.Dialog):
             if cond:
                 self.weather_icon.set_from_icon_name(cond.icon)
                 temperature = cond.range_text if all_day else cond.temperature_text
+                summary = cond.summary[:1].lower() + cond.summary[1:]  # "57°, partly cloudy"
                 self.weather_row.set_title(
-                    _("{temperature}, {summary}").format(temperature=temperature, summary=cond.summary)
+                    _("{temperature}, {summary}").format(temperature=temperature, summary=summary)
                 )
 
         def show_place(found) -> None:
@@ -1115,7 +1028,7 @@ class EventEditor(Adw.Dialog):
                 fine, status = None, _("Opening hours not listed")
             self.hours_row.set_title(status)
             summary = found.summary
-            if found.hours:
+            if found.hours and not hours:  # hours Din can't read: as they're listed
                 summary = f"{summary}\n{found.hours}" if summary else found.hours
             self.hours_row.set_subtitle(summary)
             self.hours_icon.set_from_icon_name(
@@ -1224,7 +1137,7 @@ class EventEditor(Adw.Dialog):
                     self.monthly_row.set_selected(keys.index(want))
         freq = self._freq()
         editable = freq not in (None, Freq.NONE)
-        self.interval_row.set_subtitle(_interval_text(freq, int(self.interval_row.get_value())))
+        self.interval_row.update()  # "2 weeks"
         self.interval_row.set_visible(editable)
         self.weekday_row.set_visible(freq == Freq.WEEKLY)
         self.monthly_row.set_visible(freq == Freq.MONTHLY)
@@ -1233,6 +1146,19 @@ class EventEditor(Adw.Dialog):
         self.until_row.set_visible(editable and stops == 1)
         self.count_row.set_visible(editable and stops == 2)
         self._update_repeat_sentence()
+
+    def _write_interval(self, row: Adw.SpinRow) -> bool:
+        """ "2 weeks", but only the number while it can be typed."""
+        n = int(row.get_value())
+        text = str(n) if self._typing_interval else _interval_text(self._freq(), n)
+        if row.get_text() != text:
+            row.set_text(text)
+        return True
+
+    def _type_interval(self, typing: bool) -> bool:
+        self._typing_interval = typing
+        self._write_interval(self.interval_row)
+        return GLib.SOURCE_REMOVE
 
     def _update_repeat_sentence(self) -> None:
         """The same plain sentence under the Repeat page's rows and on the form's Repeat row."""

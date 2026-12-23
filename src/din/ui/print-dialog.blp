@@ -4,8 +4,19 @@ translation-domain "din";
 
 template $DinPrintDialog: Adw.Dialog {
   title: _("Print");
-  content-width: 600;
-  content-height: 760;
+  content-width: 920;
+  content-height: 580;
+
+  // Side by side; on a narrow window the preview is above.
+  Adw.Breakpoint {
+    condition ("max-width: 700sp")
+
+    setters {
+      columns.orientation: vertical;
+      preview.height-request: 260;
+      preview.width-request: 260;
+    }
+  }
 
   child: Adw.ToolbarView {
     [top]
@@ -30,14 +41,29 @@ template $DinPrintDialog: Adw.Dialog {
       }
     }
 
-    content: Adw.PreferencesPage {
-      Adw.PreferencesGroup {
+    content: ScrolledWindow {
+      hscrollbar-policy: never;
+      propagate-natural-height: true;
+
+      child: Box columns {
+        spacing: 24;
+
+        styles [
+          "form",
+        ]
+
         Box {
           orientation: vertical;
-          spacing: 6;
+          spacing: 12;
+
+          styles [
+            "print-preview",
+          ]
 
           DrawingArea preview {
-            height-request: 340;
+            hexpand: true;
+            vexpand: true;
+            width-request: 420;
             accessible-role: img;
 
             accessibility {
@@ -78,54 +104,60 @@ template $DinPrintDialog: Adw.Dialog {
             }
           }
         }
-      }
 
-      Adw.PreferencesGroup {
-        title: _("Layout");
+        Box {
+          orientation: vertical;
+          spacing: 20;
+          width-request: 300;
 
-        Adw.ComboRow show_row {
-          title: _("_Show");
-          use-underline: true;
+          Adw.PreferencesGroup {
+            title: _("Layout");
+
+            Adw.ComboRow show_row {
+              title: _("_Show");
+              use-underline: true;
+            }
+
+            Adw.ComboRow position_row {
+              title: _("Calen_dar Position");
+              use-underline: true;
+            }
+
+            Adw.ComboRow period_row {
+              title: _("P_eriod");
+              use-underline: true;
+            }
+
+            Adw.ComboRow orientation_row {
+              title: _("_Orientation");
+              use-underline: true;
+            }
+          }
+
+          Adw.PreferencesGroup {
+            title: _("Details");
+
+            Adw.SwitchRow checkboxes_row {
+              title: _("Check_boxes to Tick Off");
+              subtitle: _("In the agenda, next to each event");
+              use-underline: true;
+            }
+
+            Adw.SwitchRow colors_row {
+              title: _("Event C_olors");
+              use-underline: true;
+            }
+          }
+
+          Adw.PreferencesGroup {
+            Adw.ButtonRow image_row {
+              title: _("Save as _Image…");
+              use-underline: true;
+              start-icon-name: "image-x-generic-symbolic";
+            }
+          }
         }
-
-        Adw.ComboRow position_row {
-          title: _("Calen_dar Position");
-          use-underline: true;
-        }
-
-        Adw.ComboRow period_row {
-          title: _("P_eriod");
-          use-underline: true;
-        }
-
-        Adw.ComboRow orientation_row {
-          title: _("_Orientation");
-          use-underline: true;
-        }
-      }
-
-      Adw.PreferencesGroup {
-        title: _("Details");
-
-        Adw.SwitchRow checkboxes_row {
-          title: _("Check_boxes to Tick Off");
-          subtitle: _("In the agenda, next to each event");
-          use-underline: true;
-        }
-
-        Adw.SwitchRow colors_row {
-          title: _("Event C_olors");
-          use-underline: true;
-        }
-      }
-
-      Adw.PreferencesGroup {
-        Adw.ButtonRow image_row {
-          title: _("Save as _Image…");
-          use-underline: true;
-          start-icon-name: "image-x-generic-symbolic";
-        }
-      }
+      };
     };
   };
 }

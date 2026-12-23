@@ -54,7 +54,6 @@ src/din/worldclock.py
 src/din/ui/editor.blp
 src/din/ui/preferences.blp
 src/din/ui/print-dialog.blp
-src/din/ui/shortcuts-dialog.blp
 src/din/ui/task-dialog.blp
 src/din/ui/window.blp
 data/io.github.taara_apps.Din.desktop.in
@@ -65,3 +64,5 @@ src/din/widgets/freetimes.py
 src/din/widgets/gotodate.py
 src/din/widgets/countdowns.py
 src/din/widgets/templates.py
+src/din/widgets/pickers.py
+src/din/widgets/shortcuts.py

@@ -17,12 +17,12 @@ from ..i18n import N_, _
 from ..printing import PrintOptions, Printout
 from ..resources import RESOURCE_BASE
 
-SHOW = [("both", N_("Calendar and agenda")), ("calendar", N_("Calendar")), ("agenda", N_("Agenda"))]
+SHOW = [("both", N_("Both")), ("calendar", N_("Calendar")), ("agenda", N_("Agenda"))]
 POSITIONS = [
-    ("left", N_("Left of the agenda")),
-    ("right", N_("Right of the agenda")),
-    ("top", N_("Above the agenda")),
-    ("bottom", N_("Below the agenda")),
+    ("left", N_("Left")),
+    ("right", N_("Right")),
+    ("top", N_("Top")),
+    ("bottom", N_("Bottom")),
 ]
 PERIODS = [("day", N_("Day")), ("week", N_("Week")), ("month", N_("Month"))]
 ORIENTATIONS = [(False, N_("Portrait")), (True, N_("Landscape"))]

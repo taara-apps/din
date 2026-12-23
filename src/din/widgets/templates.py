@@ -16,7 +16,8 @@ from ..model.models import DEFAULT_COLOR, Event
 from ..model.templates import Template, Templates
 from .dialogs import FormDialog, add_row, menu_item, menu_style
 from .draw import fmt_length, fmt_time, fmt_time_range
-from .editor import REMINDER_CHOICES, CalendarChoice, TimeButton, fmt_date, reminder_label
+from .editor import REMINDER_CHOICES, CalendarChoice, reminder_label
+from .pickers import TimeButton, fmt_date
 from .style import event_dot
 
 LENGTHS = [15, 30, 45, 60, 90, 120, 180, 240, 480]
@@ -292,7 +293,10 @@ class Suggestions(Gtk.Box):
     __gtype_name__ = "DinSuggestions"
 
     def __init__(self, **kwargs):
-        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8, visible=False, **kwargs)
+        super().__init__(**kwargs)
+        self.set_orientation(Gtk.Orientation.VERTICAL)  # not above: a template ignores those
+        self.set_spacing(8)
+        self.set_visible(False)
         self._shown: list = []
         self.on_pick: Callable[[Template], None] = lambda _template: None
 
