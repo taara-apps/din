@@ -14,7 +14,7 @@ Setting how an event repeats, in plain words. A subpage of the event FormDialog 
 - A plain sentence under the rows says what will happen: "Every Tuesday and Thursday", "Every 2 months on the second Tuesday, 6 times".
 - The FormDialog's Repeat row shows the same sentence.
 - Stored as a standard iCalendar RRULE, so it works with every other calendar app.
-- Editing a repeating event asks once whether the change is for This Event or All Events.
+- Editing a repeating event asks once whether the change is for this event, this and the following events, or all events (see AlertDialog).
 - No custom rules beyond what these rows can express. Anything else imported from another app is kept and shown read-only as its sentence.
 
 ## The consumer provides

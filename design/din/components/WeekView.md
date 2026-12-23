@@ -6,7 +6,7 @@ Din's week view: one column per day, events placed by time. A custom widget that
 
 - Day headings across the top: short weekday in small muted bold, date number large. Today's number is in the accent text colour.
 - An all-day strip under the headings for events without a time; multi-day events span their columns.
-- Hours down the left in muted tabular figures, following the system's 12 or 24-hour setting. One hour is 44px tall.
+- Hours down the left in muted tabular figures, following the system's 12 or 24-hour setting, or the Time Format chosen in Preferences. One hour is 44px tall.
 - Events are blocks with a 3px bar in their calendar's colour, the title and (when there is room) the time, in the `label` colour on the neutral fill. Overlapping events share the column side by side.
 - A thin red line marks the current time, on today only.
 

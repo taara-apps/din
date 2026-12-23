@@ -5,7 +5,7 @@ The app's settings window, opened from the primary menu. Widget: `AdwPreferences
 ## Rules
 
 - Open it from "Preferences" in the primary menu and with Ctrl+,.
-- One page when there are fewer than about 15 settings. More: split into pages with icons (General, Library, Playback), which become a view switcher automatically.
+- One page when there are fewer than about 15 settings. More: split into pages with icons (General, Library, Playback), which become a view switcher automatically. A view switcher has no room for more than about five pages: use a sidebar of pages with search, as Din does.
 - Every setting takes effect immediately. No Apply or Save buttons.
 - Groups are titled in header capitalisation. Rows follow BoxedList.
 - Store settings in GSettings, so `gsettings` and backups work.

@@ -21,6 +21,7 @@ The component cards show each part, grouped as Structure (AppWindow, HeaderBar, 
 | --- | --- | --- |
 | App settings | Primary menu → Preferences (Ctrl+,) | AdwPreferencesDialog |
 | Keyboard shortcuts | Primary menu → Keyboard Shortcuts (Ctrl+?) | AdwShortcutsDialog |
+| Help | Primary menu → Help (F1), when the app has a guide | Opens the guide on the app's website with GtkUriLauncher |
 | Donate | About *App* → Donate to Taara (under Report an Issue) | A row added to AdwAboutDialog's main page, opens `https://ko-fi.com/taaraapps` with GtkUriLauncher |
 | About and credits | Primary menu → About *App* (last item) | AdwAboutDialog |
 | Primary menu | Rightmost button of the content header bar | GtkMenuButton, `primary` |
@@ -64,6 +65,7 @@ The component cards show each part, grouped as Structure (AppWindow, HeaderBar, 
 | Ctrl+F | Search |
 | Ctrl+, | Preferences |
 | Ctrl+? | Keyboard Shortcuts |
+| F1 | Help, when the app has a guide |
 | Ctrl+W | Close the window |
 | Ctrl+Q | Quit |
 | F9 | Show or hide the sidebar |
@@ -82,7 +84,7 @@ The component cards show each part, grouped as Structure (AppWindow, HeaderBar, 
 
 ## What never changes
 
-- No custom title bars, window colours, fonts or accent colours. Taara apps look like GNOME first.
+- No custom title bars. Window colours, fonts and accent colours come from libadwaita or, in an app that wears it, the Taara UI kit; never from the app itself.
 - One `suggested-action` button visible at a time.
 - Every switch between views, sections or filters is a round toggle group.
 - Undo instead of "Are you sure?" whenever the action can be undone.

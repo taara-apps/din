@@ -31,7 +31,7 @@ Din's colours are the icon's: Purple 3 `#9141ac` with its Purple 5 base `#613583
 
 ### Inside the app
 
-Din wears the Taara UI kit: its colours (a night accent, `#241f31` on light and `#deddda` on dark), its font (Lexend, bundled) and its round controls. It therefore doesn't follow the system's accent colour or interface font. It does follow the system's light or dark style, high contrast, text size, reduced animation, 12 or 24-hour clock and first day of the week. Each calendar uses its own colour, shown as a bar, dot or check, never as an event's whole background.
+Din wears the Taara UI kit: its colours (a night accent, `#241f31` on light and `#deddda` on dark), its font (Lexend, bundled) and its round controls. It therefore doesn't follow the system's accent colour or interface font. It does follow the system's light or dark style, high contrast, text size, reduced animation, and, unless the person chooses otherwise in Preferences, the 12 or 24-hour clock and first day of the week. Each calendar uses its own colour, shown as a bar, dot or check, never as an event's whole background.
 
 - `src/din/taara.css` and `taara-dark.css` are the kit's files, kept as generated. `style.css` is Din's part, and sets the kit's type sizes in points so that they follow the system's text size. `style-hc.css` is for high contrast.
 - The custom-drawn views read their colours and fonts from the same CSS (the `.draw-*` classes; `Theme` in `widgets/draw.py`). No colour is written in Python.
@@ -58,6 +58,7 @@ Din uses the shared components plus eight of its own (the Din group).
 | Week view | WeekView |
 | Agenda view | AgendaView |
 | Clicking an event | EventPopover |
+| Quick Add | A popover on New Event: an entry (`widgets/quickentry.py`), what it will add, Edit Details… and Add. Each phrase Din understood gets a dotted underline; the date, time, repeat and place also a soft highlight |
 | New and edit event | FormDialog, with DateTimePicker and RepeatEditor |
 | Reminders | Reminder |
 | Search events | Search |
@@ -87,6 +88,7 @@ The shared shortcuts in Layout and Components apply. Din adds:
 | Enter | Open the selected event, or create one on the selected day |
 | Delete | Move the selected event to trash, with Undo |
 | F9 | Show or hide the sidebar |
+| F1 | Help: the guide on Din's website |
 
 ## How data is stored
 
@@ -105,9 +107,9 @@ The shared shortcuts in Layout and Components apply. Din adds:
 
 Check every Din release against this before it ships:
 
-- Built only from libadwaita and GTK widgets as the component cards name; custom drawing only in the month and week grids, using libadwaita's named colours.
+- Built only from libadwaita and GTK widgets as the component cards name; custom drawing only in the calendar views, the small month and Quick Add's marks, using colours from the CSS.
 - Works from 360 × 294 up, using the DinLayout breakpoints.
-- First day of the week, date formats and 12 or 24-hour time follow the system's settings.
+- First day of the week, date formats and 12 or 24-hour time follow the system's settings, unless chosen in Preferences.
 - Time zones: events show in the system time zone and keep their own zone in the file.
 - Every action reachable by keyboard; every shortcut listed in the ShortcutsDialog; every icon-only button has a tooltip.
 - Every event in the month and week grids has an accessible name with title, day, time and calendar.
