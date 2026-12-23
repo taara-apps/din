@@ -8,7 +8,7 @@ Taara (तारा) is Hindi for "star". Each app in the family is one star: sm
 
 ## Principles
 
-**GNOME first.** Every app follows the GNOME Human Interface Guidelines and uses libadwaita as it comes. The brand never overrides the user's accent colour, fonts or dark style preference.
+**GNOME first.** Every app follows the GNOME Human Interface Guidelines and is built from libadwaita's widgets. A Taara app that wears the Taara UI kit (`taara.css`; Din does) brings its own accent colour, font and round controls, and doesn't follow the system's. An app without the kit uses libadwaita as it comes. Either way the app follows the system's light or dark style, high contrast, text size and reduced animation.
 
 **One job per app.** An app does one thing completely. If a feature needs a paragraph to explain, it probably belongs in another app.
 
@@ -44,7 +44,7 @@ Everything else is a semantic role (`bg-window`, `bg-view`, `label`, `label-seco
 
 ### Inside a libadwaita app
 
-Don't hardcode these hex values in an app. Use libadwaita's named colours and CSS variables (`var(--accent-bg-color)`, `var(--window-bg-color)` and friends) so the app follows the user's accent and dark style. The only brand colours that reach the app are in its AppStream metadata, which GNOME Software and Flathub use for the app's banner:
+Don't hardcode these hex values in an app. Use CSS variables (`var(--accent-bg-color)`, `var(--window-bg-color)` and friends), so the app follows the user's dark style and, without the Taara UI kit, their accent colour. The kit sets the same variables to its own values in `taara.css` and `taara-dark.css`; leave those files as generated. Beyond the kit, the only brand colours that reach the app are in its AppStream metadata, which GNOME Software and Flathub use for the app's banner:
 
 ```xml
 <branding>
@@ -57,7 +57,7 @@ Don't hardcode these hex values in an app. Use libadwaita's named colours and CS
 
 The type family is **Adwaita Sans**, GNOME's interface font since GNOME 48, which is based on Inter. On the website, load Inter as the fallback so pages match the desktop. Code uses **Adwaita Mono** (based on Iosevka) with JetBrains Mono as the web fallback.
 
-The Interface styles mirror libadwaita's style classes (`.title-1` to `.title-4`, `.heading`, `.body`, `.caption-heading`, `.caption`). In apps, apply the style class, not a size. `display` is for the website hero and banners only.
+The Interface styles mirror libadwaita's style classes (`.title-1` to `.title-4`, `.heading`, `.body`, `.caption-heading`, `.caption`). Apps with the Taara UI kit use its font, **Lexend**, bundled with the app. In apps, apply the style class, not a size. `display` is for the website hero and banners only.
 
 ## Spacing and shape
 

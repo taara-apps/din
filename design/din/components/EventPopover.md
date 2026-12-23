@@ -11,7 +11,7 @@ What appears when you click an event: the details at a glance, with Edit. Widget
 ## Rules
 
 - Read-only. Changes happen in the event FormDialog opened by Edit… or Enter.
-- Delete moves the event to trash with an Undo toast. For a repeating event, a small AlertDialog asks "Delete Only This Event?" with This Event and All Events.
+- Delete moves the event to trash with an Undo toast. For a repeating event, a small AlertDialog asks "Delete Only This Event?" with this event, this and the following events, or all events (see AlertDialog).
 - Escape or clicking elsewhere closes it. It never covers the event it points at.
 - Links and addresses in the location and notes can be clicked.
 

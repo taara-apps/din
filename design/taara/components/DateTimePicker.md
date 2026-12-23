@@ -5,7 +5,7 @@ Choosing a date and time inside the event form. Widgets: an `AdwActionRow` (or a
 ## Rules
 
 - The row shows the value in the locale's format ("Tue 10 Nov, 12:30" or "Tue, Nov 10, 12:30 PM"); the popover edits it.
-- Hours follow the system's 12 or 24-hour setting; with 12-hour time a round toggle group adds AM and PM.
+- Hours follow the system's 12 or 24-hour setting, or the Time Format chosen in Preferences; with 12-hour time a round toggle group adds AM and PM.
 - Minutes step by 5 with the arrows but accept any value typed.
 - Changing Starts moves Ends by the same amount, keeping the duration. Ends can never be before Starts; the form shows why in the row's subtitle.
 - All Day hides the time fields.

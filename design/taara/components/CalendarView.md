@@ -20,7 +20,7 @@ Hours down the left in muted tabular figures, one column per day, events as bloc
 
 ## Rules
 
-- Draw it with GTK widgets and the theme's named colours (`var(--accent-bg-color)`, `var(--border-color)`, the window and view backgrounds), so it follows light, dark and the user's accent.
+- Draw it with GTK widgets and the theme's named colours (`var(--accent-bg-color)`, `var(--border-color)`, the window and view backgrounds), so it follows light, dark and the app's accent (the user's, or the Taara UI kit's).
 - Calendar colours come from the person's calendars, never from Taara.
 - Keyboard: arrow keys move the selected day, Page Up and Page Down change month, T jumps to today.
 - Below 550sp, the month view shows dots instead of chips and lists the selected day's events underneath.

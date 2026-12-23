@@ -21,7 +21,7 @@ Each component card ends with a Tokens line listing exactly the tokens it uses.
 
 ## Semantic roles and libadwaita
 
-Inside apps, libadwaita owns these values and follows the user's dark style and accent colour. Each semantic role maps to a libadwaita CSS variable. Custom-drawn widgets (CalendarView, WeekView, SketchCanvas, NoteBlocks) use the libadwaita variable on the right, never a hex value.
+Inside apps, libadwaita owns these values and follows the user's dark style and accent colour. An app that wears the Taara UI kit gets the kit's values instead, through the same variables, so the table holds for both. Each semantic role maps to a libadwaita CSS variable. Custom-drawn widgets (CalendarView, WeekView, SketchCanvas, NoteBlocks) use the libadwaita variable on the right, never a hex value.
 
 | Taara role | libadwaita in apps |
 | --- | --- |

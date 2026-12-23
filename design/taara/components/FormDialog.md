@@ -14,7 +14,7 @@ Creating or editing one thing, like an event in Din or a playlist in Raag. Widge
 
 - The commit button is disabled until the form is valid (a title for an event). Explain why with the row's subtitle, not a pop-up.
 - Escape or Cancel closes without saving; if something was typed, ask with an AlertDialog ("Discard Event?").
-- Dates and times follow the system locale and 12/24-hour setting. Never a fixed format.
+- Dates and times follow the system locale and 12/24-hour setting, or the format chosen in the app's Preferences. Never a fixed format.
 - On narrow windows the dialog becomes a bottom sheet automatically; design for 360px wide.
 
 ## The consumer provides
