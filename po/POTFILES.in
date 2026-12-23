@@ -31,6 +31,7 @@ src/din/widgets/agenda.py
 src/din/widgets/calendars.py
 src/din/widgets/canvas.py
 src/din/widgets/dialogs.py
+src/din/widgets/deleted.py
 src/din/widgets/dock.py
 src/din/widgets/draw.py
 src/din/widgets/editor.py

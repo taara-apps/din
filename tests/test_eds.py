@@ -16,17 +16,19 @@ if not os.environ.get("DIN_EDS_TEST"):
 from gi.repository import GLib
 
 from din.model.eds import SHARED_PREFIX, Backend, LocalCalendar
-from din.model.models import Event, Freq, Scope
+from din.model.models import Event, Freq, Scope, Task
 
 RANGE = (datetime(2026, 9, 1), datetime(2026, 12, 1))
 
 
-def pump(backend, until, timeout=10.0):
+def pump(backend, until, timeout=6.0):
     """Run the main loop until until() is true (view updates are async)."""
     deadline = GLib.get_monotonic_time() + int(timeout * 1e6)
     ctx = GLib.MainContext.default()
+    wake = GLib.timeout_add(50, lambda: True)  # iteration() must not wait for an event forever
     while not until() and GLib.get_monotonic_time() < deadline:
         ctx.iteration(True)
+    GLib.source_remove(wake)
     assert until(), "timed out waiting for the calendar service"
 
 
@@ -339,6 +341,187 @@ def test_delete_one_occurrence_then_undo(backend, cal):
     pump(backend, lambda: len(occs(backend, cal)) == 9)
     backend.restore(snap)
     pump(backend, lambda: len(occs(backend, cal)) == 10)
+
+
+def deleted(backend, occ, scope):
+    """Delete occ as the window does: kept first."""
+    kept = backend.plan_keep(occ, scope)()
+    backend.remove(occ, scope)
+    return kept
+
+
+def undelete(backend, entry, calendar_uid=None):
+    op, snapshots = backend.plan_undelete(entry, calendar_uid or entry.calendar)
+    op()
+    return snapshots
+
+
+def days(backend, cal):
+    return [(o.start.day, o.event.title) for o in occs(backend, cal)]
+
+
+def test_undo_right_after_a_change_can_be_redone(backend, cal):
+    """Before the calendar reported the change: what counts is what's stored."""
+    [occ, *_rest] = standup(backend, cal)
+    snap = backend.snapshot(cal.uid, occ.event.uid)
+    backend.remove(occ, Scope.ALL)
+    [before] = backend.plan_restore_all([snap])()  # undo; nothing was shown in between
+    assert before == (cal.uid, occ.event.uid, [])
+    pump(backend, lambda: len(occs(backend, cal)) == 10)
+    [after] = backend.plan_restore_all([before])()  # redo
+    settle(backend, lambda: not occs(backend, cal))
+    assert occs(backend, cal) == [] and after[2]
+
+
+def test_restore_a_whole_series_with_its_changed_occurrence(backend, cal):
+    series = standup(backend, cal)
+    backend.save(
+        series[2],
+        series[2].event.clone(title="Standup, long", start=series[2].start, end=series[2].end),
+        Scope.THIS,
+    )
+    pump(backend, lambda: occs(backend, cal, "Standup, long"))
+    before = days(backend, cal)
+    entry = deleted(backend, occs(backend, cal)[4], Scope.ALL)
+    pump(backend, lambda: not occs(backend, cal))
+    snapshots = undelete(backend, entry)
+    pump(backend, lambda: len(occs(backend, cal)) == 10)
+    assert days(backend, cal) == before
+    with pytest.raises(FileExistsError):  # it's there: never over it
+        backend.plan_undelete(entry, cal.uid)
+    backend.restore(snapshots[0])  # undoing the restore
+    pump(backend, lambda: not occs(backend, cal))
+
+
+@pytest.mark.parametrize("changed", [False, True])
+def test_restore_this_occurrence_keeps_later_changes(backend, cal, changed):
+    series = standup(backend, cal)
+    if changed:
+        one = series[1].event.clone(title="Standup, short", start=series[1].start, end=series[1].end)
+        backend.save(series[1], one, Scope.THIS)
+        pump(backend, lambda: occs(backend, cal, "Standup, short"))
+    entry = deleted(backend, occs(backend, cal)[1], Scope.THIS)
+    pump(backend, lambda: len(occs(backend, cal)) == 9)
+    now = occs(backend, cal)[3]  # the series is renamed after that
+    backend.save(now, backend.series(now).clone(title="Standup!", start=now.start, end=now.end), Scope.ALL)
+    pump(backend, lambda: len(occs(backend, cal, "Standup!")) == 9)
+    [snapshot] = undelete(backend, entry)
+    want = [
+        (21, "Standup!"),
+        (23, "Standup, short" if changed else "Standup!"),
+        (25, "Standup!"),
+    ]
+    pump(backend, lambda: len(occs(backend, cal)) == 10 and days(backend, cal)[:3] == want)
+    assert len({o.event.uid for o in occs(backend, cal)}) == 1  # still one series
+    backend.restore(snapshot)
+    pump(backend, lambda: len(occs(backend, cal)) == 9)
+
+
+def test_restore_an_occurrence_whose_series_is_gone(backend, cal):
+    series = standup(backend, cal)
+    entry = deleted(backend, series[1], Scope.THIS)
+    pump(backend, lambda: len(occs(backend, cal)) == 9)
+    backend.remove(occs(backend, cal)[0], Scope.ALL)
+    pump(backend, lambda: not occs(backend, cal))
+    undelete(backend, entry)
+    pump(backend, lambda: occs(backend, cal))
+    [one] = occs(backend, cal)
+    assert (one.start, one.end) == (datetime(2026, 9, 23, 9), datetime(2026, 9, 23, 9, 30))
+    assert not one.event.is_recurring and one.event.uid != entry.uid
+
+
+def test_restore_an_occurrence_the_rule_has_no_place_for(backend, cal):
+    """The series moved to other days since: it comes back on its own."""
+    series = standup(backend, cal)
+    entry = deleted(backend, series[1], Scope.THIS)
+    pump(backend, lambda: len(occs(backend, cal)) == 9)
+    first = occs(backend, cal)[0]
+    edited = backend.series(first).clone(
+        byday=[(1, 0)], start=first.start + timedelta(days=1), end=first.end + timedelta(days=1)
+    )
+    backend.save(first, edited, Scope.ALL)
+    pump(backend, lambda: all(o.start.weekday() == 1 for o in occs(backend, cal)))
+    n = len(occs(backend, cal))
+    undelete(backend, entry)
+    pump(backend, lambda: len(occs(backend, cal)) == n + 1)
+    assert datetime(2026, 9, 23, 9) in [o.start for o in occs(backend, cal)]
+
+
+def test_restore_this_and_following(backend, cal):
+    series = standup(backend, cal)
+    late = series[6].event.clone(title="Standup, late", start=series[6].start, end=series[6].end)
+    backend.save(series[6], late, Scope.THIS)
+    pump(backend, lambda: occs(backend, cal, "Standup, late"))
+    before = days(backend, cal)
+    entry = deleted(backend, occs(backend, cal)[4], Scope.FUTURE)
+    pump(backend, lambda: len(occs(backend, cal)) == 4)
+    [snapshot] = undelete(backend, entry)
+    pump(backend, lambda: len(occs(backend, cal)) == 10)
+    assert days(backend, cal) == before
+    backend.restore(snapshot)
+    pump(backend, lambda: len(occs(backend, cal)) == 4)
+
+
+def test_following_from_a_changed_occurrence_keeps_the_rule(backend, cal):
+    series = standup(backend, cal)
+    moved = series[4].event.clone(
+        title="Moved", start=series[4].start + timedelta(hours=5), end=series[4].end + timedelta(hours=5)
+    )
+    backend.save(series[4], moved, Scope.THIS)
+    pump(backend, lambda: occs(backend, cal, "Moved"))
+    before = days(backend, cal)
+    times = [o.start for o in occs(backend, cal)]
+    entry = deleted(backend, occs(backend, cal, "Moved")[0], Scope.FUTURE)
+    pump(backend, lambda: len(occs(backend, cal)) == 4)
+    undelete(backend, entry)
+    pump(backend, lambda: len(occs(backend, cal)) == 10)
+    assert days(backend, cal) == before and [o.start for o in occs(backend, cal)] == times
+
+
+def test_restore_in_another_calendar_with_its_own_time_zone(backend, cal, kind):
+    text = """BEGIN:VCALENDAR\r
+VERSION:2.0\r
+BEGIN:VTIMEZONE\r
+TZID:Office Time\r
+BEGIN:STANDARD\r
+DTSTART:19700101T000000\r
+TZOFFSETFROM:+0300\r
+TZOFFSETTO:+0300\r
+END:STANDARD\r
+END:VTIMEZONE\r
+BEGIN:VEVENT\r
+UID:office\r
+SUMMARY:Office\r
+X-KEEP:me\r
+DTSTART;TZID=Office Time:20260924T120000\r
+DTEND;TZID=Office Time:20260924T130000\r
+END:VEVENT\r
+END:VCALENDAR\r
+"""
+    backend.import_text(cal.uid, text)
+    pump(backend, lambda: occs(backend, cal))
+    [occ] = occs(backend, cal)
+    entry = deleted(backend, occ, Scope.ALL)
+    other = new_calendar(backend, kind, "Other", "#e01b24")
+    undelete(backend, entry, other.uid)
+    pump(backend, lambda: occs(backend, other))
+    [back] = occs(backend, other)
+    assert back.start == occ.start
+    assert "X-KEEP:me" in back.event.raw.as_ical_string()
+
+
+def test_restore_a_task(backend):
+    tasks = backend.connect_calendar_sync(backend.add_local_calendar("Errands", "#3a944a", kind="tasks"))
+    uid = backend.plan_create_task(tasks.uid, Task("Buy milk", due=date(2026, 9, 24)))()
+    find = lambda: [t for t in backend.tasks() if t.uid == uid]  # noqa: E731
+    pump(backend, find)
+    [task] = find()
+    entry = backend.plan_keep_task(task)()
+    backend.plan_remove_task(task)()
+    pump(backend, lambda: not find())
+    undelete(backend, entry)
+    pump(backend, find)
+    assert (find()[0].title, find()[0].due) == ("Buy milk", date(2026, 9, 24))
 
 
 def test_move_to_other_calendar(backend, cal, kind):

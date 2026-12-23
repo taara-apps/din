@@ -670,6 +670,50 @@ def move_recurrence_ids(
     return True
 
 
+def with_occurrence(series: I.Component, rid: I.Time, resolve: Resolver) -> I.Component | None:
+    """The series with its deleted occurrence rid back, or None if it has no place for it
+    any more: it isn't deleted, or the rule has changed since."""
+    key, series = time_key(rid), series.clone()
+    found = False
+    for prop in properties(series, I.PropertyKind.EXDATE_PROPERTY):
+        t = prop.get_exdate()
+        if not t.is_date():
+            t = t.clone()
+            t.set_timezone(_zone_of(prop, t, resolve))
+        if t.is_date() == rid.is_date() and time_key(t) == key:
+            series.remove_property(prop)
+            found = True
+    if not found:
+        return None
+    day = to_local(rid)
+    around = instances(series, day - timedelta(days=1), day + timedelta(days=2), resolve)
+    return series if any(inst[3] == key for inst in around) else None
+
+
+def read_kept(text: str) -> tuple[list[I.Component], list[I.Timezone], Resolver]:
+    """Events or tasks from text made by calendar_text(), the series first; the time zones
+    that come with them; and what finds a zone by its name. Raises ValueError."""
+    try:
+        root = I.Component.new_from_string(text)
+    except TypeError:  # libical couldn't parse it
+        root = None
+    kinds = (I.ComponentKind.VEVENT_COMPONENT, I.ComponentKind.VTODO_COMPONENT)
+    comps = [c.clone() for c in children(root) if c.isa() in kinds] if root else []
+    if not comps:
+        raise ValueError("Nothing to restore")
+    zones = {}
+    for vtz in children(root, I.ComponentKind.VTIMEZONE_COMPONENT):
+        zone = I.Timezone.new()
+        if zone.set_component(vtz.clone()):
+            zones[plain_tzid(zone.get_tzid())] = zone
+    comps.sort(key=lambda comp: not comp.get_recurrenceid().is_null_time())
+
+    def resolve(tzid: str | None) -> I.Timezone | None:
+        return zones.get(plain_tzid(tzid)) or builtin_zone(plain_tzid(tzid))
+
+    return comps, list(zones.values()), resolve
+
+
 def split_series(comp: I.Component, rid: I.Time, master: I.Component, resolve: Resolver) -> I.Component:
     """The series that begins at the occurrence rid of master, described by comp ("this and
     following"), as an event of its own. master still has to end before rid."""

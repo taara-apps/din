@@ -33,7 +33,7 @@ Everyday things:
 - [x] Your own reminder time
 - [x] Tentative events have their own look
 - [x] Recent searches
-- [ ] Recently Deleted, for 30 days
+- [x] Recently Deleted, for 30 days
 - [x] Copy My Free Times
 - [ ] Countdowns
 - [ ] Templates, also while typing

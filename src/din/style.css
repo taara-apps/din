@@ -329,3 +329,6 @@ row.lifted > * { opacity: 0.35; }
   background-color: alpha(var(--view-bg-color), 0.94);
   color: var(--accent-color);
 }
+
+/* A button that removes for good: the kit's quiet button with red text. */
+button.destructive { color: var(--destructive-color); }

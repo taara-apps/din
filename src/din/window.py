@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta
 
@@ -18,7 +18,7 @@ from .i18n import N_, _, ngettext, pgettext
 from .layout import Change, align_starts, same_length, space_evenly
 from .model import ical, repeat
 from .model.dates import date_format, fmt_day, month_first
-from .model.eds import Backend, Calendar
+from .model.eds import Backend, Calendar, LocalCalendar
 from .model.history import History
 from .model.meetings import find_meeting
 from .model.models import (
@@ -36,6 +36,7 @@ from .model.models import (
 )
 from .model.quickadd import QuickEvent
 from .model.quickadd import parse as quick_parse
+from .model.trash import TASK, Deleted, Trash
 from .resources import RESOURCE_BASE
 from .weather import WeatherService
 from .widgets.agenda import AgendaView
@@ -48,6 +49,7 @@ from .widgets.calendars import (
     grouped_calendars,
     new_calendar_dialog,
 )
+from .widgets.deleted import DeletedDialog
 from .widgets.dialogs import FormDialog, add_row, menu_item, menu_style, popup_at, popup_menu, rectangle
 from .widgets.dock import Dock
 from .widgets.draw import (
@@ -267,6 +269,9 @@ class Window(Adw.ApplicationWindow):
         self.selection: list[Occurrence] = []
         self.clipboard: list[tuple[Event, timedelta]] = []  # events and offsets from the first
         self.history = History()
+        self.trash = Trash(backend.local.root)
+        self._deleted_dialog: DeletedDialog | None = None
+        self._cut: tuple[str, ...] = ()  # what the clipboard took out, as entries of the trash
         self._visible_range = None
         self._select_after_refresh: set | None = None
         self._searched = ""  # the search on screen, if it found something
@@ -490,6 +495,7 @@ class Window(Adw.ApplicationWindow):
             "redo": self.redo,
             "print": self.print_checklist,
             "free-times": self.show_free_times,
+            "recently-deleted": self.show_deleted,
             "close": self.close,
             "refresh": self.refresh_calendars,
             "show-all-calendars": lambda: self._show_calendars(lambda _cal: True),
@@ -1527,6 +1533,8 @@ class Window(Adw.ApplicationWindow):
         drops: list[Drop] = (),
         on_failure=None,
         calendars: list[str] = (),
+        keeps: list[Callable[[], Deleted]] = (),
+        toggles: Collection[str] = (),
     ) -> None:
         """Run backend operations off the UI thread, in order; record undo on success.
 
@@ -1534,16 +1542,37 @@ class Window(Adw.ApplicationWindow):
         undo, or a function of the ops' results. failure: the toast if it fails,
         and on_failure is called then. drops: dragged events shown in place until
         this write is saved. calendars: the ones changed, when there are several ops,
-        so each file is written once.
+        so each file is written once. keeps: one for each op, if they delete: what to
+        keep in Recently Deleted (see Backend.plan_keep). toggles: the entries there that
+        this change brings back.
         """
         batch = self.backend.batch(calendars)
 
+        kept: list[Deleted] = []
+        gone: list[Deleted] = []  # kept, and really deleted
+
         def run_all():
+            if keeps:  # before anything is deleted
+                kept.extend(keep() for keep in keeps)
+                self.trash.add(kept)
+                self.trash.save()
+            results = []
             with batch:
-                return [op() for op in ops]
+                for i, op in enumerate(ops):
+                    results.append(op())
+                    gone.extend(kept[i : i + 1])
+            return results
 
         def done(results, error):
             if error is not None:
+                if kept:  # one of Din's own files changes as a whole, or not at all
+                    left = [
+                        e
+                        for e in kept
+                        if e not in gone or isinstance(self.backend.calendar(e.calendar), LocalCalendar)
+                    ]
+                    self.trash.drop({e.id for e in left})
+                    self._save_trash()
                 print(f"Din: {label} failed: {error.message}", file=sys.stderr)
                 self.toast(failure or _("Couldn’t save the change"))
                 if on_failure:
@@ -1553,7 +1582,10 @@ class Window(Adw.ApplicationWindow):
                 return
             self._saved_drops(drops)
             snaps = snapshots(results) if callable(snapshots) else snapshots
-            self.history.record(label, snaps)
+            if toggles:
+                self.trash.toggle(toggles)
+                self._save_trash()
+            self.history.record(label, snaps, [*(e.id for e in kept), *toggles])
             if on_success:
                 on_success(results)
             self._update_actions()
@@ -1768,9 +1800,16 @@ class Window(Adw.ApplicationWindow):
         )
         self._edit_new(draft)
 
-    def _add(self, events: list[Event], label: str, drops: list[Drop] = (), done: str | None = None) -> None:
+    def _add(
+        self,
+        events: list[Event],
+        label: str,
+        drops: list[Drop] = (),
+        done: str | None = None,
+        toggles: Collection[str] = (),
+    ) -> None:
         """Create events; select them once they appear. drops: one per event, if dragged.
-        done: the toast."""
+        done: the toast. toggles: see _write."""
         for ev in events:
             cal = self.backend.calendar(ev.calendar)
             if cal is None or cal.readonly:
@@ -1796,6 +1835,7 @@ class Window(Adw.ApplicationWindow):
             failure=ngettext("Couldn’t add the event", "Couldn’t add the events", len(events)),
             drops=drops,
             calendars=[ev.calendar for ev in events],
+            toggles=toggles,
         )  # undo = remove them
 
     def _with_series_rule(self, occ: Occurrence, ev: Event) -> Event:
@@ -2136,6 +2176,7 @@ class Window(Adw.ApplicationWindow):
                 seen.add((o.event.calendar, o.event.uid))
                 snapshots.append(self.backend.snapshot(o.event.calendar, o.event.uid))
         ops = [self.backend.plan_remove(o, scope if o.is_instance else Scope.ALL) for o in occs]
+        keeps = [self.backend.plan_keep(o, scope if o.is_instance else Scope.ALL) for o in occs]
         n, title = len(occs), occs[0].event.title
         # One event is named; several are counted.
         if n == 1:
@@ -2155,13 +2196,20 @@ class Window(Adw.ApplicationWindow):
             ).format(n=n)
             failure = _("Couldn’t delete the events")
         self.selection = []
+
+        def removed(_results) -> None:
+            if cut:  # pasting them takes them out of Recently Deleted again
+                self._cut = tuple(self.history.undo[-1][2])
+            self.toast(done, undo=True)
+
         self._write(
             ops,
             label,
             snapshots,
-            lambda _r: self.toast(done, undo=True),
+            removed,
             failure=failure,
             calendars=[o.event.calendar for o in occs],
+            keeps=keeps,
         )
 
     def copy(self, announce: bool = True, occurrences_only: bool = False) -> None:
@@ -2171,7 +2219,7 @@ class Window(Adw.ApplicationWindow):
             return
         occs = sorted(self.selection, key=lambda o: o.start)
         first = occs[0].start
-        self.clipboard = []
+        self.clipboard, self._cut = [], ()
         for occ in occs:
             source = occ.event
             ev = source.clone(start=occ.start, end=occ.end)
@@ -2222,6 +2270,7 @@ class Window(Adw.ApplicationWindow):
             _("Paste “{title}”").format(title=events[0].title)
             if n == 1
             else ngettext("Paste {n} event", "Paste {n} events", n).format(n=n),
+            toggles=self.trash.active(self._cut),
         )
 
     def duplicate(self) -> None:
@@ -2443,7 +2492,88 @@ class Window(Adw.ApplicationWindow):
             [snapshot],
             lambda _r: self.toast(_("“{title}” deleted").format(title=task.title), undo=True),
             failure=_("Couldn’t delete “{title}”").format(title=task.title),
+            keeps=[self.backend.plan_keep_task(task)],
         )
+
+    # -- recently deleted ---------------------------------------------------------
+
+    def show_deleted(self) -> None:
+        self._deleted_dialog = DeletedDialog(self.trash.shown, self.restore_deleted, self._ask_empty_trash)
+        self._deleted_dialog.connect("closed", lambda _d: setattr(self, "_deleted_dialog", None))
+        self._deleted_dialog.present(self)
+
+    def _save_trash(self) -> None:
+        """Written in the background. The dialog shows what's there now."""
+
+        def saved(_result, error) -> None:
+            if error is not None:
+                print(f"Din: couldn’t save Recently Deleted: {error.message}", file=sys.stderr)
+
+        self.backend.run(self.trash.save, saved)
+        if self._deleted_dialog:
+            self._deleted_dialog.refresh()
+
+    def restore_deleted(self, entry: Deleted, title: str) -> None:
+        """Back where it was, or in the default calendar if that one was removed."""
+        cal, target = self.backend.calendar(entry.calendar), entry.calendar
+        if cal is None and not self.backend.starting:
+            target = self.default_task_list() if entry.kind == TASK else self.default_calendar()
+            cal = self.backend.calendar(target)
+        if cal is None or cal.readonly:
+            name = cal.name if cal else entry.calendar_name
+            self.toast(_("“{calendar}” can’t be changed right now").format(calendar=name))
+            return
+        try:
+            op, snapshots = self.backend.plan_undelete(entry, target)
+        except FileExistsError:  # an import or another program brought it back
+            self.trash.drop({entry.id})
+            self._save_trash()
+            self.toast(_("“{title}” is in “{calendar}” already").format(title=title, calendar=cal.name))
+            return
+        except ValueError:
+            self.toast(_("Couldn’t restore “{title}”").format(title=title))
+            return
+        if target == entry.calendar:
+            done = _("“{title}” restored").format(title=title)
+        else:
+            done = _("“{title}” restored to “{calendar}”").format(title=title, calendar=cal.name)
+        self._write(
+            [op],
+            _("Restore “{title}”").format(title=title),
+            snapshots,
+            lambda _r: self.toast(done, undo=True),
+            failure=_("Couldn’t restore “{title}”").format(title=title),
+            toggles=[entry.id],
+        )
+
+    def _ask_empty_trash(self) -> None:
+        entries = self.trash.shown()
+        n = len(entries)
+        dialog = Adw.AlertDialog(
+            heading=_("Delete All for Good?"),
+            body=ngettext(
+                "The {n} item in Recently Deleted can’t be restored afterwards.",
+                "The {n} items in Recently Deleted can’t be restored afterwards.",
+                n,
+            ).format(n=n),
+        )
+        dialog.add_response("cancel", _("_Cancel"))
+        dialog.add_response("delete", _("_Delete for Good"))
+        dialog.set_response_appearance("delete", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.set_close_response("cancel")
+
+        def answered(_dialog, response: str) -> None:
+            if response == "delete":
+                ids = {e.id for e in entries}
+                self.trash.drop(ids)
+                # Undo would still bring them back.
+                self.history.forget({(e.calendar, e.uid) for e in entries if not e.one}, ids)
+                self._dismiss_undo()
+                self._save_trash()
+                self._update_actions()
+
+        dialog.connect("response", answered)
+        dialog.present(self)
 
     # -- undo / redo --------------------------------------------------------------
 
@@ -2452,20 +2582,23 @@ class Window(Adw.ApplicationWindow):
         if not source:
             return
         self._dismiss_undo()
-        label, snapshots = source.pop()
-        current = [
-            self.backend.snapshot(cal, uid) for cal, uid, _texts in snapshots if self.backend.calendar(cal)
-        ]
-        target.append((label, current))
-        self.history.save()
-        self.backend.run(self.backend.plan_restore_all(snapshots), self._restored)
+        label, snapshots, deleted = source.pop()
+
+        def restored(before, error) -> None:
+            if error is not None:
+                print(f"Din: undo failed: {error.message}", file=sys.stderr)
+                self.toast(_("Couldn’t undo the change"))
+            else:
+                target.append((label, before, deleted))
+                if deleted:
+                    self.trash.toggle(deleted)
+                    self._save_trash()
+            self.history.save()
+            self._update_actions()
+
+        self.backend.run(self.backend.plan_restore_all(snapshots), restored)
         self.selection = []
         self._update_actions()
-
-    def _restored(self, _result, error) -> None:
-        if error is not None:
-            print(f"Din: undo failed: {error.message}", file=sys.stderr)
-            self.toast(_("Couldn’t undo the change"))
 
     def undo(self) -> None:
         self._swap(self.history.undo, self.history.redo)
@@ -2605,7 +2738,8 @@ class Window(Adw.ApplicationWindow):
             self._undo_toast = toast
             toast.set_button_label(_("_Undo"))
             toast.set_action_name("win.undo")
-        self.toasts.add_toast(toast)
+        # A dialog covers the window's own toasts.
+        (self._deleted_dialog or self).toasts.add_toast(toast)
 
     # -- printing -------------------------------------------------------------------
 

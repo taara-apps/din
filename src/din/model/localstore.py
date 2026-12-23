@@ -243,6 +243,11 @@ class FileClient:
             self._read_zones()
             self._changed = True
 
+    def get_objects_for_uid_sync(self, uid: str, _cancellable=None):
+        """An event or task as it's stored now, with its changed occurrences."""
+        with self.batch():
+            return True, [comp.clone() for comp in self._group(uid)]
+
     def create_object_sync(self, comp: I.Component, _flags=None, _cancellable=None):
         return True, self._create([comp])[0]
 

@@ -134,6 +134,7 @@
             <li><a href="#new-events">New Events</a></li>
             <li><a href="#changing-events">Changing Events</a></li>
             <li><a href="#repeating">Repeating Events</a></li>
+            <li><a href="#deleted">Recently Deleted</a></li>
             <li><a href="#reminders">Reminders</a></li>
             <li><a href="#places">Places and Weather</a></li>
             <li><a href="#tasks">Tasks</a></li>
@@ -247,7 +248,7 @@
                 <tr><td>Select several</td><td>Hold <kbd>Ctrl</kbd> and drag a box around them, or <kbd>Ctrl</kbd> or <kbd>Shift</kbd> and click. <kbd>Ctrl</kbd> <kbd>A</kbd> selects all you can see; <kbd>Esc</kbd> clears.</td></tr>
                 <tr><td>Line several up</td><td>With several selected, a bar offers <b>Align Start Times</b>, <b>Make Same Length</b> and <b>Space Evenly</b>.</td></tr>
                 <tr><td>Copy, cut and paste</td><td><kbd>Ctrl</kbd> <kbd>C</kbd> or <kbd>Ctrl</kbd> <kbd>X</kbd>, click a day or a time, then <kbd>Ctrl</kbd> <kbd>V</kbd>. Several events keep their spacing.</td></tr>
-                <tr><td>Delete</td><td><kbd>Delete</kbd>. A message offers <b>Undo</b>.</td></tr>
+                <tr><td>Delete</td><td><kbd>Delete</kbd>. A message offers <b>Undo</b>, and it stays in <a href="#deleted">Recently Deleted</a> for 30 days.</td></tr>
                 <tr><td>Undo and redo</td><td><kbd>Ctrl</kbd> <kbd>Z</kbd> and <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Z</kbd>: your last 50 changes, even after restarting.</td></tr>
               </tbody>
             </table>
@@ -273,6 +274,17 @@
             <li>forever, until a date, or a number of times.</li>
           </ul>
           <p>When you change, move or delete one occurrence, Din asks whether it’s for <b>this event</b>, <b>this and the following events</b>, or <b>all events</b>. Rules made in other apps that the editor can’t show are kept as they are.</p>
+        </section>
+
+        <section id="deleted">
+          <h2>Recently Deleted</h2>
+          <p>Events and tasks you delete or cut stay in <b>Recently Deleted…</b>, in the main menu, for 30 days. <b>Restore</b> puts one back where it was:</p>
+          <ul>
+            <li>One event of a repeating one goes back into its series, which keeps what you changed since. If the series has no place for it any more, it comes back on its own.</li>
+            <li>“This and the following events” come back as a repeating event of their own.</li>
+            <li>If the calendar was removed in the meantime, it goes to your default calendar.</li>
+          </ul>
+          <p>You can undo restoring too. <b>Delete All for Good…</b> empties the list; after that, not even <b>Undo</b> brings them back.</p>
         </section>
 
         <section id="reminders">
