@@ -31,7 +31,7 @@ menu primary_menu {
     }
 
     item {
-      label: _("_Print…");
+      label: _("Pr_int…");
       action: "win.print";
     }
   }
@@ -45,6 +45,11 @@ menu primary_menu {
     item {
       label: _("_Manage Calendars");
       action: "app.calendars";
+    }
+
+    item {
+      label: _("Check for _Updates…");
+      action: "app.check-updates";
     }
   }
 
@@ -74,7 +79,7 @@ template $DinWindow: Adw.ApplicationWindow {
   // days and the month shows dots with the day's events underneath (see Window._on_breakpoint), and
   // the views move to the bottom bar, as Taara's Layout guide has it (DinLayout says 400sp, but four
   // views and the header's buttons don't fit below 550sp); below 400sp Today leaves the header.
-  // Short and very narrow windows hide the bottom bar. Only the last matching breakpoint applies, so the combined
+  // Short and very narrow windows hide the bottom bar (Window._show_bottom_bar). Only the last matching breakpoint applies, so the combined
   // ones repeat the setters of the ones they combine.
   Adw.Breakpoint sidebar_breakpoint {
     condition ("max-width: 860sp")
@@ -90,7 +95,6 @@ template $DinWindow: Adw.ApplicationWindow {
 
     setters {
       split_view.collapsed: true;
-      calendar_bar.visible: false;
     }
   }
 
@@ -111,7 +115,6 @@ template $DinWindow: Adw.ApplicationWindow {
       split_view.collapsed: true;
       content_header.title-widget: blank_title;
       view_bar.reveal: true;
-      calendar_bar.visible: false;
     }
   }
 
@@ -124,7 +127,6 @@ template $DinWindow: Adw.ApplicationWindow {
       content_header.title-widget: blank_title;
       view_bar.reveal: true;
       today_button.visible: false;
-      calendar_bar.visible: false;
     }
   }
 
@@ -136,7 +138,6 @@ template $DinWindow: Adw.ApplicationWindow {
       content_header.title-widget: blank_title;
       view_bar.reveal: true;
       today_button.visible: false;
-      calendar_bar.visible: false;
     }
   }
 
@@ -151,7 +152,7 @@ template $DinWindow: Adw.ApplicationWindow {
           [start]
           Label {
             label: "Din";
-            margin-start: 8;
+            margin-start: 14; // in line with the month under it
 
             styles [
               "heading",

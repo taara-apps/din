@@ -121,13 +121,15 @@ class EventPopover(Gtk.Popover):
         footer = Gtk.Box(spacing=4)
         if on_delete is not None:
             trash = Gtk.Button(
-                icon_name="user-trash-symbolic", tooltip_text=_("Delete Event"), css_classes=["flat"]
+                icon_name="user-trash-symbolic",
+                tooltip_text=_("Delete Event"),
+                css_classes=["flat", "circular"],
             )
             trash.connect("clicked", lambda _b: (self.popdown(), on_delete()))
             footer.append(trash)
         if on_duplicate is not None:
             duplicate = Gtk.Button(
-                icon_name="edit-copy-symbolic", tooltip_text=_("Duplicate"), css_classes=["flat"]
+                icon_name="edit-copy-symbolic", tooltip_text=_("Duplicate"), css_classes=["flat", "circular"]
             )
             duplicate.connect("clicked", lambda _b: (self.popdown(), on_duplicate()))
             footer.append(duplicate)

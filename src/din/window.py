@@ -35,7 +35,7 @@ from .widgets.calendars import (
     new_calendar_dialog,
 )
 from .widgets.canvas import DragLayer
-from .widgets.dialogs import add_row, form_dialog, popup_at, rectangle
+from .widgets.dialogs import add_row, form_dialog, popup_at, popup_menu, rectangle
 from .widgets.dock import Dock
 from .widgets.draw import (
     Theme,
@@ -184,6 +184,7 @@ class Window(Adw.ApplicationWindow):
     progress_bar: Gtk.ProgressBar = Gtk.Template.Child()
     progress_stop: Gtk.Button = Gtk.Template.Child()
     narrow_breakpoint: Adw.Breakpoint = Gtk.Template.Child()
+    short_breakpoint: Adw.Breakpoint = Gtk.Template.Child()
     tiny_breakpoint: Adw.Breakpoint = Gtk.Template.Child()
     narrow_short_breakpoint: Adw.Breakpoint = Gtk.Template.Child()
     tiny_short_breakpoint: Adw.Breakpoint = Gtk.Template.Child()
@@ -401,7 +402,7 @@ class Window(Adw.ApplicationWindow):
         flags = GObject.BindingFlags.SYNC_CREATE | GObject.BindingFlags.BIDIRECTIONAL
         self.stack.bind_property("visible-child-name", self.view_toggles, "active-name", flags)
         self.stack.connect("notify::visible-child-name", self._on_view_changed)
-        self.calendar_bar.set_visible(config["footbar"])
+        self._show_bottom_bar()
         self._calendar_list_state: list[tuple] = []  # what the sidebar's calendars show
         self._lists_until = datetime.max  # when the sidebar lists go out of date
         self.dock = Dock(self, self.dock_box)
@@ -541,7 +542,7 @@ class Window(Adw.ApplicationWindow):
         weather.set_unit(self.config["temperature-unit"])
         self._fill_view_toggles()
         self._update_view_titles()
-        self.calendar_bar.set_visible(self.config["footbar"])
+        self._show_bottom_bar()
         self.refresh()
         self._refresh_lists()
         for name in ("day", "week"):
@@ -889,7 +890,7 @@ class Window(Adw.ApplicationWindow):
         menu, first, last = Gio.Menu(), Gio.Menu(), Gio.Menu()
         for label, action in (
             (_("_Edit Calendar…"), "win.edit-calendar"),
-            (_("_Export…"), "win.export-calendar"),
+            (_("E_xport…"), "win.export-calendar"),
         ):
             item = Gio.MenuItem.new(label, None)
             item.set_action_and_target_value(action, target)
@@ -900,10 +901,8 @@ class Window(Adw.ApplicationWindow):
             item.set_action_and_target_value("win.remove-calendar", target)
             last.append_item(item)
             menu.append_section(None, last)
-        popover = Gtk.PopoverMenu.new_from_model(menu)
-        popover.set_has_arrow(False)
         _ok, at = self.calendar_list.compute_point(row, Graphene.Point().init(x, y))
-        popup_at(popover, row, rectangle(at.x, at.y))
+        popup_menu(menu, row, at.x, at.y)
 
     def _on_calendar_list_key(self, _controller, keyval, _code, state) -> bool:
         """The Menu key or Shift+F10 on a calendar opens its menu, as a right-click does."""
@@ -936,6 +935,7 @@ class Window(Adw.ApplicationWindow):
         current = self.get_current_breakpoint()
         tiny = current in (self.tiny_breakpoint, self.tiny_short_breakpoint)
         narrow = tiny or current in (self.narrow_breakpoint, self.narrow_short_breakpoint)
+        self._show_bottom_bar()
         if tiny and self._opening:
             self.stack.set_visible_child_name("agenda")  # the best view on a very narrow window
         if narrow != self.narrow:
@@ -944,6 +944,19 @@ class Window(Adw.ApplicationWindow):
             self.views["month"].queue_draw()
             self.views["week"]._redraw()
             self.refresh()
+
+    def _show_bottom_bar(self) -> None:
+        """Unless it's turned off in Preferences, or a short or very narrow window has no
+        room for it. (Not breakpoint setters: those would forget the setting.)"""
+        no_room = (
+            self.short_breakpoint,
+            self.narrow_short_breakpoint,
+            self.tiny_breakpoint,
+            self.tiny_short_breakpoint,
+        )
+        shown = self.config["footbar"] and self.get_current_breakpoint() not in no_room
+        self.calendar_bar.set_visible(shown)
+        (self.toasts.add_css_class if shown else self.toasts.remove_css_class)("above-bar")
 
     def _opened(self) -> bool:
         self._opening = False
@@ -1325,10 +1338,7 @@ class Window(Adw.ApplicationWindow):
                     (_("_Paste"), "win.paste", "<Control>v"),
                 ),
             )
-        popover = Gtk.PopoverMenu.new_from_model(menu)
-        popover.set_has_arrow(False)
-        popover.set_halign(Gtk.Align.START)
-        popup_at(popover, widget, rectangle(x, y))
+        popup_menu(menu, widget, x, y)
 
     # -- writing ------------------------------------------------------------------
 

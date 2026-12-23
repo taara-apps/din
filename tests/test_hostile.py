@@ -395,3 +395,21 @@ def test_the_shells_search_always_gets_an_answer(method, args):
     types = {"GetInitialResultSet": "(as)", "ActivateResult": "(sasu)"}
     SearchProvider(app)._on_call(None, "", "", "", method, GLib.Variant(types[method], args), call)
     assert len(answers) == 1
+
+
+def test_a_hostile_update_server_changes_nothing(monkeypatch):
+    """Check for Updates with any answer at all: no crash, and only Din's own page and a
+    plain version number ever come out of it."""
+    from din.model import updates
+
+    pick = random.Random(8)
+    for _ in range(3000):
+        answer = {"tag_name": pick.choice(["v9.9.9", "9.9", "v9; reboot", _junk(pick)])}
+        for key in ("body", "html_url", "published_at", "assets"):
+            answer[key] = pick.choice([_junk(pick), [_junk(pick)], "https://evil.example/", "file:///etc"])
+        update = updates.read_release(pick.choice([answer, _junk(pick)]), "1.0.0")
+        if update is not None:
+            assert update.page.startswith(updates.REPO)
+            assert re.fullmatch(r"[0-9.]+", update.version)
+            assert update.file in (None, f"din-{update.version}.flatpak")
+            assert len(update.new) <= updates.FEW

@@ -1116,10 +1116,9 @@ class _Grid(Canvas):
         header.queue_draw()
         self.set_cursor_from_name(None)
         self.queue_draw()
-        if m and (m.changed or (m.active and self.drag_copy)):
-            self.host.move_occurrence(
-                m.occ, m.start, m.end, copy=self.drag_copy, all_day=True if m.crossed else None
-            )
+        copy = bool(m) and m.mode == "move" and self.drag_copy  # Ctrl means nothing to a resize
+        if m and (m.changed or (m.active and copy)):
+            self.host.move_occurrence(m.occ, m.start, m.end, copy=copy, all_day=True if m.crossed else None)
         elif create and create[0] != create[1]:
             a, b = sorted(create)
             self.host.create_event(a, b + timedelta(minutes=SNAP_MIN), False)

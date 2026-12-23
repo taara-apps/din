@@ -23,7 +23,7 @@ from ..model.models import EVENT_COLORS, NO_RULE, Attendee, Event, Freq, Reply, 
 from ..places import OpeningHours, Place
 from ..resources import RESOURCE_BASE
 from .dialogs import add_row, form_dialog
-from .draw import first_weekday, fmt_time
+from .draw import first_weekday, fmt_time, uses_12h_clock
 from .place_search import PlaceSearch
 from .style import color_css_class
 
@@ -215,50 +215,65 @@ class DateButton(Gtk.MenuButton):
 
 
 class TimeButton(Gtk.MenuButton):
-    """Shows a time; opens hour and minute spinners to change it."""
+    """Shows a time; opens hour and minute spinners to change it, with AM and PM on a
+    12-hour clock."""
 
     def __init__(self, t: time, on_change: Callable[[], None]):
         super().__init__(valign=Gtk.Align.CENTER, tooltip_text=_("Choose Time"), css_classes=["value"])
         self._label = Gtk.Label(css_classes=["numeric"])
         self.set_child(self._label)
         self._on_change = on_change
-        self._hours = self._spinner(23, 1, _("Hour"))
-        self._minutes = self._spinner(59, 5, _("Minute"))
-        box = Gtk.Box(spacing=6, margin_top=6, margin_bottom=6, margin_start=6, margin_end=6)
+        self._12h = uses_12h_clock()
+        self._hours = self._spinner(1 if self._12h else 0, 12 if self._12h else 23, 1, _("Hour"))
+        self._minutes = self._spinner(0, 59, 5, _("Minute"))
+        self._half = Adw.ToggleGroup(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER)
+        self._half.add(Adw.Toggle(name="am", label=_("AM")))
+        self._half.add(Adw.Toggle(name="pm", label=_("PM")))
+        self._half.update_property([Gtk.AccessibleProperty.LABEL], [_("AM or PM")])
+        box = Gtk.Box(spacing=8, margin_top=6, margin_bottom=6, margin_start=6, margin_end=6)
+        box.add_css_class("time-picker")
         box.append(self._hours)
         box.append(Gtk.Label(label=":", css_classes=["title-2"]))
         box.append(self._minutes)
+        if self._12h:
+            box.append(self._half)
         self.set_popover(Gtk.Popover(child=box))
         self.set_time(t)
         for spin in (self._hours, self._minutes):
             spin.connect("value-changed", self._changed)
+        self._half.connect("notify::active-name", self._changed)
 
     @staticmethod
-    def _spinner(upper: int, step: int, name: str) -> Gtk.SpinButton:
+    def _spinner(lower: int, upper: int, step: int, name: str) -> Gtk.SpinButton:
         spin = Gtk.SpinButton(
             orientation=Gtk.Orientation.VERTICAL,
             numeric=True,
             wrap=True,
-            adjustment=Gtk.Adjustment(upper=upper, step_increment=step),
+            adjustment=Gtk.Adjustment(lower=lower, upper=upper, step_increment=step),
             css_classes=["title-2", "numeric"],
         )
         spin.update_property([Gtk.AccessibleProperty.LABEL], [name])
-        spin.connect("output", lambda s: s.set_text(f"{int(s.get_value()):02d}") or True)
+        digits = 1 if lower == 1 else 2  # 7:05 on a 12-hour clock, 07:05 on a 24-hour one
+        spin.connect("output", lambda s: s.set_text(f"{int(s.get_value()):0{digits}d}") or True)
         return spin
 
     def get_time(self) -> time:
-        return time(int(self._hours.get_value()), int(self._minutes.get_value()))
+        hour = int(self._hours.get_value())
+        if self._12h:
+            hour = hour % 12 + (12 if self._half.get_active_name() == "pm" else 0)
+        return time(hour, int(self._minutes.get_value()))
 
     def set_time(self, t: time) -> None:
         # Callers that must not react to this change guard it themselves.
-        self._hours.set_value(t.hour)
+        self._half.set_active_name("pm" if t.hour >= 12 else "am")
+        self._hours.set_value(t.hour % 12 or 12 if self._12h else t.hour)
         self._minutes.set_value(t.minute)
         self._update_label()
 
     def _update_label(self) -> None:
         self._label.set_label(fmt_time(datetime.combine(date.today(), self.get_time())))
 
-    def _changed(self, _spin):
+    def _changed(self, *_args):
         self._update_label()
         self._on_change()
 
@@ -1217,7 +1232,7 @@ def confirm_discard(dialog: Adw.Dialog, current: Callable[[], object], heading: 
             dialog.force_close()
             return
         alert = Adw.AlertDialog(heading=heading, body=body)
-        alert.add_response("cancel", _("_Cancel"))
+        alert.add_response("cancel", _("_Keep Editing"))
         alert.add_response("discard", _("_Discard"))
         alert.set_response_appearance("discard", Adw.ResponseAppearance.DESTRUCTIVE)
         alert.set_close_response("cancel")

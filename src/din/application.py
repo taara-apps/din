@@ -29,6 +29,7 @@ from .widgets.draw import fmt_hour
 from .widgets.editor import REMINDER_CHOICES
 from .widgets.place_search import PlaceSearch
 from .widgets.preferences import PreferencesDialog
+from .widgets.updates import DailyCheck, UpdatesDialog
 from .window import VIEWS, Window
 
 
@@ -130,6 +131,7 @@ class Application(Adw.Application):
             self.window = Window(self, self.backend, self.config)
             self.window.connect("close-request", self._on_close_request)
             self._apply_background_setting()
+            self._daily_check = DailyCheck(self)
             if self._start_hidden:
                 self._start_hidden = False
                 return
@@ -190,6 +192,7 @@ class Application(Adw.Application):
             ("about", self._show_about),
             ("preferences", self._show_preferences),
             ("shortcuts", self._show_shortcuts),
+            ("check-updates", self._check_updates),
         ]:
             action = Gio.SimpleAction.new(name, None)
             action.connect("activate", lambda _a, _p, h=handler: h())
@@ -239,6 +242,11 @@ class Application(Adw.Application):
     def _on_show_date(self, _action, param) -> None:
         self.activate()
         self.window.open_day(date.fromisoformat(param.get_string()))
+
+    def _check_updates(self) -> None:
+        self.activate()
+        if not isinstance(self.window.get_visible_dialog(), UpdatesDialog):
+            UpdatesDialog(self.config, self.window.get_width()).present(self.window)
 
     def _show_about(self) -> None:
         """Built from the AppStream file, so About and Flathub always match: name,
@@ -350,6 +358,7 @@ class Application(Adw.Application):
         search.set_text(place["name"] if place else "")
 
         switch("share_with_gnome", "share-with-gnome")
+        switch("check_updates", "check-updates", apply=False)
         background = get("run_in_background")
         background.set_active(config["run-in-background"])
         background.connect("notify::active", self._on_background_toggled)

@@ -9,7 +9,7 @@ APP_ID = "io.github.taara_apps.Din"
 PROFILE = "default"  # or "development"
 WEBSITE = "https://taara-apps.github.io/din/"
 ISSUE_URL = "https://github.com/taara-apps/din/issues"
-DONATE_URL = "https://ko-fi.com/taaraapps"  # Donate to Taara, in the primary menu
+DONATE_URL = "https://ko-fi.com/taaraapps"  # Donate to Taara, in the About dialog
 
 
 def main() -> int:

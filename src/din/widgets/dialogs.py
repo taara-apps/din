@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from gi.repository import Adw, Gdk, GLib, Gtk
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from ..i18n import _
 
@@ -62,6 +62,25 @@ def popup_at(popover: Gtk.Popover, parent: Gtk.Widget, rect: Gdk.Rectangle | Non
     # Later, so the action of a chosen menu item still finds its window.
     popover.connect("closed", lambda p: GLib.idle_add(_unparent, p))
     popover.popup()
+
+
+def popup_menu(menu: Gio.Menu, parent: Gtk.Widget, x: float, y: float) -> None:
+    """Show a context menu at a point of parent. It opens beside the pointer, so it can
+    slide up or down to fit: below or above it, it would be squeezed into a scrolling
+    list halfway down a small screen. It scrolls only when the screen is too short."""
+    popover = Gtk.PopoverMenu.new_from_model(menu)
+    popover.set_has_arrow(False)
+    popover.set_position(Gtk.PositionType.RIGHT)
+    popover.set_valign(Gtk.Align.START)
+
+    def show() -> bool:
+        if parent.get_mapped():
+            popup_at(popover, parent, rectangle(x, y))
+        return GLib.SOURCE_REMOVE
+
+    # GTK adds the lines between sections in an idle: shown before that, the menu
+    # would be too short for its last items.
+    GLib.idle_add(show, priority=GLib.PRIORITY_DEFAULT_IDLE)
 
 
 def _unparent(widget: Gtk.Widget) -> bool:

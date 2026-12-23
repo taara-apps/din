@@ -33,7 +33,7 @@ class PreferencesDialog(Adw.Dialog):
             self._stack.add_named(page, page.get_name())
             self._list.append(self._sidebar_row(page.get_title(), page.get_icon_name(), page=page))
         self._list.connect("row-selected", self._on_selected)
-        self._list.connect("row-activated", lambda *_args: self._split.set_show_content(True))
+        self._list.connect("row-activated", lambda _l, row: self._show_page(row.page))
 
         self._results = Gtk.ListBox(
             css_classes=["navigation-sidebar", "preferences-sidebar"],
@@ -109,6 +109,13 @@ class PreferencesDialog(Adw.Dialog):
             if page.get_name() == page_name:
                 self._list.select_row(self._list.get_row_at_index(i))
 
+    def _show_page(self, page: Adw.PreferencesPage) -> None:
+        """Also when it's the chosen page already: it may be behind a calendar's page,
+        or the list of pages in front of it."""
+        self._select(page.get_name())
+        self.pop_subpage()
+        self._split.set_show_content(True)
+
     def _on_selected(self, _list, row: Gtk.ListBoxRow | None) -> None:
         if row is None:
             return
@@ -156,8 +163,7 @@ class PreferencesDialog(Adw.Dialog):
             self.close()
 
     def _show_setting(self, page: Adw.PreferencesPage, row: Gtk.Widget) -> None:
-        self._select(page.get_name())
-        self._split.set_show_content(True)
+        self._show_page(page)
         self._search.set_text("")
         GLib.idle_add(lambda: row.grab_focus() and False)  # once its page is shown
 

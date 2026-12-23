@@ -145,6 +145,10 @@ The sidebar lists your tasks with a check box each, from the same task lists GNO
 
 Add cities under **World Clocks** in the sidebar to see their current time and how far ahead or behind they are. Preferences can also show a second time zone next to the hours in the day and week views; in a narrow window its times go under yours, in the same column, to leave room for the days.
 
+## Updates
+
+**Check for Updates…** in the main menu asks github.com for the newest version, after saying so, and tells you what's new and how to get it. It never downloads or installs anything by itself, and sends nothing about you or your calendars. Turn on **Check for Updates Automatically** in **Preferences → Online Extras** to have Din look once a day (it's off until you do).
+
 ## Accessibility
 
 Everything works from the keyboard (see `Ctrl+?`), including reordering the bottom bar's items (`Alt+↑` / `Alt+↓`). The custom-drawn views describe themselves to screen readers: each day is a list of its events, and moving with the arrow keys announces the day, time or event.

@@ -224,9 +224,10 @@ class CalendarsPage(Adw.PreferencesPage):
             dialog=Gtk.ColorDialog(with_alpha=False, title=_("Calendar Color")),
             rgba=_rgba(cal.color),
             valign=Gtk.Align.CENTER,
+            tooltip_text=_("Calendar Color"),
         )
         color_button.connect("notify::rgba", lambda b, _p: self.backend.set_color(cal, _hex(b.get_rgba())))
-        color = Adw.ActionRow(title=_("_Color"), use_underline=True, activatable_widget=color_button)
+        color = Adw.ActionRow(title=_("Colo_r"), use_underline=True, activatable_widget=color_button)
         color.add_suffix(color_button)
         details.add(color)
         shown = Adw.SwitchRow(title=_("_Show Events"), use_underline=True, active=cal.visible)
@@ -305,7 +306,7 @@ def new_calendar_dialog(backend: Backend, parent: Gtk.Widget) -> None:
         _("New Calendar"),
         _("The calendar is stored on this computer."),
         [(_("_Name"), "")],
-        _("_Create"),
+        _("C_reate"),
         create,
     )
 
@@ -338,7 +339,7 @@ def holidays_dialog(backend: Backend, parent: Gtk.Widget) -> None:
     from ..model.holidays import HOLIDAYS, calendar_name, default_index, feed_url
 
     row = Adw.ComboRow(
-        title=_("_Country or Region"),
+        title=_("C_ountry or Region"),
         use_underline=True,
         enable_search=True,
         model=Gtk.StringList.new([_(name) for name, _id, _codes in HOLIDAYS]),
@@ -367,7 +368,7 @@ def holidays_dialog(backend: Backend, parent: Gtk.Widget) -> None:
 
 def _calendar_picker(choices: list[tuple[str, str]], selected: int = 0) -> Adw.ComboRow:
     row = Adw.ComboRow(
-        title=_("_Calendar"), use_underline=True, model=Gtk.StringList.new([n for _uid, n in choices])
+        title=_("Ca_lendar"), use_underline=True, model=Gtk.StringList.new([n for _uid, n in choices])
     )
     row.set_selected(selected)
     return row
@@ -527,8 +528,9 @@ def edit_calendar_dialog(backend: Backend, parent: Gtk.Widget, cal: Calendar) ->
         dialog=Gtk.ColorDialog(with_alpha=False, title=_("Calendar Color")),
         rgba=_rgba(cal.color),
         valign=Gtk.Align.CENTER,
+        tooltip_text=_("Calendar Color"),
     )
-    color = Adw.ActionRow(title=_("_Color"), use_underline=True, activatable_widget=color_button)
+    color = Adw.ActionRow(title=_("Colo_r"), use_underline=True, activatable_widget=color_button)
     color.add_suffix(color_button)
 
     def done():

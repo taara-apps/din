@@ -27,7 +27,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, contextmanager, nullcontext
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import gi
@@ -1328,18 +1328,20 @@ class Backend(GObject.Object):
         that begins at occ. On another day, the rule goes along (every Wednesday becomes
         every Thursday), unless it was changed too."""
         master, duration = self.series(occ), edited.duration
-        old, new = _own_date(occ.start, master), _own_date(edited.start, edited)
-        follows = old != new and edited.same_rule(master)
+        # By the clock where the event is: here, daylight saving can start on another day.
+        old, new = _own_time(occ.start, master), _own_time(edited.start, edited)
+        start = new
         if whole:
-            edited.start += master.start - occ.start
-        if follows:
-            edited.move_rule((new - old).days, new)
+            began = _own_time(master.start, master)
+            start = began + (new - old)
+        if old.date() != new.date() and edited.same_rule(master):
+            edited.move_rule((new.date() - old.date()).days, new.date())
             if whole:
-                began = _own_date(master.start, master)
                 month = began.month + 12 * (new.year - old.year) + new.month - old.month
                 day = edited.day_in(began.year, month)
                 if day:
-                    edited.start += day - _own_date(edited.start, edited)
+                    start = datetime.combine(day, start.time())
+        edited.start = start if edited.all_day else ical.from_zone(start, edited.tzid or ical.local_tzid())
         edited.end = edited.start + duration
 
     def _is_first(self, occ: Occurrence, cal: Calendar) -> bool:
@@ -1638,9 +1640,9 @@ def _is_local_source(source: E.Source) -> bool:
     )
 
 
-def _own_date(start: datetime, ev: Event) -> date:
-    """The day of a (local) start in ev's own time zone, which its repeat rule goes by."""
-    return start.date() if ev.all_day else ical.to_zone(start, ev.tzid or ical.local_tzid()).date()
+def _own_time(start: datetime, ev: Event) -> datetime:
+    """A (local) start in ev's own time zone, which its repeat rule goes by."""
+    return start if ev.all_day else ical.to_zone(start, ev.tzid or ical.local_tzid())
 
 
 def _keep_exdates(source: I.Component | None, target: I.Component, resolve: ical.Resolver) -> None:

@@ -5,6 +5,7 @@
 :root {
   /* Hours outside work, weekends and other months in the custom-drawn views. */
   --din-off-color: var(--window-bg-color);
+  --destructive-bg-color: #c01c28;  /* the red of Din's design; the kit's is brighter */
 }
 
 /* ---------- type: the kit's sizes, in points, so they follow the system's text size ---------- */
@@ -44,6 +45,7 @@ headerbar button.text-button:not(.flat):not(.suggested-action):not(.destructive-
   background-color: var(--taara-track);
 }
 .content-pane headerbar { border-bottom: 1px solid var(--taara-separator); }
+windowcontrols > button.image-button { min-width: 24px; min-height: 24px; padding: 0 4px; }  /* round, not oval */
 windowcontrols > button > image { background-color: var(--taara-fill); }
 /* The bars have their own line: no second one, or a shadow, where the content scrolls under. */
 .content-pane undershoot { background: none; box-shadow: none; }
@@ -187,12 +189,41 @@ row.add-row > box.header > .prefixes { margin-right: 6px; }
 menubutton.value > button { font-weight: 400; padding: 0 14px; }
 row.spin spinbutton > button { background-color: var(--taara-fill); }
 .color-card { padding: 12px 16px; border-radius: 16px; background-color: var(--card-bg-color); box-shadow: var(--taara-shadow-1); }
-.weekday { min-width: 36px; min-height: 36px; padding: 0; }
+button.weekday { min-width: 36px; min-height: 36px; padding: 0; }
 button.weekday:checked:not(.flat):not(.suggested-action):not(.destructive-action):not(.opaque):not(.raised) {
   background-color: var(--accent-bg-color);
   color: var(--accent-fg-color);
 }
+/* Pickers for a date and a time. */
 calendar { border: none; background: none; }
+calendar > header { border: none; }
+calendar > header > button:not(.flat):not(.suggested-action):not(.destructive-action):not(.opaque):not(.raised) {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  background: none;
+}
+calendar > header > button:not(.flat):not(.suggested-action):not(.destructive-action):not(.opaque):not(.raised):hover {
+  background-color: var(--taara-hover);
+}
+calendar > header > label { font-weight: 600; }
+calendar > grid > label.day-name { font-size: 9pt; color: var(--taara-text-secondary); }
+calendar > grid > label.day-number { min-width: 30px; min-height: 30px; margin: 1px 3px; padding: 0; border-radius: 9999px; }
+calendar > grid > label.day-number.today { box-shadow: inset 0 0 0 1px var(--taara-control-edge); }
+.time-picker spinbutton { border: none; box-shadow: none; background: none; }
+
+/* Undo and other messages stay clear of the bottom bar. */
+.above-bar toast { margin-bottom: 60px; }
+
+/* Check for Updates (updates.py), as in Raag. */
+.update-page { padding: 8px 24px 20px; }
+.update-tile { min-width: 56px; min-height: 56px; border-radius: 16px; background-color: var(--taara-fill); -gtk-icon-size: 24px; }
+.update-title { font-size: 15pt; font-weight: 600; }
+.update-point { min-width: 32px; min-height: 32px; border-radius: 9999px; background-color: var(--taara-fill); }
+.update-new { margin-top: 2px; color: var(--taara-text-secondary); }
+.update-number { min-width: 24px; min-height: 24px; border-radius: 9999px; background-color: var(--taara-fill); font-size: 9pt; font-weight: 600; }
+.update-command { padding: 4px 4px 4px 12px; border-radius: 12px; background-color: var(--taara-fill); }
+.update-buttons { padding: 12px 24px 20px; }
 .preferences-sidebar > row { min-height: 40px; }
 entry.preferences-search { background-color: var(--taara-fill); box-shadow: none; }
 .dialog-title { padding: 0 10px; font-size: 15pt; font-weight: 600; }
