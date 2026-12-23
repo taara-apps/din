@@ -36,7 +36,10 @@ def due_text(task: Task, today: date | None = None) -> str:
 
 
 def task_row(
-    task: Task, on_toggle: Callable[[Task, bool], None], on_open: Callable[[Task], None]
+    task: Task,
+    on_toggle: Callable[[Task, bool], None],
+    on_open: Callable[[Task], None],
+    show_due: bool = True,
 ) -> Adw.ActionRow:
     """A row with a check box. Finished tasks are struck through and dimmed, so
     their state doesn't rely on color."""
@@ -44,13 +47,13 @@ def task_row(
     row = Adw.ActionRow(
         title=f"<s>{title}</s>" if task.done else title,
         use_markup=True,
-        subtitle=due_text(task),
+        subtitle=due_text(task) if show_due else "",
         activatable=True,
     )
     if task.done:
-        row.add_css_class("dim-label")
+        row.add_css_class("dimmed")
     elif task.due_date and task.due_date < date.today():
-        row.add_css_class("warning")
+        row.add_css_class("overdue")
     check = Gtk.CheckButton(
         active=task.done, valign=Gtk.Align.CENTER, sensitive=not task.readonly, tooltip_text=_("Mark as Done")
     )

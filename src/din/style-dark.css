@@ -1,0 +1,4 @@
+/* Taara UI's dark colors, on top of style.css while the style is dark. */
+@import url("taara-dark.css");
+
+:root { --din-off-color: var(--sidebar-bg-color); }

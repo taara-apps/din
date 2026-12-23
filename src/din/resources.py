@@ -13,9 +13,18 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gio
+gi.require_version("PangoCairo", "1.0")
+from gi.repository import Adw, Gio, PangoCairo
 
 RESOURCE_BASE = "/io/github/taara_apps/Din"
 
 Gio.Resource.load(str(files("din").joinpath("data/din.gresource")))._register()
 Adw.init()  # template classes may use Adw widgets
+
+
+def load_font() -> None:
+    """Taara's font, Lexend, from Din's own files. Before Pango 1.56 an installed
+    Lexend is used, or else the system's font."""
+    fonts = PangoCairo.FontMap.get_default()
+    if hasattr(fonts, "add_font_file"):
+        fonts.add_font_file(str(files("din").joinpath("data/fonts/Lexend.ttf")))

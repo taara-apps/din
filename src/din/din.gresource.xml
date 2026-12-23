@@ -7,7 +7,13 @@
     <file preprocess="xml-stripblanks">ui/preferences.ui</file>
     <file preprocess="xml-stripblanks">ui/task-dialog.ui</file>
     <file preprocess="xml-stripblanks">ui/print-dialog.ui</file>
+    <!-- Loaded by themselves: style-dark.css and style-hc.css while those styles are on. -->
     <file>style.css</file>
+    <file>style-dark.css</file>
+    <file>style-hc.css</file>
+    <!-- Taara UI, from the Taara UI kit. -->
+    <file>taara.css</file>
+    <file>taara-dark.css</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/din-today-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/din-clock-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/din-bottom-bar-symbolic.svg</file>

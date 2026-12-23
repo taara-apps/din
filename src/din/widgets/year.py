@@ -12,13 +12,11 @@ from gi.repository import GLib, Gtk
 from ..i18n import _, ngettext
 from ..model.models import Occurrence
 from .canvas import Canvas, Hits
-from .draw import fill_rect, focus_ring, hex_rgb, is_weekend, line_height, spoken_day, text, week_start
+from .draw import fill_rect, focus_ring, line_height, spoken_day, stroke_rect, text, week_start
 
-MIN_MONTH_W = 168
-
-
-DOT, DOT_GAP, MAX_DOTS = 6, 3, 3  # event dots under a day: size, spacing, at most this many
-DOT_ROW = 8  # the room they take under the number
+MIN_MONTH_W = 196
+SIDE, GAP_X = 24, 32  # the margin beside the months, and the space between them
+DOT = 4  # the dot under a day with events
 
 
 class YearView(Gtk.ScrolledWindow):
@@ -90,42 +88,42 @@ class _YearCanvas(Canvas):
         self._height = 0
 
     def _metrics(self):
-        caption, heading = self.theme.font("caption"), self.theme.font("heading")
-        title_h = line_height(self, heading) + 12
-        names_h = line_height(self, self.theme.font("caption-heading")) + 6
-        cell_h = line_height(self, caption) + 12 + DOT_ROW  # the number, and its dots under it
-        return title_h, names_h, cell_h, title_h + names_h + 6 * cell_h + 18
+        title_h = line_height(self, self.theme.font("draw-date")) + 4
+        names_h = line_height(self, self.theme.font("draw-tiny")) + 6
+        cell_h = line_height(self, self.theme.font("caption")) + 12
+        return title_h, names_h, cell_h, title_h + names_h + 6 * cell_h
 
     def draw(self, cr, w, h):
         pal = self.palette()
-        caption, heading = self.theme.font("caption"), self.theme.font("heading")
-        caption_heading = self.theme.font("caption-heading")
+        caption, heading = self.theme.font("caption"), self.theme.font("draw-date")
+        tiny = self.theme.font("draw-tiny")
         title_h, names_h, cell_h, block_h = self._metrics()
-        cols = max(1, min(4, int((w - 12) // MIN_MONTH_W)))
+        cols = max(1, min(4, int((w - 2 * SIDE + GAP_X) // (MIN_MONTH_W + GAP_X))))
         rows = -(-12 // cols)
-        needed = int(rows * block_h + 12)
+        needed = int(rows * (block_h + 8) + 16)
         if needed != self._height:  # grow with large text; resize outside drawing
             self._height = needed
             GLib.idle_add(lambda: self.set_content_height(needed) and False)
-        month_w = (w - 12) / cols
-        cell_w = (month_w - 12) / 7
+        month_w = (w - 2 * SIDE - (cols - 1) * GAP_X) / cols
+        cell_w = month_w / 7
+        gap_y = max(8, (h - rows * block_h) / (rows + 1))  # the rows spread over the height
         year, today = self.view.anchor.year, date.today()
         self._hits.clear()
         accessible = []
 
         for m in range(12):
-            mx = 6 + (m % cols) * month_w + 6
-            my = 6 + (m // cols) * block_h
+            mx = SIDE + (m % cols) * (month_w + GAP_X)
+            my = gap_y + (m // cols) * (block_h + gap_y)
             first = date(year, m + 1, 1)
             text(
                 cr,
                 self,
                 first.strftime("%B"),
-                mx + 6,
-                my + 6,
-                month_w - 24,
-                title_h - 6,
-                pal.accent if first.month == today.month and year == today.year else pal.fg,
+                mx + 10,
+                my,
+                month_w - 10,
+                title_h,
+                pal.fg,
                 font=heading,
             )
             busy = [d for d in sorted(self.view.colors) if d.year == year and d.month == m + 1]
@@ -150,7 +148,7 @@ class _YearCanvas(Canvas):
                     cell_w,
                     names_h,
                     pal.dim,
-                    font=caption_heading,
+                    font=tiny,
                     align="center",
                 )
             for i in range(42):
@@ -169,27 +167,21 @@ class _YearCanvas(Canvas):
                 focus_ring(cr, *box, pal)
 
     def _draw_day(self, cr, pal, d, x, y, w, h, today, font):
-        """The day's number (today in the accent circle), and under it a dot for
-        each calendar with events that day, so busy days show at a glance."""
-        label = str(d.day)
-        num_h = h - DOT_ROW  # the number's part of the cell; the dots get the rest
-        size = min(w, num_h) - 4
-        cx, cy = x + w / 2, y + num_h / 2
-        if d == self.view.target:
-            fill_rect(cr, cx - size / 2, cy - size / 2, size, size, pal.accent_alpha(0.15), size / 2)
+        """The day's number (today in the accent circle), with a dot under it on days
+        with events."""
+        size = min(w, h, 28 if h < 32 else h)
+        cx, cy = x + w / 2, y + h / 2
+        color = pal.fg
         if d == today:
             fill_rect(cr, cx - size / 2, cy - size / 2, size, size, pal.accent_bg, size / 2)
-        color = pal.accent_fg if d == today else pal.dim if is_weekend(d) else pal.fg
-        text(cr, self, label, x, y, w, num_h, color, font=font, align="center")
-        colors = list(dict.fromkeys(self.view.colors.get(d, [])))[:MAX_DOTS]  # one per calendar color
-        if colors:
-            width = len(colors) * DOT + (len(colors) - 1) * DOT_GAP
-            dot_x, dot_y = cx - width / 2 + DOT / 2, y + num_h + DOT_ROW / 2 - 1
-            for c in colors:
-                cr.set_source_rgba(*hex_rgb(c))
-                cr.arc(dot_x, dot_y, DOT / 2, 0, 6.2832)
-                cr.fill()
-                dot_x += DOT + DOT_GAP
+            color = pal.accent_fg
+        elif d == self.view.target:
+            stroke_rect(cr, cx - size / 2, cy - size / 2, size, size, pal.accent_bg, size / 2, 2)
+        text(cr, self, str(d.day), x, y, w, h, color, font=font, align="center")
+        if self.view.colors.get(d):
+            cr.set_source_rgba(*color)
+            cr.arc(cx, cy + size / 2 - DOT, DOT / 2, 0, 6.2832)
+            cr.fill()
 
     def cell_box(self, d: date):
         return next(((x, y, w, h) for x, y, w, h, kind, day in self._hits.items if day == d), None)

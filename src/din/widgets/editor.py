@@ -22,7 +22,7 @@ from ..model.meetings import find_meeting
 from ..model.models import EVENT_COLORS, NO_RULE, Attendee, Event, Freq, Reply, Scope
 from ..places import OpeningHours, Place
 from ..resources import RESOURCE_BASE
-from .dialogs import form_dialog
+from .dialogs import add_row, form_dialog
 from .draw import first_weekday, fmt_time
 from .place_search import PlaceSearch
 from .style import color_css_class
@@ -182,7 +182,9 @@ class DateButton(Gtk.MenuButton):
     """Shows a date; opens a calendar popover to change it."""
 
     def __init__(self, d: date, on_change: Callable[[], None]):
-        super().__init__(valign=Gtk.Align.CENTER, tooltip_text=_("Choose Date"), css_classes=["flat"])
+        super().__init__(valign=Gtk.Align.CENTER, tooltip_text=_("Choose Date"), css_classes=["value"])
+        self._label = Gtk.Label()
+        self.set_child(self._label)  # no arrow, as with set_label()
         self._on_change = on_change
         self._calendar = Gtk.Calendar()
         self._calendar.connect("day-selected", self._on_day_selected)
@@ -195,7 +197,7 @@ class DateButton(Gtk.MenuButton):
 
     def set_date(self, d: date) -> None:
         self._date = d
-        self.set_label(fmt_date(d))
+        self._label.set_label(fmt_date(d))
         self._calendar.handler_block_by_func(self._on_day_selected)
         dt = GLib.DateTime.new_local(d.year, d.month, d.day, 0, 0, 0)
         if hasattr(self._calendar, "set_date"):  # GTK 4.20+
@@ -207,7 +209,7 @@ class DateButton(Gtk.MenuButton):
     def _on_day_selected(self, calendar):
         dt = calendar.get_date()
         self._date = date(dt.get_year(), dt.get_month(), dt.get_day_of_month())
-        self.set_label(fmt_date(self._date))
+        self._label.set_label(fmt_date(self._date))
         self.get_popover().popdown()
         self._on_change()
 
@@ -216,7 +218,9 @@ class TimeButton(Gtk.MenuButton):
     """Shows a time; opens hour and minute spinners to change it."""
 
     def __init__(self, t: time, on_change: Callable[[], None]):
-        super().__init__(valign=Gtk.Align.CENTER, tooltip_text=_("Choose Time"), css_classes=["flat"])
+        super().__init__(valign=Gtk.Align.CENTER, tooltip_text=_("Choose Time"), css_classes=["value"])
+        self._label = Gtk.Label(css_classes=["numeric"])
+        self.set_child(self._label)
         self._on_change = on_change
         self._hours = self._spinner(23, 1, _("Hour"))
         self._minutes = self._spinner(59, 5, _("Minute"))
@@ -252,7 +256,7 @@ class TimeButton(Gtk.MenuButton):
         self._update_label()
 
     def _update_label(self) -> None:
-        self.set_label(fmt_time(datetime.combine(date.today(), self.get_time())))
+        self._label.set_label(fmt_time(datetime.combine(date.today(), self.get_time())))
 
     def _changed(self, _spin):
         self._update_label()
@@ -283,8 +287,8 @@ class EventEditor(Adw.Dialog):
     travel_row: Adw.ComboRow = Gtk.Template.Child()
     travel_minutes_row: Adw.SpinRow = Gtk.Template.Child()
     links_group: Adw.PreferencesGroup = Gtk.Template.Child()
-    add_link_row: Adw.ButtonRow = Gtk.Template.Child()
-    attach_row: Adw.ButtonRow = Gtk.Template.Child()
+    add_link_row: Adw.ActionRow = Gtk.Template.Child()
+    attach_row: Adw.ActionRow = Gtk.Template.Child()
     all_day_row: Adw.SwitchRow = Gtk.Template.Child()
     start_row: Adw.ActionRow = Gtk.Template.Child()
     end_row: Adw.ActionRow = Gtk.Template.Child()
@@ -295,14 +299,14 @@ class EventEditor(Adw.Dialog):
     repeat_sentence: Gtk.Label = Gtk.Template.Child()
     repeat_row: Adw.ComboRow = Gtk.Template.Child()
     interval_row: Adw.SpinRow = Gtk.Template.Child()
-    weekday_row: Adw.ActionRow = Gtk.Template.Child()
+    weekday_row: Adw.PreferencesRow = Gtk.Template.Child()
     weekday_box: Gtk.Box = Gtk.Template.Child()
     monthly_row: Adw.ComboRow = Gtk.Template.Child()
     ends_row: Adw.ComboRow = Gtk.Template.Child()
     until_row: Adw.ActionRow = Gtk.Template.Child()
     count_row: Adw.SpinRow = Gtk.Template.Child()
     reminders_group: Adw.PreferencesGroup = Gtk.Template.Child()
-    add_reminder_row: Adw.ButtonRow = Gtk.Template.Child()
+    add_reminder_row: Adw.ActionRow = Gtk.Template.Child()
     calendar_row: Adw.ComboRow = Gtk.Template.Child()
     color_box: Adw.WrapBox = Gtk.Template.Child()
     notes_view: Gtk.TextView = Gtk.Template.Child()
@@ -525,11 +529,13 @@ class EventEditor(Adw.Dialog):
             wd = (i + first_weekday()) % 7
             day = monday + timedelta(days=wd)
             button = Gtk.ToggleButton(
-                label=day.strftime("%a")[:2],
+                label=day.strftime("%a")[:1].upper(),
                 active=wd in chosen,
                 tooltip_text=day.strftime("%A"),
-                css_classes=["circular"],
+                halign=Gtk.Align.CENTER,
+                css_classes=["circular", "weekday"],
             )
+            button.update_property([Gtk.AccessibleProperty.LABEL], [day.strftime("%A")])
             button.weekday = wd
             button.connect("toggled", lambda *_args: self._validate())
             self._weekday_buttons.append(button)
@@ -557,7 +563,7 @@ class EventEditor(Adw.Dialog):
         row.values = values
         row.set_selected(values.index(minutes))
         remove = Gtk.Button(
-            icon_name="list-remove-symbolic",
+            icon_name="window-close-symbolic",
             valign=Gtk.Align.CENTER,
             tooltip_text=_("Remove Reminder"),
             css_classes=["flat"],
@@ -658,7 +664,7 @@ class EventEditor(Adw.Dialog):
             row = self._person_row(person, status, icon)
             if can_invite:
                 remove = Gtk.Button(
-                    icon_name="list-remove-symbolic",
+                    icon_name="window-close-symbolic",
                     valign=Gtk.Align.CENTER,
                     tooltip_text=_("Remove Guest"),
                     css_classes=["flat"],
@@ -667,11 +673,7 @@ class EventEditor(Adw.Dialog):
                 row.add_suffix(remove)
             self._add_guest_row(row)
         if can_invite:
-            add = Adw.ButtonRow(
-                title=_("_Add Guest…"), use_underline=True, start_icon_name="contact-new-symbolic"
-            )
-            add.connect("activated", lambda _r: self._ask_guest())
-            self._add_guest_row(add)
+            self._add_guest_row(add_row(_("_Add Guest…"), "contact-new-symbolic", self._ask_guest))
 
     def _add_guest_row(self, row: Gtk.Widget) -> None:
         self.guests_group.add(row)
@@ -684,7 +686,10 @@ class EventEditor(Adw.Dialog):
             use_markup=False,
             tooltip_text=person.email if person.name else None,
         )
-        row.add_prefix(Gtk.Image(icon_name=icon))
+        row.add_prefix(Adw.Avatar(size=32, text=person.label, show_initials=True))
+        row.add_suffix(
+            Gtk.Image(icon_name=icon, css_classes=["dimmed"], accessible_role=Gtk.AccessibleRole.PRESENTATION)
+        )
         return row
 
     def _reply(self, answer: str | None) -> None:
@@ -782,7 +787,7 @@ class EventEditor(Adw.Dialog):
         )
         if removable and not self._readonly:
             remove = Gtk.Button(
-                icon_name="list-remove-symbolic",
+                icon_name="window-close-symbolic",
                 valign=Gtk.Align.CENTER,
                 tooltip_text=_("Remove Link"),
                 css_classes=["flat"],
@@ -992,6 +997,7 @@ class EventEditor(Adw.Dialog):
                     None: "dialog-information-symbolic",
                 }[fine]
             )
+            (self.hours_icon.add_css_class if fine is False else self.hours_icon.remove_css_class)("warning")
             self.hours_row.set_visible(True)
 
         def located(lat: float, lon: float, osm: str) -> None:

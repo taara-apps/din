@@ -1,0 +1,9 @@
+/* High contrast: Taara's quiet grays become clearly visible lines and text. */
+:root {
+  --taara-text-secondary: color-mix(in srgb, var(--window-fg-color) 90%, transparent);
+  --taara-separator: color-mix(in srgb, var(--window-fg-color) 50%, transparent);
+  --taara-control-edge: var(--window-fg-color);
+  --taara-track: color-mix(in srgb, var(--window-fg-color) 30%, var(--window-bg-color));
+  --taara-fill: color-mix(in srgb, var(--window-fg-color) 16%, var(--window-bg-color));
+}
+button:not(.flat), toggle-group, .chip-check, .taara-tile, list.boxed-list { outline: 1px solid var(--taara-separator); outline-offset: -1px; }

@@ -15,7 +15,7 @@ from gi.repository import Adw, Gdk, GObject, Graphene, Gtk, Pango
 from .. import worldclock
 from ..i18n import N_, _, ngettext
 from .draw import fmt_time
-from .style import color_css_class, event_dot
+from .style import color_css_class, set_color_class
 
 if TYPE_CHECKING:
     from ..window import Window
@@ -25,7 +25,7 @@ ITEMS = [
     ("calendars", N_("Calendars"), N_("A button for each calendar, to show or hide it")),
     ("next-event", N_("Next event"), N_("What’s coming up, and when")),
     ("tasks-due", N_("Tasks for today"), N_("How many tasks are due today or overdue")),
-    ("weather", N_("Weather"), N_("The weather now, for the place set under Weather")),
+    ("weather", N_("Weather"), N_("The weather now, for the place set under Online Extras")),
     ("world-clocks", N_("World clocks"), N_("The time in the cities under World Clocks")),
     ("new-event", N_("New event button"), None),
     ("today", N_("Today button"), None),
@@ -90,18 +90,19 @@ class Dock:
                 css_classes=["flat"],
             )
         if item == "calendars":
-            box = Gtk.Box(spacing=6)
+            # Takes the room there is, so what comes after it is at the end of the bar.
+            box = Gtk.Box(spacing=8, hexpand=True)
             box.update_property([Gtk.AccessibleProperty.LABEL], [_("Calendars")])
             return box
         if item == "weather":
-            box = Gtk.Box(spacing=6, valign=Gtk.Align.CENTER, margin_start=6, margin_end=6)
+            box = Gtk.Box(spacing=8, valign=Gtk.Align.CENTER, margin_start=8, margin_end=8)
             box.append(Gtk.Image())
             box.append(Gtk.Label(css_classes=["numeric"]))
             return box
         # Next event, tasks and clocks: a flat button with a label, opening what it's about.
         # Never squeezed to nothing: on a narrow window the bar scrolls instead.
         label = Gtk.Label(ellipsize=Pango.EllipsizeMode.END, max_width_chars=36, width_chars=12)
-        content = Gtk.Box(spacing=6)
+        content = Gtk.Box(spacing=8)
         if item == "next-event":
             content.append(Gtk.Box(valign=Gtk.Align.CENTER, css_classes=["event-dot"]))
         else:
@@ -131,21 +132,30 @@ class Dock:
         while child := box.get_first_child():
             box.remove(child)
         for cal in cals:
-            dot = event_dot(cal.color)
-            label = Gtk.Label(label=cal.name, max_width_chars=16)
+            # A small check in the calendar's color; hidden, it's an empty box and the
+            # name dims, so it's not only the color that tells.
+            check = Gtk.Image(
+                icon_name="object-select-symbolic",
+                valign=Gtk.Align.CENTER,
+                css_classes=["chip-check", color_css_class(cal.color) if cal.visible else "off"],
+            )
+            label = Gtk.Label(label=cal.name, max_width_chars=26)
             if len(cal.name) > 10:  # short names are never cut; long ones keep a few letters
                 label.set_ellipsize(Pango.EllipsizeMode.END)
                 label.set_width_chars(8)
-            content = Gtk.Box(spacing=6)
-            content.append(dot)
+            if not cal.visible:
+                label.add_css_class("dimmed")
+            content = Gtk.Box(spacing=8)
+            content.append(check)
             content.append(label)
             chip = Gtk.ToggleButton(
-                child=content, active=cal.visible, tooltip_text=_("Show or Hide This Calendar")
+                child=content,
+                active=cal.visible,
+                tooltip_text=_("Show or Hide This Calendar"),
+                valign=Gtk.Align.CENTER,
+                css_classes=["calendar-chip"],
             )
             chip.update_property([Gtk.AccessibleProperty.LABEL], [cal.name])
-            # When hidden the dot disappears and the name dims, not just the color.
-            dot.set_opacity(1 if cal.visible else 0)
-            (label.remove_css_class if cal.visible else label.add_css_class)("dim-label")
             chip.connect("toggled", lambda b, c=cal: self.window.backend.set_visible(c, b.get_active()))
             box.append(chip)
 
@@ -156,14 +166,12 @@ class Dock:
         occ = min(upcoming, key=lambda o: o.start) if upcoming else None
         button.occurrence = occ
         dot = button.get_child().get_first_child()
-        for css in [c for c in dot.get_css_classes() if c.startswith("event-color-")]:
-            dot.remove_css_class(css)
         dot.set_visible(occ is not None)
         if occ is None:
             button.label.set_label(_("Nothing coming up"))
             button.set_tooltip_text(None)
             return
-        dot.add_css_class(color_css_class(occ.color))
+        set_color_class(dot, occ.color)
         title, minutes = occ.event.title, int((occ.start - now).total_seconds() // 60) + 1
         if minutes <= 60:
             text = ngettext("{title} in {n} minute", "{title} in {n} minutes", minutes).format(

@@ -70,7 +70,7 @@ class DragState:
 
     occ: Occurrence
     anchor: object  # where the drag began: a slot datetime, column index or date
-    mode: str = "move"  # or "resize"
+    mode: str = "move"  # or "resize-start", "resize-end"
     active: bool = False  # becomes True once the pointer has moved far enough
     start: datetime | None = None
     end: datetime | None = None

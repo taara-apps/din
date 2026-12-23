@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Nave Kuhar
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Month grid: six weeks of day cells with event chips."""
+"""Month grid: the weeks of a month as day cells with event chips."""
 
 from __future__ import annotations
 
@@ -14,6 +14,8 @@ from ..model.dates import date_format
 from ..model.models import Occurrence, days_covered
 from .canvas import Canvas, Hits
 from .draw import (
+    RADIUS,
+    chip_text_x,
     event_bar,
     faded,
     fill_rect,
@@ -24,8 +26,10 @@ from .draw import (
     is_weekend,
     landing,
     line_height,
+    month_weeks,
     row_week_number,
     spoken_day,
+    stroke_rect,
     symbolic_icon,
     text,
     text_width,
@@ -34,6 +38,8 @@ from .draw import (
 )
 
 GAP = 2  # between chips
+BAR_INSET = 5  # of the color bar in a chip
+PAD = 4  # around a cell's contents
 
 
 class MonthView(Canvas):
@@ -68,7 +74,7 @@ class MonthView(Canvas):
 
     def visible_range(self) -> tuple[datetime, datetime]:
         start = datetime.combine(self._grid_start(), time())
-        return start, start + timedelta(days=42)
+        return start, start + timedelta(weeks=self._weeks())
 
     def tick(self) -> None:
         self.queue_draw()
@@ -93,8 +99,11 @@ class MonthView(Canvas):
     def _grid_start(self) -> date:
         return week_start(self._anchor.replace(day=1))
 
+    def _weeks(self) -> int:
+        return month_weeks(self._anchor)
+
     def _bucket(self, start: date) -> dict[date, list[Occurrence]]:
-        end = start + timedelta(days=42)
+        end = start + timedelta(weeks=self._weeks())
         by_day: dict[date, list[Occurrence]] = defaultdict(list)
         m = self._move
         self._landing = None  # a copy being placed: shown first in its days, as an outline
@@ -108,19 +117,23 @@ class MonthView(Canvas):
 
     def draw(self, cr, w, h):
         pal = self.palette()
-        body, heading = self.theme.font("body"), self.theme.font("heading")
-        caption, caption_heading = self.theme.font("caption"), self.theme.font("caption-heading")
-        header_h = line_height(self, caption_heading) + 12
-        daynum_h = line_height(self, heading) + 12
+        date_font, tiny = self.theme.font("draw-date"), self.theme.font("draw-tiny")
+        caption = self.theme.font("caption")
+        header_h = line_height(self, caption) + 12
+        circle = max(28, line_height(self, date_font) + 8)  # today's circle, and the room for a number
+        daynum_h = PAD + circle + PAD
         chip_h = line_height(self, caption) + 6
+        rows = self._weeks()
         start = self._grid_start()
         cols = self._columns(start)
-        numbers_w = text_width(self, "53", caption_heading) + 18 if self.host.config["week-numbers"] else 0
-        cw, ch = (w - numbers_w) / len(cols), (h - header_h) / 6
+        numbers_w = text_width(self, "53", tiny) + 16 if self.host.config["week-numbers"] else 0
+        cw, ch = (w - numbers_w) / len(cols), (h - header_h) / rows
         today = date.today()
         by_day = self._bucket(start)
         self._hits.clear()
 
+        if not self.host.narrow:
+            fill_rect(cr, 0, header_h, w, h - header_h, pal.view)
         for ci, c in enumerate(cols):
             name = (start + timedelta(days=c)).strftime("%a")
             text(
@@ -132,7 +145,7 @@ class MonthView(Canvas):
                 cw,
                 header_h,
                 pal.dim,
-                font=caption_heading,
+                font=caption,
                 align="center",
             )
 
@@ -141,7 +154,7 @@ class MonthView(Canvas):
         # lists the focused day's events under the grid).
         compact = slots == 0 or self.host.narrow
         accessible = []
-        for r in range(6):
+        for r in range(rows):
             if numbers_w:
                 week = row_week_number(start + timedelta(days=7 * r))
                 text(
@@ -149,11 +162,11 @@ class MonthView(Canvas):
                     self,
                     str(week),
                     0,
-                    header_h + r * ch + 6,
-                    numbers_w - 6,
-                    daynum_h - 12,
+                    header_h + r * ch + PAD,
+                    numbers_w,
+                    circle,
                     pal.dim,
-                    font=caption_heading,
+                    font=tiny,
                     align="center",
                 )
             for ci, c in enumerate(cols):
@@ -179,25 +192,22 @@ class MonthView(Canvas):
                     today,
                     slots,
                     compact,
-                    daynum_h,
+                    circle,
                     chip_h,
-                    body,
-                    heading,
-                    caption,
-                    caption_heading,
                 )
 
-        for ci in range(1, len(cols)):
-            vline(cr, numbers_w + ci * cw, header_h, h, pal.line)
-        if numbers_w:
-            vline(cr, numbers_w, header_h, h, pal.line)
-        for r in range(6):
-            hline(cr, 0, w, header_h + r * ch, pal.line)
+        if not self.host.narrow:  # on narrow windows only the numbers and dots, no table
+            for ci in range(1, len(cols)):
+                vline(cr, numbers_w + ci * cw, header_h, h, pal.line)
+            if numbers_w:
+                vline(cr, numbers_w, header_h, h, pal.line)
+            for r in range(rows):
+                hline(cr, 0, w, header_h + r * ch, pal.line)
 
         self.set_accessible_items(accessible)
         if self.show_focus():
             offset = (self._target - start).days
-            if 0 <= offset < 42 and offset % 7 in cols:
+            if 0 <= offset < 7 * rows and offset % 7 in cols:
                 r, ci = offset // 7, cols.index(offset % 7)
                 focus_ring(cr, numbers_w + ci * cw, header_h + r * ch, cw, ch, pal)
 
@@ -214,67 +224,56 @@ class MonthView(Canvas):
         today,
         slots,
         compact,
-        daynum_h,
+        circle,
         chip_h,
-        body,
-        heading,
-        caption,
-        caption_heading,
     ):
+        date_font, tiny = self.theme.font("draw-date"), self.theme.font("draw-tiny")
+        caption_heading = self.theme.font("caption-heading")
         in_month = d.month == self._anchor.month
         cr.save()
         cr.rectangle(x, y, cw, ch)
         cr.clip()
-        if not in_month:
-            fill_rect(cr, x, y, cw, ch, pal.fg_alpha(0.03))
-        if d == self._target:  # neutral: today's number is the grid's only accent
-            fill_rect(cr, x, y, cw, ch, pal.fg_alpha(0.08 if not pal.high_contrast else 0.16))
+        narrow = self.host.narrow
+        if not narrow and (not in_month or is_weekend(d)):
+            fill_rect(cr, x, y, cw, ch, pal.off)
         if d == self._drop_day:
-            fill_rect(cr, x, y, cw, ch, pal.accent_alpha(0.25))
+            fill_rect(cr, x, y, cw, ch, pal.accent_alpha(0.14))
+        elif d == self._target and d != today and not self._selected_keys:
+            # The chosen day: where New Event and Paste put things. (Today has its circle.)
+            stroke_rect(cr, x + 1, y + 1, cw - 1, ch - 1, pal.accent_bg, RADIUS, 2)
 
-        label = d.strftime(date_format(N_("%b %-d"))) if d.day == 1 and not compact else str(d.day)
-        num_h = min(daynum_h - 12, ch - 8)
+        label = (
+            d.strftime(date_format(N_("%b %-d")))
+            if d.day == 1 and not in_month and not narrow
+            else str(d.day)
+        )
+        num_h = min(circle, ch - 2)
+        label_w = text_width(self, label, date_font)
+        num_w = max(num_h, label_w + 6)
+        num_x, num_y = x + (cw - num_w) / 2 if narrow else x + PAD, y + min(PAD, (ch - num_h) / 2)
         if d == today:
-            pill_w = max(num_h + 6, text_width(self, label, heading) + 12)
-            fill_rect(cr, x + 6, y + 6, pill_w, num_h + 2, pal.accent_bg, (num_h + 2) / 2)
-            text(
-                cr, self, label, x + 6, y + 6, pill_w, num_h + 2, pal.accent_fg, font=heading, align="center"
-            )
-        else:
-            text(
-                cr,
-                self,
-                label,
-                x + 12,
-                y + 6,
-                cw - 18,
-                num_h + 2,
-                pal.fg if in_month else pal.dim,
-                font=heading if d.day == 1 else body,
-            )
+            fill_rect(cr, num_x, num_y, num_w, num_h, pal.accent_bg, num_h / 2)
+        color = pal.accent_fg if d == today else pal.fg if in_month else pal.dim
+        text(cr, self, label, num_x, num_y, num_w, num_h, color, font=date_font, align="center")
         cond = None if compact else self.host.weather.day(d)
-        if cond:  # the day's forecast (high and low, or just the high), on the date's line at the right
-            icon, room = line_height(self, caption), cw - text_width(self, label, heading) - 36
-            temp = cond.range_text
-            tw = text_width(self, temp, caption)
-            if tw + icon > room:
-                temp = cond.temperature_text
-                tw = text_width(self, temp, caption)
-            if tw + icon <= room:
-                right = x + cw - 8
-                text(cr, self, temp, right - tw, y + 6, tw, num_h + 2, pal.dim, font=caption)
+        if cond:  # the day's forecast high, on the date's line at the right
+            icon = line_height(self, tiny)
+            tw = text_width(self, cond.temperature_text, tiny)
+            right = x + cw - 2 * PAD
+            if right - tw - icon - 4 > num_x + num_w:
+                text(cr, self, cond.temperature_text, right - tw, num_y, tw + 1, num_h, pal.dim, font=tiny)
                 symbolic_icon(
-                    cr, self, cond.icon, right - tw - icon - 4, y + 6 + (num_h + 2 - icon) / 2, icon, pal.dim
+                    cr, self, cond.icon, right - tw - icon - 4, num_y + (num_h - icon) / 2, icon, pal.dim
                 )
 
         if compact:
-            self._draw_dots(cr, x, y, cw, ch, occs, label, heading)
+            self._draw_dots(cr, x, y, cw, ch, occs, num_x + num_w, num_y + num_h)
         else:
             shown = occs if len(occs) <= slots else occs[: max(slots - 1, 0)]
-            cy = y + daynum_h
+            cy = y + 2 * PAD + circle
             for occ in shown:
-                self._draw_chip(cr, pal, x + 6, cy, cw - 12, chip_h, occ, d, caption)
-                self._hits.add(x + 6, cy, cw - 12, chip_h, "occ", (occ, d))
+                self._draw_chip(cr, pal, x + PAD, cy, cw - 2 * PAD, chip_h, occ, d)
+                self._hits.add(x + PAD, cy, cw - 2 * PAD, chip_h, "occ", (occ, d))
                 cy += chip_h + GAP
             if len(shown) < len(occs):
                 more = len(occs) - len(shown)
@@ -282,39 +281,39 @@ class MonthView(Canvas):
                     cr,
                     self,
                     ngettext("+{n} more", "+{n} more", more).format(n=more),
-                    x + 12,
+                    x + 3 * PAD,
                     cy,
-                    cw - 18,
+                    cw - 4 * PAD,
                     chip_h,
                     pal.dim,
                     font=caption_heading,
                 )
-                self._hits.add(x + 6, cy, cw - 12, chip_h, "more", d)
+                self._hits.add(x + PAD, cy, cw - 2 * PAD, chip_h, "more", d)
         self._hits.add(x, y, cw, ch, "day", d)
         cr.restore()
 
-    def _draw_dots(self, cr, x, y, w, h, occs: list[Occurrence], label: str, font):
-        """Small screens: a colored dot per event (up to what fits) after the day number."""
+    def _draw_dots(self, cr, x, y, w, h, occs: list[Occurrence], num_right: float, num_bottom: float):
+        """Small screens: a dot in the event's color for each event, up to what fits, in
+        a row under the day's number (or beside it, in a very low cell)."""
         if not occs:
             return
-        size, gap = 6, 3
-        dot_x = x + 12 + text_width(self, label, font) + 12
-        room = int((x + w - dot_x) // (size + gap))
-        cy = y + 6 + min(line_height(self, font), h - 8) / 2 + 1
-        if room < 1:  # no room beside the number: one row under it
-            dot_x, room = x + 6, int((w - 6) // (size + gap))
-            cy = y + h - size - 2
-        for occ in occs[:room]:
+        size, gap = 5, 3
+        if h - (num_bottom - y) >= size + 3:
+            room = max(1, int((w - 4) // (size + gap)))
+            shown = occs[:room]
+            dot_x = x + (w - len(shown) * (size + gap) + gap) / 2
+            cy = num_bottom + size / 2 + 1
+        else:
+            shown = occs[: max(0, int((x + w - num_right - 4) // (size + gap)))]
+            dot_x, cy = num_right + 4, y + h / 2
+        for occ in shown:
             cr.set_source_rgba(*hex_rgb(occ.color))
             cr.arc(dot_x + size / 2, cy, size / 2, 0, 6.2832)
             cr.fill()
             dot_x += size + gap
 
-    def _chip_label(self, occ: Occurrence, d: date) -> str:
+    def _bar(self, cr, x, y, w, h, occ: Occurrence, d: date, selected: bool, declined=False) -> None:
         timed = not occ.is_banner and occ.start.date() == d
-        return f"{fmt_time_short(occ.start)} {occ.event.title}" if timed else occ.event.title
-
-    def draw_drag_copy(self, cr, occ, x, y, w, h) -> None:
         event_bar(
             cr,
             self,
@@ -323,33 +322,28 @@ class MonthView(Canvas):
             w,
             h,
             occ.color,
-            self._chip_label(occ, occ.start.date()),
-            True,
+            occ.event.title,
+            selected,
             self.theme.font("caption"),
-        )  # selected style: a neutral chip would vanish when faded
+            lead=fmt_time_short(occ.start) if timed else "",
+            warning=bool(self.host.place_warning(occ)),  # its place won't be open
+            declined=declined,
+            inset=BAR_INSET,
+        )
 
-    def _draw_chip(self, cr, pal, x, y, w, h, occ: Occurrence, d: date, font):
+    def draw_drag_copy(self, cr, occ, x, y, w, h) -> None:
+        self._bar(cr, x, y, w, h, occ, occ.start.date(), True)
+
+    def _draw_chip(self, cr, pal, x, y, w, h, occ: Occurrence, d: date):
         if occ is self._landing:
             landing(cr, x, y, w, h, occ.color)
-            text(cr, self, self._chip_label(occ, d), x + 6, y, w - 12, h, pal.dim, font=font)
+            left = chip_text_x(x, BAR_INSET)
+            font = self.theme.font("caption")
+            text(cr, self, occ.event.title, left, y, x + w - 6 - left, h, pal.dim, font=font)
             return
-        selected = occ.key in self._selected_keys
-        warning = bool(self.host.place_warning(occ))  # its place won't be open
-        with faded(cr, self.host.declined(occ.event)):
-            event_bar(
-                cr,
-                self,
-                x,
-                y,
-                w,
-                h,
-                occ.color,
-                self._chip_label(occ, d),
-                selected,
-                font,
-                radius=6,
-                warning=warning,
-            )
+        declined = self.host.declined(occ.event)
+        with faded(cr, declined):
+            self._bar(cr, x, y, w, h, occ, d, occ.key in self._selected_keys, declined)
 
     # -- keyboard -----------------------------------------------------------
 

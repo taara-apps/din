@@ -3,8 +3,8 @@ using Adw 1;
 translation-domain "din";
 
 template $DinEventEditor: Adw.Dialog {
-  content-width: 480;
-  content-height: 760;
+  content-width: 520;
+  content-height: 880;
 
   child: Adw.NavigationView nav {
     Adw.NavigationPage event_page {
@@ -96,6 +96,10 @@ template $DinEventEditor: Adw.Dialog {
                 label: _("_Join");
                 use-underline: true;
                 valign: center;
+
+                styles [
+                  "suggested-action",
+                ]
               }
             }
           }
@@ -124,9 +128,15 @@ template $DinEventEditor: Adw.Dialog {
               use-underline: true;
             }
 
+            Adw.ComboRow tz_row {
+              title: _("Time _Zone");
+              use-underline: true;
+              enable-search: true;
+            }
+
             Adw.ComboRow travel_row {
               title: _("T_ravel Time");
-              subtitle: _("Time to get there. You’ll get a “Time to Leave” reminder.");
+              subtitle: _("You’ll get a “Time to Leave” reminder.");
               use-underline: true;
             }
 
@@ -159,14 +169,6 @@ template $DinEventEditor: Adw.Dialog {
               ]
             }
 
-            Adw.ComboRow tz_row {
-              title: _("Time _Zone");
-              use-underline: true;
-              enable-search: true;
-            }
-          }
-
-          Adw.PreferencesGroup {
             // How it repeats, in one sentence; opens the Repeat page (RepeatEditor).
             Adw.ActionRow repeat_summary_row {
               title: _("_Repeat");
@@ -183,10 +185,20 @@ template $DinEventEditor: Adw.Dialog {
           Adw.PreferencesGroup reminders_group {
             title: _("Reminders");
 
-            Adw.ButtonRow add_reminder_row {
+            Adw.ActionRow add_reminder_row {
               title: _("_Add Reminder");
               use-underline: true;
-              start-icon-name: "list-add-symbolic";
+              activatable: true;
+
+              [prefix]
+              Image {
+                icon-name: "list-add-symbolic";
+                accessible-role: presentation;
+              }
+
+              styles [
+                "add-row",
+              ]
             }
           }
 
@@ -194,7 +206,6 @@ template $DinEventEditor: Adw.Dialog {
             Adw.ComboRow calendar_row {
               title: _("Ca_lendar");
               use-underline: true;
-              use-subtitle: true;
             }
 
             Adw.SwitchRow busy_row {
@@ -215,8 +226,12 @@ template $DinEventEditor: Adw.Dialog {
             description: _("Uses the calendar’s color unless you pick one");
 
             Adw.WrapBox color_box {
-              child-spacing: 6;
-              line-spacing: 6;
+              child-spacing: 8;
+              line-spacing: 8;
+
+              styles [
+                "color-card",
+              ]
 
               accessibility {
                 label: _("Color");
@@ -227,16 +242,36 @@ template $DinEventEditor: Adw.Dialog {
           Adw.PreferencesGroup links_group {
             title: _("Links and Files");
 
-            Adw.ButtonRow add_link_row {
+            Adw.ActionRow add_link_row {
               title: _("Add Lin_k…");
               use-underline: true;
-              start-icon-name: "insert-link-symbolic";
+              activatable: true;
+
+              [prefix]
+              Image {
+                icon-name: "insert-link-symbolic";
+                accessible-role: presentation;
+              }
+
+              styles [
+                "add-row",
+              ]
             }
 
-            Adw.ButtonRow attach_row {
+            Adw.ActionRow attach_row {
               title: _("Attach _File…");
               use-underline: true;
-              start-icon-name: "mail-attachment-symbolic";
+              activatable: true;
+
+              [prefix]
+              Image {
+                icon-name: "mail-attachment-symbolic";
+                accessible-role: presentation;
+              }
+
+              styles [
+                "add-row",
+              ]
             }
           }
 
@@ -302,14 +337,17 @@ template $DinEventEditor: Adw.Dialog {
               };
             }
 
-            Adw.ActionRow weekday_row {
+            Adw.PreferencesRow weekday_row {
               title: _("On");
+              activatable: false;
 
-              [suffix]
-              Box weekday_box {
-                valign: center;
-                spacing: 3;
-              }
+              child: Box weekday_box {
+                homogeneous: true;
+                margin-top: 8;
+                margin-bottom: 8;
+                margin-start: 12;
+                margin-end: 12;
+              };
             }
 
             Adw.ComboRow monthly_row {
@@ -341,13 +379,24 @@ template $DinEventEditor: Adw.Dialog {
           }
 
           Adw.PreferencesGroup {
-            Label repeat_sentence {
-              xalign: 0;
-              wrap: true;
+            Box {
+              spacing: 12;
+              margin-start: 16;
+              margin-end: 16;
 
-              styles [
-                "dim-label",
-              ]
+              Image {
+                icon-name: "media-playlist-repeat-symbolic";
+                accessible-role: presentation;
+
+                styles [
+                  "dimmed",
+                ]
+              }
+
+              Label repeat_sentence {
+                xalign: 0;
+                wrap: true;
+              }
             }
           }
         };

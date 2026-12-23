@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import calendar
 import ctypes
 import ctypes.util
 import functools
@@ -123,6 +124,9 @@ def fmt_time(dt: datetime) -> str:
 
 
 def fmt_time_range(start: datetime, end: datetime) -> str:
+    """ "9:00 – 9:15 AM", "11:30 AM – 1:00 PM" or "9:00 – 9:15"."""
+    if uses_12h_clock() and start.date() == end.date() and (start.hour < 12) == (end.hour < 12):
+        return f"{(start.hour % 12) or 12}:{start.minute:02d} – {fmt_time(end)}"
     return f"{fmt_time(start)} – {fmt_time(end)}"
 
 
@@ -202,12 +206,30 @@ def row_week_number(start: date) -> int:
     return week_number(start + timedelta(days=3))
 
 
+def month_weeks(month: date) -> int:
+    """How many weeks (rows) it takes to show the whole month."""
+    first = month.replace(day=1)
+    days = calendar.monthrange(first.year, first.month)[1]
+    return -(-((first - week_start(first)).days + days) // 7)
+
+
 # -- theme -------------------------------------------------------------------
 
 RGB = tuple[float, float, float, float]
 
 # Style classes the canvases draw text in (see Theme.font).
-TEXT_STYLES = ("caption", "caption-heading", "heading", "title-3", "body")
+TEXT_STYLES = ("caption", "caption-heading", "heading", "body", "draw-tiny", "draw-day", "draw-date")
+# Style classes whose text color is one of Taara's named colors (style.css).
+COLOR_STYLES = (
+    "draw-accent-bg",
+    "draw-accent-fg",
+    "draw-fill",
+    "draw-secondary",
+    "draw-line",
+    "draw-edge",
+    "draw-view",
+    "draw-off",
+)
 
 
 def _rgb(c: Gdk.RGBA, alpha: float | None = None) -> RGB:
@@ -217,27 +239,21 @@ def _rgb(c: Gdk.RGBA, alpha: float | None = None) -> RGB:
 
 class Theme:
     """Fonts and named colors for custom drawing, read from real widgets with
-    libadwaita style classes, so the views follow the system style: light and
-    dark, accent color, high contrast and large text."""
+    style classes (style.css), so the views follow the style: light and dark,
+    high contrast and large text."""
 
     def __init__(self, probes: Gtk.Box):
         self._labels: dict[str, Gtk.Label] = {}
-        for name in TEXT_STYLES + ("accent", "error", "warning"):
+        for name in TEXT_STYLES + COLOR_STYLES + ("error", "warning"):
             label = Gtk.Label(css_classes=[] if name == "body" else [name])
             probes.append(label)
             self._labels[name] = label
-        self._suggested = Gtk.Button(css_classes=["suggested-action"])
-        probes.append(self._suggested)
 
     def font(self, style: str = "body") -> Pango.FontDescription:
         return self._labels[style].get_pango_context().get_font_description()
 
     def color(self, style: str) -> RGB:
         return _rgb(self._labels[style].get_color())
-
-    @property
-    def accent_fg(self) -> RGB:
-        return _rgb(self._suggested.get_color())
 
 
 class Palette:
@@ -247,29 +263,22 @@ class Palette:
         manager = Adw.StyleManager.get_default()
         self.high_contrast = manager.get_high_contrast()
         self.fg: RGB = _rgb(widget.get_color(), 1.0)
-        self.accent: RGB = theme.color("accent")  # accent for text and lines
-        self.accent_bg: RGB = _rgb(Adw.AccentColor.to_rgba(manager.get_accent_color()), 1.0)
-        self.accent_fg: RGB = theme.accent_fg
+        self.accent_bg: RGB = theme.color("draw-accent-bg")
+        self.accent_fg: RGB = theme.color("draw-accent-fg")
         self.error: RGB = theme.color("error")
         self.warning: RGB = theme.color("warning")
+        self.dim: RGB = theme.color("draw-secondary")  # secondary text
+        self.line: RGB = theme.color("draw-line")  # separators
+        self.fill: RGB = theme.color("draw-fill")  # events
+        self.edge: RGB = theme.color("draw-edge")  # outlines: travel time, declined events
+        self.view: RGB = theme.color("draw-view")  # the grid
+        self.off: RGB = theme.color("draw-off")  # time off: evenings, weekends, other months
 
     def fg_alpha(self, alpha: float) -> RGB:
         return (*self.fg[:3], alpha)
 
     def accent_alpha(self, alpha: float) -> RGB:
         return (*self.accent_bg[:3], min(1.0, alpha * (2 if self.high_contrast else 1)))
-
-    @property
-    def dim(self) -> RGB:  # matches libadwaita's --dim-opacity
-        return self.fg_alpha(0.9 if self.high_contrast else 0.55)
-
-    @property
-    def line(self) -> RGB:
-        return self.fg_alpha(0.5 if self.high_contrast else 0.15)
-
-    @property
-    def faint_line(self) -> RGB:
-        return self.fg_alpha(0.25 if self.high_contrast else 0.06)
 
 
 # -- event colors (user data: calendar and event colors) ---------------------
@@ -332,7 +341,12 @@ ALIGNMENTS = {"left": Pango.Alignment.LEFT, "center": Pango.Alignment.CENTER, "r
 
 
 def _layout(
-    widget: Gtk.Widget, s: str, font: Pango.FontDescription | None, width: int = -1, align: str = "left"
+    widget: Gtk.Widget,
+    s: str,
+    font: Pango.FontDescription | None,
+    width: int = -1,
+    align: str = "left",
+    strike: bool = False,
 ) -> Pango.Layout:
     """A laid out text, reused from earlier frames when possible: laying out text
     is much slower than drawing it. Font or display changes make a new one."""
@@ -340,7 +354,7 @@ def _layout(
     cache = getattr(widget, "_din_layouts", None)
     if cache is None or cache[0] is not context or len(cache[1]) > LAYOUTS_KEPT:
         cache = widget._din_layouts = (context, {})
-    key = (context.get_serial(), s, font.to_string() if font else None, width, align)
+    key = (context.get_serial(), s, font.to_string() if font else None, width, align, strike)
     layout = cache[1].get(key)
     if layout is None:
         layout = widget.create_pango_layout(s)
@@ -350,6 +364,10 @@ def _layout(
             layout.set_width(width)
             layout.set_ellipsize(Pango.EllipsizeMode.END)
         layout.set_alignment(ALIGNMENTS[align])
+        if strike:
+            attributes = Pango.AttrList()
+            attributes.insert(Pango.attr_strikethrough_new(True))
+            layout.set_attributes(attributes)
         cache[1][key] = layout
     return layout
 
@@ -367,11 +385,12 @@ def text(
     font: Pango.FontDescription | None = None,
     align="left",
     valign="center",
+    strike=False,
 ):
     """Draw s inside the box (x, y, w, h), ellipsized to fit."""
     if w <= 0 or h <= 0:
         return
-    layout = _layout(widget, s, font, int(w * Pango.SCALE), align)
+    layout = _layout(widget, s, font, int(w * Pango.SCALE), align, strike)
     _tw, th = layout.get_pixel_size()
     ty = {"top": y, "center": y + (h - th) / 2, "bottom": y + h - th}[valign]
     cr.save()
@@ -394,7 +413,7 @@ def text_width(widget: Gtk.Widget, s: str, font: Pango.FontDescription | None = 
 class faded:
     """with faded(cr, on): what's drawn inside is see-through (an invitation you declined)."""
 
-    def __init__(self, cr, on: bool, alpha: float = 0.45):
+    def __init__(self, cr, on: bool, alpha: float = 0.6):
         self.cr, self.on, self.alpha = cr, on, alpha
 
     def __enter__(self):
@@ -408,27 +427,34 @@ class faded:
         return False
 
 
-def event_chip(cr, widget, x, y, w, h, color: str, selected: bool, radius=6) -> RGB:
-    """Taara's event chip (design/taara/components/CalendarView.md): a neutral fill
-    with a 3px bar in the calendar's color. Text goes on it in the ink color,
-    never in the calendar's color. Selection is a stronger fill and an outline,
-    so it doesn't rely on color. Returns the ink color for the text."""
-    pal = getattr(widget, "frame_palette", None)  # this frame's colors, if the canvas has them
-    if pal is not None:
-        ink, high_contrast = pal.fg, pal.high_contrast
-    else:
-        ink = _rgb(widget.get_color(), 1.0)
-        high_contrast = Adw.StyleManager.get_default().get_high_contrast()
-    fill = (0.2 if selected else 0.08) * (2 if high_contrast else 1)
-    fill_rect(cr, x, y, w, h, (*ink[:3], fill), radius)
-    cr.save()
-    rounded_rect(cr, x, y, w, h, radius)
-    cr.clip()
-    fill_rect(cr, x, y, 3, h, hex_rgb(color))
-    cr.restore()
-    if selected:
-        stroke_rect(cr, x + 1, y + 1, w - 2, h - 2, (*ink[:3], 0.8), radius - 1, 1.5)
+RADIUS = 8  # an event's corners
+BAR = 4  # the width of the calendar's color bar in an event
+
+
+def event_chip(
+    cr, widget, x, y, w, h, color: str, selected: bool, declined: bool = False, inset: int = 6
+) -> RGB:
+    """An event: a neutral fill with a bar in the calendar's color, inset from the edge.
+    Text goes on it in the ink color, never in the calendar's color. Selected, it takes
+    the accent color. An invitation you declined is an outline instead of a fill.
+    Returns the color for the text, which starts at chip_text_x()."""
+    pal = getattr(widget, "frame_palette", None) or widget.palette()  # this frame's colors
+    ink = pal.accent_fg if selected else pal.fg
+    fill = pal.accent_bg if selected else pal.view if declined else pal.fill
+    fill_rect(cr, x, y, w, h, fill, RADIUS)
+    if declined or pal.high_contrast:
+        stroke_rect(cr, x, y, w, h, pal.edge, RADIUS, 1)
+    bar_h = max(4, h - 8)
+    bar_y = y + (h - bar_h) / 2
+    if selected:  # a thin ring keeps the color apart from the accent
+        fill_rect(cr, x + inset - 1, bar_y - 1, BAR + 2, bar_h + 2, (*ink[:3], 0.4), BAR / 2 + 1)
+    fill_rect(cr, x + inset, bar_y, BAR, bar_h, hex_rgb(color), BAR / 2)
     return ink
+
+
+def chip_text_x(x: float, inset: int = 6) -> float:
+    """Where an event's text starts, after its color bar."""
+    return x + inset + BAR + 5
 
 
 def event_bar(
@@ -442,14 +468,39 @@ def event_bar(
     label: str,
     selected: bool,
     font: Pango.FontDescription,
-    radius=6,
+    *,
+    lead: str = "",
+    lead_font: Pango.FontDescription | None = None,
     warning: bool = False,
+    declined: bool = False,
+    inset: int = 6,
 ):
     """An event chip with its label on one line.
+    lead: a quieter text before the label (its time, in the month view).
     warning: a badge at the end (its place is closed then, say)."""
-    ink = event_chip(cr, widget, x, y, w, h, color, selected, radius)
+    ink = event_chip(cr, widget, x, y, w, h, color, selected, declined, inset)
     badge = warning_badge(cr, widget, x + w - 4, y, h, ink) if warning else 0
-    text(cr, widget, label, x + 9, y, w - 15 - badge, h, ink, font=font)
+    left, right = chip_text_x(x, inset), x + w - 6 - badge
+    if lead:
+        color_ = ink if selected else widget.frame_palette.dim
+        text(cr, widget, lead, left, y, right - left, h, color_, font=lead_font or font, strike=declined)
+        left += text_width(widget, lead + " ", lead_font or font)
+    text(cr, widget, label, left, y, right - left, h, ink, font=font, strike=declined)
+
+
+HANDLE = 8  # the size of the round handles on a selected event
+
+
+def handle(cr, x, y, pal: Palette) -> None:
+    """A round handle centered at (x, y): this edge can be dragged."""
+    for radius, color in (
+        (HANDLE / 2 + 3, pal.view),
+        (HANDLE / 2 + 2, pal.accent_bg),
+        (HANDLE / 2, pal.view),
+    ):
+        cr.set_source_rgba(*color)
+        cr.arc(x, y, radius, 0, 2 * math.pi)
+        cr.fill()
 
 
 def warning_badge(cr, widget, right, y, h, rgba: RGB) -> float:
@@ -501,17 +552,22 @@ def _icon_shape(widget: Gtk.Widget, name: str, size: int, scale: int):
     return cairo.ImageSurface.create_for_data(data, cairo.FORMAT_A8, w, h, stride), data
 
 
-def landing(cr, x, y, w, h, color: str, radius=6):
+def dashed_rect(cr, x, y, w, h, rgba: RGB, radius: float = RADIUS, width: float = 1) -> None:
+    cr.save()
+    cr.set_dash([4, 3])
+    stroke_rect(cr, x, y, w, h, rgba, radius, width)
+    cr.restore()
+
+
+def landing(cr, x, y, w, h, color: str, radius=RADIUS):
     """Where a duplicated event will land: a faint fill and a dashed outline."""
     rgb = hex_rgb(color)
     fill_rect(cr, x, y, w, h, (*rgb[:3], 0.18), radius)
-    cr.set_dash([4, 3])
-    stroke_rect(cr, x, y, w, h, (*rgb[:3], 0.9), radius, 1.5)
-    cr.set_dash([])
+    dashed_rect(cr, x, y, w, h, (*rgb[:3], 0.9), radius, 1.5)
 
 
 def focus_ring(cr, x, y, w, h, pal: Palette):
-    stroke_rect(cr, x + 1, y + 1, w - 2, h - 2, pal.accent_bg, 6, 2)
+    stroke_rect(cr, x + 1, y + 1, w - 2, h - 2, pal.accent_bg, RADIUS, 2)
 
 
 def spoken_event(occ, calendar: str = "", day_format: str = "%A") -> str:
