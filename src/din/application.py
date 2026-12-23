@@ -28,6 +28,7 @@ from .widgets.dock import DockPage
 from .widgets.draw import fmt_hour
 from .widgets.editor import REMINDER_CHOICES
 from .widgets.place_search import PlaceSearch
+from .widgets.preferences import PreferencesDialog
 from .window import VIEWS, Window
 
 
@@ -356,12 +357,15 @@ class Application(Adw.Application):
         autostart.set_active(desktop.autostart_enabled(config))
         autostart.connect("notify::active", lambda row, _p: desktop.set_autostart(row.get_active(), config))
 
-        dialog = get("dialog")
-        dialog.add(CalendarsPage(self.backend, window, window.toast))
-        dialog.add(DockPage(window))
-        if page_name:
-            dialog.set_visible_page_name(page_name)
-        dialog.present(window)
+        pages = [
+            get("general"),
+            get("views"),
+            CalendarsPage(self.backend, window, window.toast),
+            get("notifications"),
+            get("online_extras"),
+            DockPage(window),
+        ]
+        PreferencesDialog(pages, page_name).present(window)
 
     def _on_background_toggled(self, row, _pspec) -> None:
         self.config["run-in-background"] = row.get_active()
