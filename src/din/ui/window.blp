@@ -44,6 +44,12 @@ menu primary_menu {
     }
 
     item {
+      label: _("C_ountdowns…");
+      action: "win.countdowns";
+      icon: "din-countdowns-symbolic";
+    }
+
+    item {
       label: _("Pr_int…");
       action: "win.print";
       icon: "document-print-symbolic";
@@ -296,6 +302,33 @@ template $DinWindow: Adw.ApplicationWindow {
               styles [
                 "dimmed",
               ]
+            }
+          }
+
+          Box countdowns_section {
+            orientation: vertical;
+            visible: false;
+
+            Label {
+              label: _("Countdowns");
+              xalign: 0;
+
+              styles [
+                "sidebar-section",
+              ]
+            }
+
+            ListBox countdowns_list {
+              selection-mode: none;
+
+              styles [
+                "navigation-sidebar",
+                "sidebar-list",
+              ]
+
+              accessibility {
+                label: _("Countdowns");
+              }
             }
           }
 

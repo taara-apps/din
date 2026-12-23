@@ -24,6 +24,7 @@ The design's feature list has 158 features and marks some as New: they weren't i
 - [x] Compact mode
 - [x] 12 or 24-hour time
 - [x] Search in Preferences
+- [x] Countdowns
 
 ## To build, in this order
 
@@ -35,7 +36,6 @@ Everyday things:
 - [x] Recent searches
 - [x] Recently Deleted, for 30 days
 - [x] Copy My Free Times
-- [ ] Countdowns
 - [ ] Templates, also while typing
 - [ ] Find a time for everyone
 

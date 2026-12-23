@@ -119,6 +119,9 @@ class Event:
     # Reads organizer and attendees from the calendar data the first time they're
     # needed (load_people), not for every event: a guest list can be long.
     people_loader: Any = field(default=None, repr=False, compare=False)
+    # Din counts down to it: chosen in the editor, kept in Din's settings (widgets/countdowns.py)
+    # and never in the calendar, so only the editor's events have it.
+    counted: bool = False
     # Where it lives.
     calendar: str | None = None  # EDS source UID
     uid: str | None = None  # iCalendar UID

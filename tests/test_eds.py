@@ -579,6 +579,23 @@ def _ics(numbers, edited=False) -> str:
     return "\r\n".join(lines + ["END:VCALENDAR", ""])
 
 
+def test_next_time(backend, cal):
+    now = datetime(2026, 11, 25, 14, 0)
+    add = [
+        Event("Over", datetime(2026, 11, 1, 9), datetime(2026, 11, 1, 10)),
+        Event("On now", datetime(2026, 11, 25, 13), datetime(2026, 11, 25, 15)),
+        Event("Leap day", datetime(2024, 2, 29), datetime(2024, 3, 1), all_day=True, freq=Freq.YEARLY),
+        Event("Next New Year", datetime(2020, 1, 1), datetime(2020, 1, 2), all_day=True, freq=Freq.YEARLY),
+    ]
+    uids = [backend.plan_create(cal.uid, ev)() for ev in add]
+    pump(backend, lambda: all(uid in cal.items for uid in uids))
+    found = [backend.next_time(cal.uid, uid, now) for uid in uids]
+    assert found[0] is None
+    assert [o.start for o in found[1:]] == [add[1].start, datetime(2028, 2, 29), datetime(2027, 1, 1)]
+    assert backend.next_time(cal.uid, "gone", now) is None
+    assert backend.next_time("gone", uids[1], now) is None
+
+
 def test_import_many_and_again(backend, cal):
     assert backend.import_text(cal.uid, _ics(range(450), edited=True)) == 451
     pump(backend, lambda: any(o.event.title == "Weekly (moved)" for o in occs(backend, cal)))

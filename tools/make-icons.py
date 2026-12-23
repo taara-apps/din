@@ -126,11 +126,18 @@ OWN_NAMES = {
     "din-clock": "clock",
     "din-free-times": "calendar-check",
     "din-recently-deleted": "trash",  # not red in the menu, as "user-trash" is there
+    "din-countdowns": "hourglass",
     "din-find-date": "calendar-search",
     "din-no-results": "search-x",
     "din-same-length": "stretch-horizontal",
     "din-space-evenly": "align-vertical-space-around",
     "din-today": "calendar-1",
+}
+# Lucide icons the design uses that aren't in the kit's folder (same style and license).
+MORE = {
+    "hourglass": '<path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.172a2 2 0 0 0-.586-1.414'
+    'L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22"/><path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12'
+    'l4.414-4.414A2 2 0 0 0 17 6.172V2"/>',
 }
 
 Point = tuple[float, float]
@@ -294,7 +301,8 @@ def filled(shapes: str, width: float) -> str:
 
 def main(source: Path) -> None:
     data = json.loads((source / "icons.json").read_text("utf-8"))
-    icons, width = data["icons"], data["style"]["strokeWidth"]
+    icons = data["icons"] | {name: {"svg": svg} for name, svg in MORE.items()}
+    width = data["style"]["strokeWidth"]
     by_alias = {alias: name for name, icon in icons.items() for alias in icon.get("aliases", [])}
     shutil.rmtree(THEME, ignore_errors=True)
     (THEME / "symbolic").mkdir(parents=True)

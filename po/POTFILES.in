@@ -63,3 +63,4 @@ src/din/widgets/colorrow.py
 src/din/widgets/emptypage.py
 src/din/widgets/freetimes.py
 src/din/widgets/gotodate.py
+src/din/widgets/countdowns.py
