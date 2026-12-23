@@ -73,3 +73,9 @@ def test_translation_function_is_never_shadowed():
                 raise AssertionError(f"{path.name}:{node.lineno} assigns to _")
             if isinstance(node, ast.arg) and node.arg == "_":
                 raise AssertionError(f"{path.name}:{node.lineno} uses _ as a parameter")
+
+
+def test_every_icon_is_in_the_resources():
+    listed = (PKG / "din.gresource.xml").read_text()
+    icons = [p.relative_to(PKG).as_posix() for p in (PKG / "icons").rglob("*.svg")]
+    assert icons and [i for i in icons if i not in listed] == []

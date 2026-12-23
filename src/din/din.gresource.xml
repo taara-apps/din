@@ -17,6 +17,7 @@
     <file preprocess="xml-stripblanks">icons/scalable/actions/din-today-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/din-calendars-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/din-clock-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/din-free-times-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/din-bottom-bar-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/din-find-date-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/din-align-starts-symbolic.svg</file>

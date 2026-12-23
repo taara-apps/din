@@ -28,12 +28,12 @@ The design's feature list has 158 features and marks some as New: they weren't i
 
 Everyday things:
 
-- [ ] Drag a task onto the calendar to set time aside
+- [x] Drag a task onto the calendar to set time aside
 - [x] Your own reminder time
 - [x] Tentative events have their own look
 - [x] Recent searches
 - [ ] Recently Deleted, for 30 days
-- [ ] Copy My Free Times
+- [x] Copy My Free Times
 - [ ] Countdowns
 - [ ] Templates, also while typing
 

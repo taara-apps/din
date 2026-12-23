@@ -124,11 +124,12 @@ OWN_NAMES = {
     "din-bottom-bar": "panel-bottom",
     "din-calendars": "calendars",
     "din-clock": "clock",
+    "din-free-times": "calendar-check",
     "din-find-date": "calendar-search",
     "din-no-results": "search-x",
     "din-same-length": "stretch-horizontal",
     "din-space-evenly": "align-vertical-space-around",
-    "din-today": "calendar-check",
+    "din-today": "calendar-1",
 }
 
 Point = tuple[float, float]

@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 from typing import TYPE_CHECKING
 
 from gi.repository import Gdk, GLib, Gtk
@@ -13,6 +13,7 @@ from gi.repository import Gdk, GLib, Gtk
 from ..layout import DRAG_THRESHOLD, DragState
 from ..model.models import Occurrence, TaskMark
 from .draw import Palette, fill_rect, on_task_box, stroke_rect
+from .taskdrag import Dragged, drag_source, show_icon
 
 CONTROL, SHIFT, ALT = (
     Gdk.ModifierType.CONTROL_MASK,
@@ -57,7 +58,7 @@ class Canvas(Gtk.Overlay):
     """
 
     def __init__(self, host: Window, accessible_name: str):
-        super().__init__()
+        super().__init__(css_classes=["calendar-canvas"])
         self.host = host
         self.area = Gtk.DrawingArea(hexpand=True, vexpand=True, can_target=False)
         self.area.set_draw_func(lambda _a, cr, w, h: self.draw(cr, w, h))
@@ -96,6 +97,15 @@ class Canvas(Gtk.Overlay):
         drag.connect("drag-update", self._on_drag_update)
         drag.connect("drag-end", self._on_drag_end)
         self.add_controller(drag)
+
+        # Tasks: from here, from the sidebar, or onto another day.
+        self.add_controller(drag_source(self._task_at))
+        tasks = Gtk.DropTarget.new(Dragged, Gdk.DragAction.COPY)
+        tasks.set_preload(True)  # its title shows in the view before it's let go
+        tasks.connect("motion", self._on_task_over)
+        tasks.connect("leave", lambda target: self._end_task_drag(target.get_current_drop()))
+        tasks.connect("drop", self._on_task_dropped)
+        self.add_controller(tasks)
 
         long_press = Gtk.GestureLongPress(touch_only=True)
         long_press.connect("pressed", lambda _g, x, y: self._context(x, y))
@@ -345,6 +355,59 @@ class Canvas(Gtk.Overlay):
             self._drag_to(*self._drag_offset)
         return False
 
+    # -- dragging a task ------------------------------------------------------
+    # It goes along the same way as a copy of an event: the view shows where it lands.
+
+    def _task_at(self, x: float, y: float):
+        occ = None if self._held & (CONTROL | SHIFT) else self.occurrence_at(x, y)
+        return occ.task if isinstance(occ, TaskMark) and not occ.task.readonly else None
+
+    def _on_task_over(self, target, x, y) -> Gdk.DragAction:
+        dragged = target.get_value()
+        if dragged is None:
+            return Gdk.DragAction.COPY  # not read yet
+        if self._move is None:
+            grabbed = self.task_drag(dragged.task, x, y)
+            if grabbed is None:
+                return Gdk.DragAction(0)
+            self._move, self._origin, self._stopped = grabbed, (0, 0), False
+            self._box_from = None
+        self._held = ALT
+        self._drag_to(x, y)
+        show_icon(target.get_current_drop(), False)
+        return Gdk.DragAction.COPY
+
+    def _end_task_drag(self, drop) -> DragState | None:
+        m, self._move = self._move, None
+        self._drag_offset, self._dragged, self._held = None, False, Gdk.ModifierType(0)
+        self.set_cursor_from_name(None)
+        self.on_drag_stopped()
+        self.show_drag()
+        show_icon(drop, True)
+        return m
+
+    def _on_task_dropped(self, target, dragged, x, y) -> bool:
+        self._on_task_over(target, x, y)
+        m = self._end_task_drag(target.get_current_drop())
+        if m is None:
+            return False
+        [(_occ, start, end)] = m.changes()
+        if m.occ.event.all_day:
+            self.host.move_task(dragged.task, start.date())
+        else:
+            self.host.set_aside(dragged.task, start, end)
+        return True
+
+    def task_drag(self, task, x, y) -> DragState | None:
+        """A task comes in at (x, y): as what, and from where on it's dragged. On a day
+        it's due then; views with hours set time aside for it."""
+        day = self.day_at(x, y)
+        if day is None:
+            return None
+        start = datetime.combine(day, time())
+        occ = self.host.task_event(task, start, start + timedelta(days=1), all_day=True)
+        return DragState(occ, self.day_anchor(x, day), group=[occ], active=True, copy=True, new=True)
+
     def drag_cursor(self) -> str:
         return "copy" if self._move and self._move.copy else "grabbing"
 
@@ -429,6 +492,12 @@ class Canvas(Gtk.Overlay):
             self.host.edit_task(occ.task)
 
     # -- overridden by views ----------------------------------------------
+
+    def day_at(self, x: float, y: float): ...
+
+    def day_anchor(self, x: float, day):
+        """Where a drag that begins on day counts from: see DragState.anchor."""
+        return day
 
     def draw(self, cr, width, height): ...
 

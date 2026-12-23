@@ -77,6 +77,7 @@ class DragState:
     group: list[Occurrence] = field(default_factory=list)  # everything that comes along
     active: bool = False  # becomes True once the pointer has moved far enough
     copy: bool = False  # leaves the originals where they are
+    new: bool = False  # nothing is there yet: a task that time is set aside for
     both: bool = False  # resizing: the other end goes the other way
     days: int = 0  # moved by this many days
     shift: timedelta = timedelta()  # and this much earlier or later (not all-day events)

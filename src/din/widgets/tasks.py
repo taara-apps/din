@@ -15,6 +15,7 @@ from ..model.models import Task
 from ..resources import RESOURCE_BASE
 from .draw import fmt_time
 from .editor import CalendarChoice, DateButton, TimeButton, confirm_discard, fmt_date
+from .taskdrag import drag_source
 
 
 def due_text(task: Task, today: date | None = None) -> str:
@@ -62,6 +63,8 @@ def task_row(
     row.add_prefix(check)
     row.connect("activated", lambda _r: on_open(task))
     row.task = task
+    if not task.readonly:  # onto the calendar, to set time aside for it or move it
+        row.add_controller(drag_source(lambda _x, _y: task))
     return row
 
 
@@ -81,6 +84,8 @@ class TaskDialog(Adw.Dialog):
     time_row: Adw.ActionRow = Gtk.Template.Child()
     list_row: Adw.ComboRow = Gtk.Template.Child()
     notes_view: Gtk.TextView = Gtk.Template.Child()
+    aside_group: Adw.PreferencesGroup = Gtk.Template.Child()
+    aside_row: Adw.ButtonRow = Gtk.Template.Child()
     delete_group: Adw.PreferencesGroup = Gtk.Template.Child()
     delete_row: Adw.ButtonRow = Gtk.Template.Child()
 
@@ -91,6 +96,7 @@ class TaskDialog(Adw.Dialog):
         lists: list[CalendarChoice],
         on_save: Callable[[Task], None],
         on_delete: Callable[[], None] | None = None,
+        on_set_aside: Callable[[Task], None] | None = None,
         new: bool = False,
     ):
         super().__init__(title=_("New Task") if new else _("Edit Task"))
@@ -123,6 +129,8 @@ class TaskDialog(Adw.Dialog):
         self.list_row.set_selected(uids.index(task.list) if task.list in uids else 0)
         self.notes_view.get_buffer().set_text(task.notes)
         self.delete_group.set_visible(on_delete is not None and not task.readonly)
+        self.aside_group.set_visible(on_set_aside is not None)
+        self.aside_row.connect("activated", lambda _r: self._leave(on_set_aside))
         self.delete_row.connect("activated", lambda _r: self._delete())
 
         if task.readonly:
@@ -170,11 +178,23 @@ class TaskDialog(Adw.Dialog):
         )
 
     def _save(self) -> None:
-        if not self.save_button.get_sensitive():
-            return
-        task = self.result()
+        if self.save_button.get_sensitive():
+            self._leave()
+
+    def _leave(self, then: Callable[[Task], None] | None = None) -> None:
+        """Save it if it was changed, and go on to something else."""
+        task, changed = self.result(), self.save_button.get_sensitive()
         self.force_close()
-        self._on_save(task)
+        if changed and not (then and self._unchanged(task)):
+            self._on_save(task)
+        if then:
+            then(task)
+
+    def _unchanged(self, task: Task) -> bool:
+        t = self._task
+        return (task.title, task.due, task.done, task.notes) == (t.title, t.due, t.done, t.notes) and (
+            task.new_list is None
+        )
 
     def _delete(self) -> None:
         self.force_close()
