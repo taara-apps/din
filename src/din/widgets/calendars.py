@@ -14,8 +14,9 @@ from ..model import ical
 from ..model.dates import fmt_day
 from ..model.eds import Backend, Calendar, ImportPlan
 from ..model.models import EVENT_COLORS
-from .dialogs import form_dialog
+from .dialogs import add_row, form_dialog
 from .draw import fmt_date_time
+from .preferences import PreferencesDialog
 from .style import color_css_class
 
 
@@ -111,10 +112,9 @@ class CalendarsPage(Adw.PreferencesPage):
         self.connect("unmap", lambda *_args: self._follow_changes(False))
 
         self.calendars = Adw.PreferencesGroup(title=_("Calendars"))
-        self.new_row = Adw.ButtonRow(
-            title=_("_New Calendar…"), use_underline=True, start_icon_name="list-add-symbolic"
+        self.new_row = add_row(
+            _("_New Calendar…"), "list-add-symbolic", lambda: new_calendar_dialog(backend, self)
         )
-        self.new_row.connect("activated", lambda *_args: new_calendar_dialog(backend, self))
         self.add(self.calendars)
 
         sources = Adw.PreferencesGroup(title=_("Other Sources"))
@@ -141,9 +141,7 @@ class CalendarsPage(Adw.PreferencesPage):
                 lambda *_args: holidays_dialog(backend, self),
             ),
         ]:
-            row = Adw.ButtonRow(title=title, use_underline=True, start_icon_name=icon)
-            row.connect("activated", handler)
-            sources.add(row)
+            sources.add(add_row(title, icon, handler))
         self.add(sources)
 
         accounts = Adw.PreferencesGroup(title=_("Online Accounts"))
@@ -153,11 +151,7 @@ class CalendarsPage(Adw.PreferencesPage):
                 "added in GNOME Settings and appear here automatically. Din never asks for passwords."
             )
         )
-        row = Adw.ButtonRow(
-            title=_("_Online Accounts"), use_underline=True, start_icon_name="avatar-default-symbolic"
-        )
-        row.connect("activated", lambda *_args: open_online_accounts())
-        accounts.add(row)
+        accounts.add(add_row(_("_Online Accounts"), "avatar-default-symbolic", open_online_accounts))
         self.add(accounts)
         self._rebuild()
 
@@ -178,7 +172,7 @@ class CalendarsPage(Adw.PreferencesPage):
             self.calendars.add(row)
         # The open subpage's calendar was removed (here, or elsewhere): go back.
         if self._subpage and self.backend.calendar(self._subpage[0].uid) is None:
-            dialog = self.get_ancestor(Adw.PreferencesDialog)
+            dialog = self.get_ancestor(PreferencesDialog)
             if dialog:
                 dialog.pop_subpage()
             self._subpage = None
@@ -211,7 +205,7 @@ class CalendarsPage(Adw.PreferencesPage):
 
     def _open(self, cal: Calendar) -> None:
         """A calendar's own page: name, color, shown or not, export, remove."""
-        dialog = self.get_ancestor(Adw.PreferencesDialog)
+        dialog = self.get_ancestor(PreferencesDialog)
         page = Adw.PreferencesPage()
         details = Adw.PreferencesGroup()
         name = Adw.EntryRow(
@@ -241,13 +235,13 @@ class CalendarsPage(Adw.PreferencesPage):
         page.add(details)
 
         actions = Adw.PreferencesGroup()
-        export = Adw.ButtonRow(
-            title=_("_Export…"), use_underline=True, start_icon_name="document-save-symbolic"
+        actions.add(
+            add_row(
+                _("_Export…"),
+                "document-save-symbolic",
+                lambda: export_calendars(self.backend, self, [cal], cal.name, self._toast),
+            )
         )
-        export.connect(
-            "activated", lambda _r: export_calendars(self.backend, self, [cal], cal.name, self._toast)
-        )
-        actions.add(export)
         page.add(actions)
         if can_remove(cal):  # on its own, at the bottom
             remove = Adw.ButtonRow(title=_("_Remove Calendar"), use_underline=True)

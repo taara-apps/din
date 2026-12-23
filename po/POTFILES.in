@@ -36,6 +36,7 @@ src/din/widgets/eventpopover.py
 src/din/widgets/minicalendar.py
 src/din/widgets/month.py
 src/din/widgets/place_search.py
+src/din/widgets/preferences.py
 src/din/widgets/print_dialog.py
 src/din/widgets/style.py
 src/din/widgets/tasks.py
