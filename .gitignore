@@ -8,3 +8,5 @@ build/
 .flatpak/
 .flatpak-builder/
 *.flatpak
+# graphify knowledge graph
+graphify-out/
