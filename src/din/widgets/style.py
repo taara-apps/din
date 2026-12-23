@@ -24,8 +24,9 @@ def _foreground(hex_color: str) -> str:
     """Dark or light, whichever is readable on the given color."""
     c = Gdk.RGBA()
     c.parse(f"#{hex_color}")
-    lum = 0.299 * c.red + 0.587 * c.green + 0.114 * c.blue
-    return "rgb(0 0 6 / 80%)" if lum > 0.65 else "white"
+    r, g, b = (x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in (c.red, c.green, c.blue))
+    light = 0.2126 * r + 0.7152 * g + 0.0722 * b  # as WCAG measures it
+    return "rgb(0 0 6 / 80%)" if light > 0.25 else "white"
 
 
 def _key(color: str) -> str:
@@ -105,6 +106,9 @@ def _use_taara_icons() -> None:
 
 def install() -> None:
     _use_taara_icons()
+    # I and O on switches, as Taara draws them, so on and off don't rely on color.
+    if settings := Gtk.Settings.get_default():
+        settings.props.gtk_show_status_shapes = True
     for _name, hex_color in EVENT_COLORS:
         _colors.add(hex_color.lstrip("#").lower())
     _reload()

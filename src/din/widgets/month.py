@@ -11,7 +11,7 @@ from datetime import date, datetime, time, timedelta
 from ..i18n import N_, _, ngettext
 from ..layout import DragState
 from ..model.dates import date_format
-from ..model.models import Occurrence, days_covered
+from ..model.models import Occurrence, TaskMark, days_covered
 from .canvas import Canvas, Hits
 from .draw import (
     RADIUS,
@@ -31,6 +31,7 @@ from .draw import (
     spoken_day,
     stroke_rect,
     symbolic_icon,
+    task_bar,
     text,
     text_width,
     vline,
@@ -335,6 +336,9 @@ class MonthView(Canvas):
         self._bar(cr, x, y, w, h, occ, occ.start.date(), True)
 
     def _draw_chip(self, cr, pal, x, y, w, h, occ: Occurrence, d: date):
+        if isinstance(occ, TaskMark):
+            task_bar(cr, self, x, y, w, h, occ.event.title, self.theme.font("caption"))
+            return
         if occ is self._landing:
             landing(cr, x, y, w, h, occ.color)
             left = chip_text_x(x, BAR_INSET)
@@ -368,13 +372,14 @@ class MonthView(Canvas):
     def on_click(self, x, y):
         kind, payload, box = self._hits.find(x, y)
         if kind == "occ":
-            self.host.show_event(payload[0], self, box)
+            self.open_occurrence(payload[0], x, box)
 
     def on_double(self, x, y):
         kind, payload, _box = self._hits.find(x, y)
         self._move = None
         if kind == "occ":
-            self.host.edit_occurrence(payload[0])
+            if not isinstance(payload[0], TaskMark):  # its first click opened it already
+                self.host.edit_occurrence(payload[0])
         elif kind == "day":
             start = datetime.combine(payload, time(9))
             self.host.create_event(start, None, False)

@@ -17,7 +17,7 @@ from gi.repository import Adw, Gio, GLib, GObject, Gtk
 
 from . import DONATE_URL, HELP_URL, VERSION, desktop, places
 from .config import Config
-from .i18n import _
+from .i18n import _, ngettext
 from .model import ical
 from .model.eds import Backend
 from .reminders import ReminderService
@@ -323,6 +323,31 @@ class Application(Adw.Application):
             style.set_style(config["style"])
 
         look.connect("notify::active-name", restyle)
+        switch("compact", "compact")
+        writable = [(c.name, c.uid) for c in self.backend.writable_calendars()]
+        combo("new_event_calendar", "new-event-calendar", [(_("Last used"), ""), *writable], apply=False)
+        combo(
+            "all_day_reminder",
+            "all-day-reminder",
+            [
+                (_("None"), -1),
+                (_("1 day before, {time}").format(time=fmt_hour(9)), 900),
+                (_("1 day before, {time}").format(time=fmt_hour(18)), 360),
+                (_("1 week before, {time}").format(time=fmt_hour(9)), 7 * 1440 - 540),
+            ],
+            apply=False,
+        )
+        minutes = lambda *n: [(ngettext("{n} minute", "{n} minutes", m).format(n=m), m) for m in n]  # noqa: E731
+        combo("snap_minutes", "snap-minutes", minutes(5, 10, 15, 30) + [(_("1 hour"), 60)], apply=False)
+        combo(
+            "open_with",
+            "open-with",
+            [(_("Last used view"), "")]
+            + [(_("Day"), "day"), (_("Week"), "week"), (_("Month"), "month"), (_("Agenda"), "agenda")],
+            apply=False,
+        )
+        combo("snooze_minutes", "snooze-minutes", minutes(5, 10, 15, 30) + [(_("1 hour"), 60)], apply=False)
+        switch("leave_reminders", "leave-reminders", apply=False)
         combo(
             "default_reminder",
             "default-reminder",
@@ -345,19 +370,22 @@ class Application(Adw.Application):
         combo(
             "first_weekday",
             "first-weekday",
-            [(_("Use the system setting"), -1), (_("Sunday"), 6), (_("Monday"), 0), (_("Saturday"), 5)],
+            [(_("From the region"), -1), (_("Sunday"), 6), (_("Monday"), 0), (_("Saturday"), 5)],
         )
-        combo("week_span", "week-span", [(_("A full week"), 7), (_("4 days"), 4), (_("3 days"), 3)])
+        combo("week_span", "week-span", [(_("7 days"), 7), (_("4 days"), 4), (_("3 days"), 3)])
         switch("hide_weekends", "hide-weekends")
+        switch("show_tasks", "show-tasks")
         switch("week_numbers", "week-numbers")
         switch("show_year_view", "show-year-view")
         combo(
             "time_format",
             "time-format",
-            [(_("Use the system setting"), "auto"), (_("12-hour"), "12h"), (_("24-hour"), "24h")],
+            [(_("From the region"), "auto"), (_("12-hour"), "12h"), (_("24-hour"), "24h")],
         )
         zones = [(_("None"), "")] + [(ical.zone_label(z), z) for z in ical.all_tzids()]
-        computer = _("This Computer’s ({zone})").format(zone=ical.zone_label(ical.COMPUTER_TZID))
+        computer = _("This Computer’s ({zone})").format(
+            zone=ical.zone_label(ical.COMPUTER_TZID).rsplit("/", 1)[-1]
+        )
         combo("time_zone", "time-zone", [(computer, "")] + zones[1:])
         get("time_zone").set_expression(Gtk.PropertyExpression.new(Gtk.StringObject, None, "string"))
         combo("second_timezone", "second-timezone", zones)

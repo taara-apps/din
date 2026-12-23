@@ -9,7 +9,8 @@ from typing import TYPE_CHECKING
 
 from gi.repository import Gdk, GLib, Graphene, Gtk
 
-from .draw import RADIUS, Palette, event_bar, stroke_rect
+from ..model.models import TaskMark
+from .draw import RADIUS, Palette, event_bar, on_task_box, stroke_rect
 
 MAX_COPY_HEIGHT = 120  # the faded copy under the pointer is at most this tall
 DRAG_THRESHOLD = 6  # pixels the pointer moves before a click counts as a drag
@@ -243,6 +244,17 @@ class Canvas(Gtk.Overlay):
             if getattr(occ, "key", None) in selected:
                 return x + w / 2, y + h / 2
         return self.get_width() / 2, self.get_height() / 2
+
+    def open_occurrence(
+        self, occ, x: float, box: tuple, position: Gtk.PositionType = Gtk.PositionType.RIGHT
+    ) -> None:
+        """A click on an event shows it; on a task, ticks it or opens it."""
+        if not isinstance(occ, TaskMark):
+            self.host.show_event(occ, self, box, position)
+        elif on_task_box(x, box) and not occ.task.readonly:
+            self.host.toggle_task(occ.task, True)
+        else:
+            self.host.edit_task(occ.task)
 
     # -- overridden by views ----------------------------------------------
 

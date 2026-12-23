@@ -12,7 +12,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 from ..i18n import _
 
 
-def form_dialog(
+def ask_dialog(
     heading: str,
     body: str,
     rows: list[Gtk.Widget],
@@ -23,7 +23,7 @@ def form_dialog(
 ) -> Adw.AlertDialog:
     """An alert dialog with rows to fill in, Cancel and one action (the "ok" response).
     default: Enter activates the action. The caller presents it."""
-    dialog = Adw.AlertDialog(heading=heading, body=body)
+    dialog = Adw.AlertDialog(heading=heading, body=body, prefer_wide_layout=True)
     box = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE)
     for row in rows:
         box.append(row)
@@ -36,6 +36,77 @@ def form_dialog(
     dialog.set_close_response("cancel")
     dialog.connect("response", lambda _d, response: on_ok() if response == "ok" else on_cancel())
     return dialog
+
+
+class FormDialog(Adw.Dialog):
+    """Taara's FormDialog: Cancel, the title and one action in the header, then what to
+    fill in. rows go in a boxed list; other widgets under it. on_ok returns what's wrong,
+    which is shown under the fields, or None to close."""
+
+    def __init__(
+        self,
+        title: str,
+        body: str,
+        content: list[Gtk.Widget],
+        action: str,
+        on_ok: Callable[[], str | None],
+    ):
+        super().__init__(title=title, content_width=440)
+        self._on_ok = on_ok
+        cancel = Gtk.Button(label=_("_Cancel"), use_underline=True)
+        cancel.connect("clicked", lambda _b: self.close())
+        self._ok = Gtk.Button(label=action, use_underline=True, css_classes=["suggested-action"])
+        self._ok.connect("clicked", lambda _b: self._done())
+        header = Adw.HeaderBar(show_start_title_buttons=False, show_end_title_buttons=False)
+        header.pack_start(cancel)
+        header.pack_end(self._ok)
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=20, css_classes=["form"])
+        if body:
+            box.append(Gtk.Label(label=body, xalign=0, wrap=True, css_classes=["dimmed"]))
+        rows = [w for w in content if isinstance(w, Gtk.ListBoxRow)]
+        if rows:
+            fields = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE)
+            for row in rows:
+                fields.append(row)
+                if isinstance(row, Adw.EntryRow):
+                    row.set_activates_default(True)
+                    row.connect("changed", lambda _r: self.show_error(None))
+            box.append(fields)
+        self._error = Gtk.Label(
+            xalign=0, wrap=True, visible=False, css_classes=["caption", "error"], margin_start=16
+        )
+        box.append(self._error)
+        for widget in content:
+            if widget not in rows:
+                box.append(widget)
+
+        view = Adw.ToolbarView(
+            content=Gtk.ScrolledWindow(
+                child=box, hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_height=True
+            )
+        )
+        view.add_top_bar(header)
+        self.set_child(view)
+        self.set_default_widget(self._ok)
+        if rows:
+            self.set_focus(rows[0])
+
+    def set_ready(self, ready: bool) -> None:
+        """Whether the action can be used: the form is filled in."""
+        self._ok.set_sensitive(ready)
+
+    def show_error(self, message: str | None) -> None:
+        self._error.set_label(message or "")
+        self._error.set_visible(bool(message))
+        if message:
+            self.announce(message, Gtk.AccessibleAnnouncementPriority.HIGH)
+
+    def _done(self) -> None:
+        if error := self._on_ok():
+            self.show_error(error)
+        else:
+            self.close()
 
 
 def add_row(title: str, icon: str, on_activated: Callable[[], None]) -> Adw.ActionRow:
@@ -64,12 +135,18 @@ def popup_at(popover: Gtk.Popover, parent: Gtk.Widget, rect: Gdk.Rectangle | Non
     popover.popup()
 
 
-def popup_menu(menu: Gio.Menu, parent: Gtk.Widget, x: float, y: float) -> None:
+def popup_menu(
+    menu: Gio.Menu, parent: Gtk.Widget, x: float, y: float, parts: dict[str, Gtk.Widget] | None = None
+) -> None:
     """Show a context menu at a point of parent. It opens beside the pointer, so it can
     slide up or down to fit: below or above it, it would be squeezed into a scrolling
-    list halfway down a small screen. It scrolls only when the screen is too short."""
+    list halfway down a small screen. It scrolls only when the screen is too short.
+    parts: widgets for the menu's items with a "custom" name."""
     popover = Gtk.PopoverMenu.new_from_model(menu)
-    popover.set_has_arrow(False)
+    popover.add_css_class("context-menu")
+    for name, widget in (parts or {}).items():
+        popover.add_child(widget, name)
+    menu_style(popover)
     popover.set_position(Gtk.PositionType.RIGHT)
     popover.set_valign(Gtk.Align.START)
 
@@ -81,6 +158,41 @@ def popup_menu(menu: Gio.Menu, parent: Gtk.Widget, x: float, y: float) -> None:
     # GTK adds the lines between sections in an idle: shown before that, the menu
     # would be too short for its last items.
     GLib.idle_add(show, priority=GLib.PRIORITY_DEFAULT_IDLE)
+
+
+def menu_item(label: str, action: str, icon: str, target: str | None = None, accel: str = "") -> Gio.MenuItem:
+    item = Gio.MenuItem.new(label, None)
+    item.set_action_and_target_value(action, None if target is None else GLib.Variant.new_string(target))
+    item.set_attribute_value("icon", GLib.Variant.new_string(icon))
+    if accel:
+        item.set_attribute_value("accel", GLib.Variant.new_string(accel))
+    return item
+
+
+def menu_style(popover: Gtk.Popover) -> None:
+    """Taara's menus have no arrow, and an icon beside each item."""
+    popover.set_has_arrow(False)
+    popover.connect("map", _show_icons)
+    _show_icons(popover)
+
+
+def _show_icons(widget: Gtk.Widget) -> None:
+    """GTK's menu items load their icon but show it only when they have no text: there's
+    no setting for both, so it's made visible here. If GTK changes, only icons are lost."""
+    child = widget.get_first_child()
+    while child is not None:
+        if child.get_css_name() == "modelbutton":
+            part = child.get_first_child()
+            while part is not None:
+                if isinstance(part, Gtk.Image) and part.get_storage_type() != Gtk.ImageType.EMPTY:
+                    part.set_visible(True)
+                    gicon = part.get_gicon()
+                    if isinstance(gicon, Gio.ThemedIcon) and "user-trash-symbolic" in gicon.get_names():
+                        child.add_css_class("removes")
+                part = part.get_next_sibling()
+        else:
+            _show_icons(child)
+        child = child.get_next_sibling()
 
 
 def _unparent(widget: Gtk.Widget) -> bool:

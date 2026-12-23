@@ -12,6 +12,35 @@
       <summary>Default reminder</summary>
       <description>Minutes before a new event starts; -1 for no reminder.</description>
     </key>
+    <key name="all-day-reminder" type="i">
+      <default>-1</default>
+      <summary>Reminder for new all-day events, in minutes before the day starts</summary>
+      <description>-1 for none. 900 is 9 in the morning, the day before.</description>
+    </key>
+    <key name="new-event-calendar" type="s">
+      <default>''</default>
+      <summary>The calendar new events go in</summary>
+      <description>Its identifier. Empty: the calendar used last.</description>
+    </key>
+    <key name="snap-minutes" type="i">
+      <range min="5" max="60"/>
+      <default>15</default>
+      <summary>What dragged events snap to, in minutes</summary>
+    </key>
+    <key name="open-with" type="s">
+      <default>''</default>
+      <summary>The view Din opens with</summary>
+      <description>day, week, month, year or agenda. Empty: the view used last.</description>
+    </key>
+    <key name="snooze-minutes" type="i">
+      <range min="1" max="1440"/>
+      <default>10</default>
+      <summary>How long a snoozed reminder waits, in minutes</summary>
+    </key>
+    <key name="leave-reminders" type="b">
+      <default>true</default>
+      <summary>Remind when it's time to leave for events with travel time</summary>
+    </key>
     <key name="default-duration" type="i">
       <default>60</default>
       <summary>Default length of new events, in minutes</summary>
@@ -33,9 +62,17 @@
       <default>false</default>
       <summary>Hide weekends in the week and month views</summary>
     </key>
+    <key name="show-tasks" type="b">
+      <default>true</default>
+      <summary>Show open tasks on the day they're due, in the day, week and month views</summary>
+    </key>
     <key name="week-numbers" type="b">
       <default>false</default>
       <summary>Show week numbers</summary>
+    </key>
+    <key name="compact" type="b">
+      <default>false</default>
+      <summary>Tighter rows and buttons</summary>
     </key>
     <key name="style" type="s">
       <choices>

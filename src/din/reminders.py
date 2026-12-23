@@ -27,7 +27,6 @@ from .widgets.draw import fmt_time
 
 CHECK_INTERVAL_S = 20
 MAX_CATCH_UP = timedelta(days=2)  # don't replay reminders older than this
-SNOOZE_MINUTES = 10
 MAX_REMINDER = timedelta(weeks=2)  # how far ahead to look for reminders
 SAVE_INTERVAL = timedelta(minutes=5)  # how often to remember the last check when nothing fired
 GNOME_ALARMS = "org.gnome.Evolution-alarm-notify"
@@ -106,7 +105,12 @@ class ReminderService:
         for occ in self.backend.occurrences(since - timedelta(days=1), now + MAX_REMINDER):
             travel = occ.event.travel_minutes
             leave_at = occ.start - timedelta(minutes=travel)
-            if travel and not occ.event.all_day and since < leave_at <= now:
+            if (
+                travel
+                and self.config["leave-reminders"]
+                and not occ.event.all_day
+                and since < leave_at <= now
+            ):
                 self.notify_leave(occ, now)
                 due.append(occ)
             # GNOME's daemon shows the reminders of the calendars it sees: Evolution's,
@@ -165,12 +169,13 @@ class ReminderService:
     def _send(self, title: str, body: str, day: str, notification_id: str, join: str = "") -> None:
         """Two buttons, as the Reminder card has it: Snooze 10 Minutes, then Open, or
         Join for an event with a video meeting link (join)."""
+        snooze = self.config["snooze-minutes"]
         note = Gio.Notification.new(title)
         note.set_body(body)
         note.set_default_action_and_target("app.show-date", GLib.Variant.new_string(day))
         payload = json.dumps({"title": title, "body": body, "day": day, "id": notification_id, "join": join})
         note.add_button_with_target(
-            ngettext("Snooze {n} Minute", "Snooze {n} Minutes", SNOOZE_MINUTES).format(n=SNOOZE_MINUTES),
+            ngettext("Snooze {n} Minute", "Snooze {n} Minutes", snooze).format(n=snooze),
             "app.snooze",
             GLib.Variant.new_string(payload),
         )
@@ -182,7 +187,8 @@ class ReminderService:
 
     def snooze(self, payload: str) -> None:
         item = json.loads(payload)
-        item["at"] = (datetime.now() + timedelta(minutes=SNOOZE_MINUTES)).isoformat(timespec="seconds")
+        later = datetime.now() + timedelta(minutes=self.config["snooze-minutes"])
+        item["at"] = later.isoformat(timespec="seconds")
         self.app.withdraw_notification(item["id"])
         self._snoozed.append(item)
         self.config["snoozed"] = self._snoozed

@@ -16,7 +16,7 @@ from ..i18n import N_, _, ngettext, pgettext
 from ..layout import MIN_BLOCK, DragState, assign_lanes, layout_columns
 from ..model import ical
 from ..model.dates import date_format, fmt_day
-from ..model.models import Occurrence, days_covered, overlaps
+from ..model.models import Occurrence, TaskMark, days_covered, overlaps
 from .canvas import Canvas, Hits
 from .draw import (
     RADIUS,
@@ -38,6 +38,7 @@ from .draw import (
     spoken_day,
     stroke_rect,
     symbolic_icon,
+    task_bar,
     text,
     text_width,
     vline,
@@ -46,7 +47,6 @@ from .draw import (
     week_start,
 )
 
-SNAP_MIN = 15
 KEY_STEP = timedelta(minutes=30)  # arrow keys move the focused time by this much
 MIN_ZOOM, MAX_ZOOM = 0.5, 4.0  # how short or tall hours can be, times the usual height
 NARROW_DAYS = 3  # days the week view shows below 550sp
@@ -504,7 +504,7 @@ class _Header(Canvas):
             )
         for c, d in enumerate(self.view.dates()):
             x = m.gutter + c * cw
-            if d == target_day:
+            if d == target_day and self.has_focus():
                 fill_rect(cr, x, m.name_h, cw, h - m.name_h, pal.accent_alpha(0.07))
             is_today = d == today
             text(
@@ -556,6 +556,10 @@ class _Header(Canvas):
             bh = m.lane_h - LANE_GAP
             if occ is self._ghost and self._ghost_copy:
                 landing(cr, x0, y, bw, bh, occ.color)
+                continue
+            if isinstance(occ, TaskMark):
+                task_bar(cr, self, x0, y, bw, bh, occ.event.title, caption_heading)
+                self._hits.add(x0, y, bw, bh, "occ", occ)
                 continue
             selected = occ is self._ghost or occ.key in self.view.selected_keys
             declined = self.host.declined(occ.event)
@@ -628,13 +632,15 @@ class _Header(Canvas):
             return
         _kind, occ, box = self._hits.find(x, y)
         if occ:
-            self.host.show_event(occ, self, box, Gtk.PositionType.BOTTOM)
+            self.open_occurrence(occ, x, box, Gtk.PositionType.BOTTOM)
 
     def on_double(self, x, y):
         self._move = None
         if y < self.view.metrics().name_h:
             return
         _kind, occ, _box = self._hits.find(x, y)
+        if isinstance(occ, TaskMark):
+            return  # its first click opened it already
         if occ:
             self.host.edit_occurrence(occ)
         elif d := self._day_at(x):
@@ -719,8 +725,9 @@ class _Grid(Canvas):
     def _slot_at(self, x, y, day: date | None = None) -> datetime:
         if day is None:
             day = self.view.dates()[self.view.col_at(x, self.get_width())]
-        minutes = int(y / self.view.metrics().hour_h * 60) // SNAP_MIN * SNAP_MIN
-        minutes = max(0, min(minutes, 24 * 60 - SNAP_MIN))
+        snap = self.host.config["snap-minutes"]
+        minutes = int(y / self.view.metrics().hour_h * 60) // snap * snap
+        minutes = max(0, min(minutes, 24 * 60 - snap))
         return datetime.combine(day, time()) + timedelta(minutes=minutes)
 
     @staticmethod
@@ -877,7 +884,7 @@ class _Grid(Canvas):
         self.set_accessible_items(accessible)
         if self._create:
             a, b = sorted(self._create)
-            end = b + timedelta(minutes=SNAP_MIN)
+            end = b + timedelta(minutes=self.host.config["snap-minutes"])
             c = dates.index(a.date())
             day_start = datetime.combine(a.date(), time())
             y0, y1 = self._y(a, day_start, m), self._y(end, day_start, m)
@@ -1080,7 +1087,7 @@ class _Grid(Canvas):
         m = self._move
         if not m or not m.update_active(dx, dy):
             return
-        snap = timedelta(minutes=SNAP_MIN)
+        snap = timedelta(minutes=self.host.config["snap-minutes"])
         header = self.view.header
         if m.mode == "resize-end":
             end = self._slot_at(x, y, m.anchor.date()) + snap
@@ -1121,4 +1128,4 @@ class _Grid(Canvas):
             self.host.move_occurrence(m.occ, m.start, m.end, copy=copy, all_day=True if m.crossed else None)
         elif create and create[0] != create[1]:
             a, b = sorted(create)
-            self.host.create_event(a, b + timedelta(minutes=SNAP_MIN), False)
+            self.host.create_event(a, b + timedelta(minutes=self.host.config["snap-minutes"]), False)

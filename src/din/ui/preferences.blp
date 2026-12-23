@@ -42,18 +42,52 @@ Adw.PreferencesPage general {
         }
       }
     }
+
+    Adw.SwitchRow compact {
+      title: _("_Compact Mode");
+      subtitle: _("Tighter rows and buttons, same text size");
+      use-underline: true;
+    }
   }
 
   Adw.PreferencesGroup {
     title: _("New Events");
 
-    Adw.ComboRow default_reminder {
-      title: _("Default _Reminder");
+    Adw.ComboRow new_event_calendar {
+      title: _("C_alendar");
       use-underline: true;
     }
 
     Adw.ComboRow default_duration {
-      title: _("Default _Length");
+      title: _("_Length");
+      use-underline: true;
+    }
+
+    Adw.ComboRow default_reminder {
+      title: _("_Reminder");
+      use-underline: true;
+    }
+
+    Adw.ComboRow all_day_reminder {
+      title: _("All-_Day Reminder");
+      use-underline: true;
+    }
+  }
+
+  Adw.PreferencesGroup {
+    title: _("Moving and Resizing");
+
+    Adw.ComboRow snap_minutes {
+      title: _("_Snap To");
+      use-underline: true;
+    }
+  }
+
+  Adw.PreferencesGroup {
+    title: _("Starting Up");
+
+    Adw.ComboRow open_with {
+      title: _("_Open With");
       use-underline: true;
     }
   }
@@ -80,6 +114,12 @@ Adw.PreferencesPage views {
     Adw.SwitchRow hide_weekends {
       title: _("Hide Wee_kends");
       subtitle: _("In the week and month views");
+      use-underline: true;
+    }
+
+    Adw.SwitchRow show_tasks {
+      title: _("Show T_asks in the Calendar");
+      subtitle: _("On the day they’re due");
       use-underline: true;
     }
 
@@ -143,6 +183,21 @@ Adw.PreferencesPage notifications {
   name: "notifications";
   title: _("Notifications");
   icon-name: "preferences-system-notifications-symbolic";
+
+  Adw.PreferencesGroup {
+    title: _("Reminders");
+
+    Adw.SwitchRow leave_reminders {
+      title: _("Time to _Leave");
+      subtitle: _("For events with travel time");
+      use-underline: true;
+    }
+
+    Adw.ComboRow snooze_minutes {
+      title: _("Snoo_ze For");
+      use-underline: true;
+    }
+  }
 
   Adw.PreferencesGroup {
     title: _("Background");

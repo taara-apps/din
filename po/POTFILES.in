@@ -54,3 +54,6 @@ src/din/ui/task-dialog.blp
 src/din/ui/window.blp
 data/io.github.taara_apps.Din.desktop.in
 data/io.github.taara_apps.Din.metainfo.xml.in
+src/din/widgets/colorrow.py
+src/din/widgets/emptypage.py
+src/din/widgets/gotodate.py
