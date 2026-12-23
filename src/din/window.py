@@ -1791,6 +1791,10 @@ class Window(Adw.ApplicationWindow):
                 self._forget_drops(drops, refresh=True)
                 self.toast(_("That calendar isn’t available right now"))
                 return
+            except (ValueError, OverflowError):  # past the end of time, or a rule that makes no sense
+                self._forget_drops(drops, refresh=True)
+                self.toast(_("Couldn’t save “{title}”").format(title=ev.title))
+                return
             label = (_("Move “{title}”") if kind == "move" else _("Change “{title}”")).format(title=ev.title)
             self._write(
                 [op],

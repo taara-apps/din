@@ -6,16 +6,19 @@ or brought back. (DIN_FUZZ: how many; DIN_FUZZ_SEED: other ones.)"""
 
 import os
 import random
+import time
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 
 import gi
+import pytest
 
 gi.require_version("ICalGLib", "3.0")
 from gi.repository import ICalGLib as I
 
 from din.model import ical
 from din.model.eds import Backend, _keep_exdates
+from din.model.localstore import LocalStore
 from din.model.models import Event, Freq, Occurrence
 
 FUZZ = int(os.environ.get("DIN_FUZZ", 300))
@@ -79,19 +82,21 @@ def test_moving_all_keeps_every_occurrence():
         days = pick.randint(-6, 6)
         by = timedelta(days=days, minutes=0 if ev.all_day else 15 * pick.randint(-8, 8))
         edited = master.clone(start=start + by, end=start + by + ev.duration)
+        was = start if ev.all_day else ical.to_zone(start, ev.tzid or ical.local_tzid())
         own = edited.start if ev.all_day else ical.to_zone(edited.start, ev.tzid or ical.local_tzid())
         if not ev.all_day and own.hour < 4:
             continue  # may not exist, or happen twice, when the clocks change
-        if ev.freq == Freq.MONTHLY:
-            if own.day > 28 or (own.month != start.month):
-                continue  # the 31st, or another month: there isn't one in each month
         Backend._move_series(SimpleNamespace(series=lambda _o, m=master: m), occ, edited, whole=True)
         new = ical.component_from_event(edited, comp)
         _keep_exdates(comp, new, ical.builtin_zone)
         after = shown(new)
         what = (SEED, _n, ev.rule(), ev.tzid, ev.start, "moved", start, by, new.as_ical_string())
         assert start + by in after, what
-        assert len(after) == len(before), what
+        skips = ev.freq == Freq.MONTHLY and (edited.bymonthday or 0) > 28  # no 30th in February
+        assert skips or len(after) == len(before), what
+        if ev.freq == Freq.MONTHLY and own.date() != was.date():
+            kinds = {d if ev.all_day else ical.to_zone(d, ev.tzid or ical.local_tzid()) for d in after}
+            assert all(edited.day_in(d.year, d.month) == d.date() for d in kinds), what
         if ev.freq != Freq.MONTHLY and ev.tzid in (None, "America/Toronto"):
             assert after == [s + by for s in before], what
         moved += 1
@@ -117,3 +122,107 @@ def test_split_keeps_every_occurrence():
         what = (SEED, _n, ev.rule(), ev.tzid, ev.start, at, future.as_ical_string())
         assert shown(future) == [s for s, *_r in all_of[at:]], what
         assert future.get_uid() != comp.get_uid()
+
+
+def moved(ev: Event, frm: datetime, to: datetime, gone: list[datetime] = ()) -> tuple[list[str], str]:
+    """Move the occurrence at frm to the time to, for all: the dates shown after that."""
+    comp = ical.component_from_event(ev)
+    for d in gone:
+        comp.add_property(I.Property.new_exdate(ical.make_time(d, None)))
+    rid = next(r for s, _e, r, _k in ical.instances(comp, *SPAN, ical.builtin_zone) if s == frm)
+    master = ical.event_from_component(comp, ical.builtin_zone)
+    edited = master.clone(start=to, end=to + ev.duration)
+    occ = Occurrence(master, frm, frm + ev.duration, rid=rid)
+    Backend._move_series(SimpleNamespace(series=lambda _o: master), occ, edited, whole=True)
+    new = ical.component_from_event(edited, comp)
+    _keep_exdates(comp, new, ical.builtin_zone)
+    return [f"{d:%y-%m-%d}" for d in shown(new)], new.as_ical_string()
+
+
+def monthly(start: datetime, count: int = 5, **rule) -> Event:
+    return Event("M", start, start + timedelta(hours=1), freq=Freq.MONTHLY, count=count, **rule)
+
+
+@pytest.mark.parametrize("rule", [{"bymonthday": 1}, {}])
+def test_from_the_first_to_the_last_day_of_the_month_before(rule):
+    ev = monthly(datetime(2026, 3, 1, 9), **rule)
+    got, text = moved(ev, datetime(2026, 4, 1, 9), datetime(2026, 3, 31, 9), [datetime(2026, 5, 1, 9)])
+    assert got == ["26-02-28", "26-03-31", "26-05-31", "26-06-30"], text
+
+
+@pytest.mark.parametrize("rule", [{"bymonthday": 28}, {}])
+def test_to_a_day_february_doesnt_have(rule):
+    ev = monthly(datetime(2026, 2, 28, 9), 4, **rule)
+    got, text = moved(ev, datetime(2026, 3, 28, 9), datetime(2026, 3, 31, 9))
+    assert got == ["26-02-28", "26-03-31", "26-04-30", "26-05-31"], text
+    got, text = moved(ev, datetime(2026, 3, 28, 9), datetime(2026, 3, 30, 9))
+    assert got == ["26-03-30", "26-04-30", "26-05-30", "26-06-30"], text
+
+
+def test_every_year_whatever_leap_years_do():
+    start = datetime(2024, 3, 1, 9)
+    ev = Event("Y", start, start + timedelta(hours=1), freq=Freq.YEARLY, count=5)
+    gone = [datetime(2028, 3, 1, 9)]
+    got, text = moved(ev, datetime(2027, 3, 1, 9), datetime(2027, 2, 27, 9), gone)
+    assert got == ["24-02-27", "25-02-27", "26-02-27", "27-02-27"], text
+
+
+@pytest.mark.parametrize("scope", ["all", "future"])
+def test_moving_a_series_with_broken_details(tmp_path, scope):
+    """Dates that can't be read, or are at the end of time, in a file from elsewhere: the
+    series still moves, and what can't be moved stays as it was."""
+    odd = [
+        "EXDATE:00000000T000000",
+        "EXDATE:99991231T235900",
+        "EXDATE:junk",
+        "EXDATE;TZID=No/Where:20260112T090000",
+    ]
+    event = (
+        "BEGIN:VEVENT\r\nUID:u\r\nDTSTART:20260105T090000\r\nDTEND:20260105T100000\r\n{}\r\nEND:VEVENT\r\n"
+    )
+    text = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\n" + event.format(
+        "\r\n".join(["RRULE:FREQ=WEEKLY;COUNT=8", *odd])
+    )
+    for rid in ("99991231T235900", "00000000T000000", "junk"):
+        text += event.format(f"SUMMARY:Edited\r\nRECURRENCE-ID:{rid}")
+    text += "END:VCALENDAR\r\n"
+    store = LocalStore(tmp_path)
+    path = store.create("a", "A", "#000000")
+    path.write_text(text)
+    client = store.open(path)
+    comps = [c for c in client.file.items() if ical.is_recurring(c)]
+    assert len(comps) == 1
+    master = ical.event_from_component(comps[0], ical.builtin_zone)
+    cal = SimpleNamespace(uid="a", client=client, email="", resolve_zone=ical.builtin_zone)
+    backend = Backend.__new__(Backend)
+    backend.calendars = {"a": cal}
+    backend.series = lambda _o: master
+    backend.batch = lambda _uids: client.batch()
+    backend._add_zones = lambda *_a: None
+    master.calendar = "a"
+    start, end, rid, _key = ical.instances(comps[0], *SPAN, ical.builtin_zone)[2]
+    edited = master.clone(start=start + timedelta(days=1), end=end + timedelta(days=1))
+    backend.plan_save(Occurrence(master, start, end, rid=rid), edited, scope)()
+    saved = store.open(path).file.items()
+    dates = [f"{d:%m-%d}" for c in saved if ical.is_recurring(c) for d in shown(c)]
+    assert f"{start + timedelta(days=1):%m-%d}" in dates and len(dates) >= 7
+
+
+def test_a_huge_list_of_deleted_occurrences_moves_quickly():
+    ev = Event("D", datetime(2026, 1, 1, 9), datetime(2026, 1, 1, 10), freq=Freq.DAILY)
+    comp = ical.component_from_event(ev)
+    text = comp.as_ical_string()
+    exdates = "".join(
+        f"EXDATE:{datetime(2026, 1, 2, 9) + timedelta(days=n):%Y%m%dT%H%M%S}\r\n" for n in range(20000)
+    )
+    comp = I.Component.new_from_string(text.replace("END:VEVENT", exdates + "END:VEVENT"))
+    edited = ical.event_from_component(comp, ical.builtin_zone).clone(
+        start=datetime(2026, 1, 1, 8), end=datetime(2026, 1, 1, 9)
+    )
+    edited.set_rule(ev.rule())
+    began = time.perf_counter()
+    new = ical.component_from_event(edited, comp)
+    _keep_exdates(comp, new, ical.builtin_zone)
+    took = time.perf_counter() - began
+    print(f"20,000 deleted occurrences: {took * 1000:.0f} ms")
+    assert took < 6 and new.count_properties(I.PropertyKind.EXDATE_PROPERTY) == 20000
