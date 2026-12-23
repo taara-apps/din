@@ -71,7 +71,7 @@ Din uses the shared components plus eight of its own (the Din group).
 | Subscription can't be reached | Banner |
 | Importing a large file | Progress |
 | Dropping an .ics file | DropTarget: "Drop to Add Events" |
-| Shortcuts list | ShortcutsDialog |
+| Shortcuts list | ShortcutsDialog (`widgets/shortcuts.py`) |
 | About | AboutDialog, developer "Taara" |
 
 ## Keyboard shortcuts

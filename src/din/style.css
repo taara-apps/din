@@ -251,7 +251,6 @@ calendar > header > label { font-weight: 600; }
 calendar > grid > label.day-name { font-size: 9pt; color: var(--taara-text-secondary); }
 calendar > grid > label.day-number { min-width: 30px; min-height: 30px; margin: 1px 3px; padding: 0; border-radius: 9999px; }
 calendar > grid > label.day-number.today { box-shadow: inset 0 0 0 1px var(--taara-control-edge); }
-.time-picker spinbutton { border: none; box-shadow: none; background: none; }
 
 entry.quick { background-color: var(--taara-fill); }
 
@@ -349,3 +348,31 @@ row.countdown:hover .remove, row.countdown:focus-within .remove { opacity: 1; }
 .suggestions-title { padding: 0 4px 4px; font-size: 9pt; font-weight: 600; color: var(--taara-text-secondary); }
 row.template .title { font-weight: 600; }
 row.template menubutton > button:not(:hover):not(:checked) { background: none; }
+
+/* DateTimePicker (pickers.py, wheel.py) and the shortcuts. */
+popover.time-picker > contents { padding: 12px; }
+.wheels { padding: 0 8px; }
+.wheel { border-radius: 8px; }
+.wheel:focus-visible { outline: 2px solid var(--accent-bg-color); outline-offset: -2px; }
+.wheel-band { min-height: 34px; border-radius: 8px; background-color: var(--taara-fill); }
+popover.date-picker > contents { padding: 12px; }
+.date-picker .mini-calendar button.flat.day { min-width: 32px; min-height: 32px; margin: 1px; font-size: 10.5pt; }
+.date-picker .mini-calendar .day label { margin-top: 4px; }
+.date-picker .mini-calendar button.flat.day.today:not(.picked) {
+  background: none;
+  color: inherit;
+  font-weight: 400;
+  box-shadow: inset 0 0 0 1px var(--taara-control-edge);
+}
+.date-picker .mini-calendar .week.selected { background: none; }
+.date-picker .mini-calendar button.flat.day.picked { background-color: var(--accent-bg-color); color: var(--accent-fg-color); font-weight: 600; }
+.shortcuts > row { min-height: 24px; padding: 8px 16px; }
+.key {
+  min-width: 12px;
+  padding: 3px 7px;
+  border-radius: 8px;
+  font-size: 9pt;
+  background-color: var(--taara-fill);
+  box-shadow: inset 0 0 0 1px var(--taara-separator);
+}
+.print-preview { padding: 16px; border-radius: 16px; background-color: var(--taara-fill); }

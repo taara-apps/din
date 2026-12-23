@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import date, timedelta
 
-from gi.repository import Gtk, Pango
+from gi.repository import Gdk, Gtk, Pango
 
 from ..i18n import _
 from ..model.dates import fmt_day
@@ -26,11 +26,17 @@ def _add_months(d: date, months: int) -> date:
 
 
 class MiniCalendar(Gtk.Box):
-    def __init__(self, on_pick: Callable[[date], None], marks: Callable[[date, date], set[date]]):
-        """on_pick: a day was clicked. marks(first, last): the days with events."""
+    def __init__(
+        self,
+        on_pick: Callable[[date], None],
+        marks: Callable[[date, date], set[date]] = lambda _first, _last: set(),
+        week_numbers: bool = True,
+    ):
+        """on_pick: a day was clicked. marks(first, last): the days with events. Without
+        week numbers it picks a date: one day is selected, not its week."""
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=0, css_classes=["mini-calendar"])
         self.update_property([Gtk.AccessibleProperty.LABEL], [_("Calendar")])
-        self._on_pick, self._marks = on_pick, marks
+        self._on_pick, self._marks, self._week_numbers = on_pick, marks, week_numbers
         self._selected = date.today()
         self._shown = self._selected.replace(day=1)  # the month on display
 
@@ -47,6 +53,9 @@ class MiniCalendar(Gtk.Box):
             button.connect("clicked", lambda _b, s=step: self._move(s))
             header.append(button)
         self.append(header)
+        keys = Gtk.EventControllerKey()
+        keys.connect("key-pressed", self._on_key)
+        self.add_controller(keys)
         self._rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self.append(self._rows)
         self.rebuild()
@@ -63,7 +72,8 @@ class MiniCalendar(Gtk.Box):
     def _build(self) -> None:
         """The widgets, made once: rebuild() only changes their text and style."""
         head = Gtk.Box(css_classes=["weekdays"])
-        head.append(Gtk.Box(css_classes=["week-number-space"]))
+        if self._week_numbers:
+            head.append(Gtk.Box(css_classes=["week-number-space"]))
         names = Gtk.Box(homogeneous=True, hexpand=True)
         self._names = [Gtk.Label(css_classes=[]) for _i in range(7)]
         for label in self._names:
@@ -74,7 +84,8 @@ class MiniCalendar(Gtk.Box):
         for _w in range(WEEKS):
             row = Gtk.Box(css_classes=["week"])
             number = Gtk.Label(valign=Gtk.Align.CENTER, css_classes=["week-number"])
-            row.append(number)
+            if self._week_numbers:
+                row.append(number)
             cells = Gtk.Box(homogeneous=True, hexpand=True)
             buttons = []
             for _d in range(7):
@@ -129,12 +140,29 @@ class MiniCalendar(Gtk.Box):
         muted = d.month != self._shown.month
         (button.add_css_class if muted else button.remove_css_class)("muted")
         (button.add_css_class if d == today else button.remove_css_class)("today")
+        if not self._week_numbers:
+            (button.add_css_class if d == self._selected else button.remove_css_class)("picked")
         spoken = fmt_day(d)
         if d == today:
             spoken = _("Today, {day}").format(day=spoken)
         if has_events:
             spoken = _("{day}, has events").format(day=spoken)
         button.update_property([Gtk.AccessibleProperty.LABEL], [spoken])
+
+    def focus_day(self) -> None:
+        """The keyboard starts at the selected day."""
+        for _row, _number, buttons in self._weeks:
+            for button in buttons:
+                if button.day == self._selected:
+                    button.grab_focus()
+
+    def _on_key(self, _controller, keyval: int, _code, state: Gdk.ModifierType) -> bool:
+        """Page Up and Page Down: a month; with Shift, a year."""
+        step = {Gdk.KEY_Page_Up: -1, Gdk.KEY_Page_Down: 1}.get(keyval)
+        if step is None or self._week_numbers:  # in the sidebar they move the calendar itself
+            return False
+        self._move(step * (12 if state & Gdk.ModifierType.SHIFT_MASK else 1))
+        return True
 
     def _move(self, months: int) -> None:
         self._shown = _add_months(self._shown, months)

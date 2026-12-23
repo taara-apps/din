@@ -31,6 +31,7 @@ from .widgets.draw import fmt_hour, set_time_format
 from .widgets.editor import REMINDER_CHOICES, open_uri
 from .widgets.place_search import PlaceSearch
 from .widgets.preferences import PreferencesDialog
+from .widgets.shortcuts import ShortcutsDialog
 from .widgets.updates import DailyCheck, UpdatesDialog
 from .window import VIEWS, Window
 
@@ -468,8 +469,7 @@ class Application(Adw.Application):
         self._ask_background()
 
     def _show_shortcuts(self) -> None:
-        builder = Gtk.Builder.new_from_resource(f"{RESOURCE_BASE}/ui/shortcuts-dialog.ui")
-        builder.get_object("shortcuts_dialog").present(self.window)
+        ShortcutsDialog().present(self.window)
 
 
 def main() -> int:

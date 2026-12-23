@@ -16,7 +16,7 @@ from ..model.dates import date_format
 from ..model.freetimes import Span, free_times, next_days
 from .dialogs import FormDialog
 from .draw import fmt_time_range
-from .editor import TimeButton
+from .pickers import TimeButton
 
 DAYS = [  # label, how many, only Monday to Friday
     (N_("Next 3 workdays"), 3, True),
