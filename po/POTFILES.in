@@ -6,6 +6,7 @@ src/din/desktop.py
 src/din/i18n.py
 src/din/layout.py
 src/din/model/__init__.py
+src/din/model/assist.py
 src/din/model/dates.py
 src/din/model/eds.py
 src/din/model/history.py
