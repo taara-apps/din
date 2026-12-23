@@ -26,8 +26,9 @@ const MO = byLength(Object.keys(MONTHS));
 const NUM = R`\d{1,3}|` + byLength(Object.keys(NUMBERS));
 const HOUR = R`\d{1,2}|` + byLength(Object.keys(NUMBERS).filter(n => n.length > 2));
 const ORD = "(?:st|nd|rd|th)?";
-const T = R`(?:\d{1,2}(?:[:.]\d{2})?\s*(?:am|pm|a|p)\b|\d{1,2}:\d{2}|noon|midnight)`;
-const T_LOOSE = R`(?:\d{1,2}(?:[:.]\d{2})?\s*(?:am|pm|a|p)?|noon|midnight)`;
+const AM_PM = R`(?:[ap]\.\s?m\b\.?|(?:am|pm|a|p)\b)`; // also "p.m."
+const T = R`(?:\d{1,2}(?:[:.]\d{2})?\s*${AM_PM}|\d{1,2}:\d{2}|noon|midnight)`;
+const T_LOOSE = R`(?:\d{1,2}(?:[:.]\d{2})?\s*${AM_PM}?|noon|midnight)`;
 const TO = R`\s*(?:-|–|to\b|through\b|thru\b|until\b|till\b)\s*`;
 const NEXT_IN_LIST = R`(?:\s*[,&/]\s*(?:and\s+)?|\s+and\s+|\s+)`;
 const NOT_A_TIME = R`(?!\s*(?:am\b|pm\b|a\b|p\b|[:/]|\.\d))`;
@@ -78,7 +79,7 @@ class Text {
 function parseTime(s, hint) {
   s = s.trim().toLowerCase();
   if (s in PARTS_OF_DAY) return [PARTS_OF_DAY[s], null];
-  const m = /^(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|a|p)?$/.exec(s);
+  const m = /^(\d{1,2})(?:[:.](\d{2}))?\s*([ap]\.\s?m\.?|am|pm|a|p)?$/.exec(s);
   if (!m) return null;
   let hour = +m[1];
   const minute = +(m[2] || 0);

@@ -52,6 +52,7 @@ from .widgets.eventpopover import EventDetails, EventPopover
 from .widgets.minicalendar import MiniCalendar
 from .widgets.month import MonthView
 from .widgets.print_dialog import PrintDialog
+from .widgets.quickentry import QuickEntry
 from .widgets.style import check_css_class, color_css_class, event_dot, set_color_class
 from .widgets.tasks import TaskDialog, task_row
 from .widgets.timegrid import ZOOM_STEP, TimeGridView
@@ -193,7 +194,7 @@ class Window(Adw.ApplicationWindow):
     new_event_end_button: Gtk.Button = Gtk.Template.Child()
     new_calendar_button: Gtk.Button = Gtk.Template.Child()
     quick_add_popover: Gtk.Popover = Gtk.Template.Child()
-    quick_add_entry: Gtk.Entry = Gtk.Template.Child()
+    quick_add_entry: QuickEntry = Gtk.Template.Child()
     quick_add_stack: Gtk.Stack = Gtk.Template.Child()
     quick_add_hint: Gtk.Label = Gtk.Template.Child()
     quick_add_result: Gtk.Box = Gtk.Template.Child()
@@ -1496,6 +1497,7 @@ class Window(Adw.ApplicationWindow):
 
     def _update_quick_add(self) -> None:
         q = self._quick_parse()
+        self.quick_add_entry.set_parts(q.parts)
         self.quick_add_button.set_sensitive(bool(q.title))
         self.quick_add_stack.set_visible_child(self.quick_add_result if q.title else self.quick_add_hint)
         cal = self.backend.calendar(self.default_calendar() or "")
