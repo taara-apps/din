@@ -84,7 +84,7 @@ The shared shortcuts in Layout and Components apply. Din adds:
 | T | Go to today |
 | Ctrl+1, Ctrl+2, Ctrl+3 | Month, Week, Agenda |
 | Page Up, Page Down (or Alt+Left, Alt+Right) | Previous or next month, week or page |
-| Arrow keys | Move the selected day, or between events |
+| Arrow keys | Move the selected day; when events are selected, move them (Ctrl+Up and Down change their end) |
 | Enter | Open the selected event, or create one on the selected day |
 | Delete | Move the selected event to trash, with Undo |
 | F9 | Show or hide the sidebar |

@@ -143,6 +143,16 @@ def fmt_time_range(start: datetime, end: datetime) -> str:
     return f"{fmt_time(start)} – {fmt_time(end)}"
 
 
+def fmt_length(length: timedelta) -> str:
+    """How long something is, in a small space: "2 h 30 min"."""
+    hours, minutes = divmod(round(length.total_seconds() / 60), 60)
+    if not hours:
+        return pgettext("duration", "{m} min").format(m=minutes)
+    if not minutes:
+        return pgettext("duration", "{h} h").format(h=hours)
+    return pgettext("duration", "{h} h {m} min").format(h=hours, m=minutes)
+
+
 def fmt_date_time(day_text: str, dt: datetime) -> str:
     """A formatted day followed by dt's time: "Mon, Sep 21, 3:00 PM"."""
     return pgettext("day and time", "{day}, {time}").format(day=day_text, time=fmt_time(dt))
@@ -242,6 +252,7 @@ COLOR_STYLES = (
     "draw-edge",
     "draw-view",
     "draw-off",
+    "draw-shade",
 )
 
 
@@ -286,6 +297,7 @@ class Palette:
         self.edge: RGB = theme.color("draw-edge")  # outlines: travel time, declined events
         self.view: RGB = theme.color("draw-view")  # the grid
         self.off: RGB = theme.color("draw-off")  # time off: evenings, weekends, other months
+        self.shade: RGB = theme.color("draw-shade")  # under what floats
 
     def fg_alpha(self, alpha: float) -> RGB:
         return (*self.fg[:3], alpha)
@@ -441,6 +453,7 @@ class faded:
 
 
 RADIUS = 8  # an event's corners
+GHOST = 0.4  # how much is left of an event at its place while it's being dragged
 BAR = 4  # the width of the calendar's color bar in an event
 
 
@@ -592,11 +605,11 @@ def dashed_rect(cr, x, y, w, h, rgba: RGB, radius: float = RADIUS, width: float 
     cr.restore()
 
 
-def landing(cr, x, y, w, h, color: str, radius=RADIUS):
-    """Where a duplicated event will land: a faint fill and a dashed outline."""
-    rgb = hex_rgb(color)
-    fill_rect(cr, x, y, w, h, (*rgb[:3], 0.18), radius)
-    dashed_rect(cr, x, y, w, h, (*rgb[:3], 0.9), radius, 1.5)
+def lifted_shadow(cr, x, y, w, h, pal: Palette, radius=RADIUS) -> None:
+    """Under an event being dragged: it floats above the others."""
+    rgba = (*pal.shade[:3], pal.shade[3] / 3)
+    for by in (4, 2, 1):  # spread out softly
+        fill_rect(cr, x - by, y - by + 4, w + 2 * by, h + 2 * by, rgba, radius + by)
 
 
 def focus_ring(cr, x, y, w, h, pal: Palette):

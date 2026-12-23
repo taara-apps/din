@@ -16,9 +16,10 @@ from ..i18n import N_, _, ngettext, pgettext
 from ..layout import MIN_BLOCK, DragState, assign_lanes, layout_columns
 from ..model import ical
 from ..model.dates import date_format, fmt_day
-from ..model.models import Occurrence, TaskMark, days_covered, overlaps
-from .canvas import Canvas, Hits
+from ..model.models import Event, Occurrence, TaskMark, days_covered, overlaps
+from .canvas import Canvas
 from .draw import (
+    GHOST,
     RADIUS,
     chip_text_x,
     dashed_rect,
@@ -27,13 +28,14 @@ from .draw import (
     faded,
     fill_rect,
     fmt_hour,
+    fmt_length,
     fmt_time,
     fmt_time_range,
     focus_ring,
     handle,
     hline,
     is_weekend,
-    landing,
+    lifted_shadow,
     line_height,
     spoken_day,
     stroke_rect,
@@ -53,6 +55,8 @@ NARROW_DAYS = 3  # days the week view shows below 550sp
 ZOOM_STEP = 1.25  # one Ctrl+plus or Ctrl+minus
 RESIZE_EDGE = 8  # px at the top and bottom of a block that act as the resize handles
 HALF_HOURS_FROM = 80  # px an hour needs before half hours get a line
+SCROLL_EDGE = 24  # px from the top or bottom where dragging scrolls the hours
+SCROLL_STEP = 8  # px a frame
 LANE_TOP = 4  # above the first all-day event
 LANE_GAP = 2  # between all-day events
 
@@ -214,6 +218,29 @@ class TimeGridView(Gtk.Box):
 
     # -- helpers for the child canvases -------------------------------------
 
+    @property
+    def drag(self) -> DragState | None:
+        """What's being dragged, in the all-day row or the hours: both draw it, since it
+        can go from one to the other."""
+        for canvas in (self.header, self.grid):
+            if canvas._move and canvas._move.active:
+                return canvas._move
+        return None
+
+    @property
+    def dragging(self) -> bool:
+        return self.header.dragging or self.grid.dragging
+
+    def finish_nudge(self) -> None:
+        self.header.finish_nudge()
+        self.grid.finish_nudge()
+
+    def cancel_drag(self) -> bool:
+        return self.header.cancel_drag() or self.grid.cancel_drag()
+
+    def show_drag(self) -> None:
+        self._redraw()
+
     def metrics(self) -> Metrics:
         theme, w = self.host.theme, self.grid
         fonts = [theme.font(style) for style in ("caption", "draw-tiny", "draw-day")]
@@ -368,28 +395,18 @@ class _Header(Canvas):
         self.view = view
         self.set_vexpand(False)
         self._items: list[tuple[Occurrence, int, int, int]] = []
-        self._hits = Hits()
-        self._move: DragState | None = None
-        self._ghost: Occurrence | None = None
-        self._ghost_copy = False
-        self.external_ghost: Occurrence | None = None
+        self._lifted: list[Occurrence] = []  # events being dragged, where they'd land
         self._lanes = 1
 
     def relayout(self) -> None:
         dates = self.view.dates()
         column = {d: i for i, d in enumerate(dates)}
-        banners = self.view.banners
-        self._ghost = None
-        self._ghost_copy = False  # the ghost is a copy being placed: drawn as an outline
-        if self._move and self._move.active:
-            if not self.drag_copy:
-                banners = [o for o in banners if o is not self._move.occ]
-            if not self._move.crossed:  # dragged into the grid: the grid previews it
-                self._ghost, self._ghost_copy = self._move.preview(), self.drag_copy
-                banners.append(self._ghost)
-        if self.external_ghost:  # a timed event dragged up from the grid
-            self._ghost, self._ghost_copy = self.external_ghost, self.view.grid.drag_copy
-            banners = banners + [self._ghost]
+        drag = self.view.drag
+        self._lifted = [o for o in drag.previews() if o.is_banner] if drag else []
+        banners = self.view.banners + self._lifted
+        if drag and drag.mode != "move":  # resized in place
+            keys = {o.key for o in drag.lifted}
+            banners = [o for o in self.view.banners if o.key not in keys] + self._lifted
         spans = []
         for occ in banners:
             cols = [column[d] for d in days_covered(occ.start, occ.end) if d in column]
@@ -549,21 +566,29 @@ class _Header(Canvas):
                 text(cr, self, label, wx + icon + 4, wy, tw + 2, m.caption_h, pal.dim, font=caption)
 
         self._hits.clear()
-        for occ, c0, c1, lane in self._items:
+        self.draw_box(cr, pal)
+        drag = self.view.drag
+        ghosts = {o.key for o in drag.lifted} if drag else set()
+        days = self.view.dates()
+        # What's being dragged goes over the rest.
+        for occ, c0, c1, lane in sorted(
+            self._items, key=lambda item: any(item[0] is o for o in self._lifted)
+        ):
             x0 = m.gutter + c0 * cw + 2
             bw = (c1 - c0 + 1) * cw - 6
             y = m.name_h + LANE_TOP + lane * m.lane_h
             bh = m.lane_h - LANE_GAP
-            if occ is self._ghost and self._ghost_copy:
-                landing(cr, x0, y, bw, bh, occ.color)
-                continue
+            up = any(occ is o for o in self._lifted)
+            ghost = not up and occ.key in ghosts
             if isinstance(occ, TaskMark):
                 task_bar(cr, self, x0, y, bw, bh, occ.event.title, caption_heading)
                 self._hits.add(x0, y, bw, bh, "occ", occ)
                 continue
-            selected = occ is self._ghost or occ.key in self.view.selected_keys
+            selected = up or (occ.key in self.view.selected_keys and not ghost)
             declined = self.host.declined(occ.event)
-            with faded(cr, declined):
+            if up:
+                lifted_shadow(cr, x0, y, bw, bh, pal)
+            with faded(cr, declined or ghost, GHOST if ghost else 0.6):
                 event_bar(
                     cr,
                     self,
@@ -577,10 +602,15 @@ class _Header(Canvas):
                     caption_heading,
                     declined=declined,
                 )
-            if occ is not self._ghost:
+            if not up:
                 self._hits.add(x0, y, bw, bh, "occ", occ)
+            if selected and not up and occ.event.all_day and not occ.event.readonly:
+                if days[c0] == occ.start.date():
+                    handle(cr, x0, y + bh / 2, pal)
+                if days[c1] == (occ.end - timedelta(days=1)).date():
+                    handle(cr, x0 + bw, y + bh / 2, pal)
 
-        banners = [occ for occ, *_rest in self._items if occ is not self._ghost]
+        banners = [occ for occ, *_rest in self._items if not any(occ is o for o in self._lifted)]
         self.set_accessible_items(
             [
                 (
@@ -647,55 +677,59 @@ class _Header(Canvas):
             start = datetime.combine(d, time())
             self.host.create_event(start, start + timedelta(days=1), True)
 
-    def on_drag_begin(self, x, y):
+    def _edge(self, x, y) -> str | None:
+        """Which end of a selected all-day event is under the pointer."""
         _kind, occ, box = self._hits.find(x, y)
-        self._move = (
-            DragState(
-                occ, self.view.col_at(x, self.get_width()), grab=(x - box[0], y - box[1], box[2], box[3])
-            )
-            if occ and not occ.event.readonly
-            else None
-        )
+        if not occ or not occ.event.all_day or occ.event.readonly or occ.key not in self.view.selected_keys:
+            return None
+        edge = min(RESIZE_EDGE, box[2] / 4)
+        dates = self.view.dates()
+        if x < box[0] + edge and occ.start.date() >= dates[0]:
+            return "start"
+        if x >= box[0] + box[2] - edge and (occ.end - timedelta(days=1)).date() <= dates[-1]:
+            return "end"
+        return None
+
+    def on_hover(self, x, y):
+        if not self._move:
+            self.set_cursor_from_name("ew-resize" if self._edge(x, y) else None)
+
+    def on_drag_begin(self, x, y):
+        occ, edge = self.occurrence_at(x, y), self._edge(x, y)
+        self._move = None
+        if occ and not isinstance(occ, TaskMark):
+            column = self.view.col_at(x, self.get_width())
+            self._move = DragState(occ, column, f"resize-{edge}" if edge else "move")
 
     def on_drag_update(self, x, y, dx, dy):
         m = self._move
-        if not m or not m.update_active(dx, dy):
+        if not m:
             return
-        grid = self.view.grid
-        m.crossed = y > self.get_height()
-        if m.crossed:  # into the time grid: becomes a timed event there
-            adj = self.view.scroller.get_vadjustment()
-            slot = grid._slot_at(x, y - self.get_height() + adj.get_value())
-            duration = (
-                self.host._default_duration()
-                if m.occ.event.all_day
-                else min(m.occ.end - m.occ.start, timedelta(hours=23))
-            )
-            m.start, m.end = slot, slot + duration
-            grid.external_ghost = m.preview()
-        else:
-            dates = self.view.dates()
-            shift = (
-                dates[self.view.col_at(x, self.get_width())] - dates[m.anchor]
-            )  # columns may skip weekends
-            m.start, m.end = m.occ.start + shift, m.occ.end + shift
-            grid.external_ghost = None
-        grid.queue_draw()
-        self.set_cursor_from_name(self.drag_cursor())
-        self.relayout()
-        self.queue_draw()
+        dates = self.view.dates()  # columns may skip weekends
+        m.days = (dates[self.view.col_at(x, self.get_width())] - dates[m.anchor]).days
+        m.crossed = None
+        if m.mode == "move":
+            if y > self.get_height() and len(m.group) == 1:  # into the hours: it gets a time there
+                adj, grid = self.view.scroller.get_vadjustment(), self.view.grid
+                slot = grid._slot_at(x, y - self.get_height() + adj.get_value())
+                if m.occ.event.all_day:
+                    duration = self.host._default_duration()
+                else:
+                    duration = min(m.occ.end - m.occ.start, timedelta(hours=23))
+                m.crossed = (slot, slot + duration)
+            self.set_cursor_from_name(self.drag_cursor())
+        self.show_drag()
 
     def on_drag_end(self, x, y):
-        m, self._move = self._move, None
-        self.view.grid.external_ghost = None
-        self.view.grid.queue_draw()
-        self.set_cursor_from_name(None)
-        self.relayout()
-        self.queue_draw()
-        if m and (m.changed or (m.active and self.drag_copy)):
-            self.host.move_occurrence(
-                m.occ, m.start, m.end, copy=self.drag_copy, all_day=False if m.crossed else None
-            )
+        self.drop()
+
+    def show_drag(self) -> None:
+        self.view.show_drag()
+
+    def nudge_step(self, direction: str, resize: bool, more: bool) -> tuple[int, timedelta] | None:
+        if direction in ("left", "right"):
+            return (-1 if direction == "left" else 1), timedelta()
+        return None
 
 
 class _Grid(Canvas):
@@ -705,12 +739,9 @@ class _Grid(Canvas):
         super().__init__(host, name)
         self.view = view
         self.set_content_height(24 * 56 + 1)
-        # Hits carry (occurrence, whether the block's bottom is the event's real end).
-        self._hits = Hits()
+        # Hits carry (occurrence, whether its real start and end are in this block).
         self._create: list[datetime] | None = None  # drag-to-create: [anchor slot, current slot]
-        self._move: DragState | None = None
-        self._ghost: Occurrence | None = None
-        self.external_ghost: Occurrence | None = None  # an all-day event dragged down
+        self._scrolling = 0  # the frame clock's callback while dragging near the top or bottom
         self._pointer_y: float | None = None
 
         # Zoom: pinch (touchpad or screen), or Ctrl+scroll.
@@ -809,23 +840,17 @@ class _Grid(Canvas):
             stroke_rect(cr, m.gutter + c * cw + 2, y, cw - 6, slot_h, pal.accent_bg, RADIUS, 2)
 
         timed = self.view.timed
-        self._ghost = None
-        landing_at = None  # a copy being placed: outlined over its whole column, not in lanes
-        if self._move and self._move.active:
-            if self.drag_copy and self._move.mode == "move":
-                if not self._move.crossed:
-                    landing_at = self._move.preview()
-            else:
-                timed = [o for o in timed if o is not self._move.occ]
-                if not self._move.crossed:  # dragged into the all-day row: the header previews it
-                    self._ghost = self._move.preview()
-                    timed.append(self._ghost)
-        if self.external_ghost:
-            if self.view.header.drag_copy:
-                landing_at = self.external_ghost
-            else:
-                self._ghost = self.external_ghost
-                timed = timed + [self._ghost]
+        drag = self.view.drag
+        lifted = [o for o in drag.previews() if not o.is_banner] if drag else []
+        gone = {o.key for o in drag.lifted} if drag else set()  # from where they're drawn faded
+        resizing = bool(drag) and drag.mode != "move"
+        self.draw_box(cr, pal)
+        landing = lifted[0] if lifted and lifted[0].event.uid == drag.occ.event.uid else None
+        if self._create:
+            first, last = sorted(self._create)
+            landing = Occurrence(Event("", first, last), first, last + self._snap())
+        if landing:
+            self._draw_guides(cr, pal, w, landing, gone, m)
 
         self._hits.clear()
         handles = []  # of the selected events, drawn over everything
@@ -839,15 +864,17 @@ class _Grid(Canvas):
                 for o in timed
                 if o.start < day_end and (o.end > day_start or o.start >= day_start)
             ]
-            real = [o for o, _s, _e in segs if o is not self._ghost]
             accessible.append(
                 (
-                    spoken_day(d, len(real)),
+                    spoken_day(d, len(segs)),
                     (m.gutter + c * cw, 0, cw, h),
-                    [self.host.spoken_event(o) for o in real],
+                    [self.host.spoken_event(o) for o, _s, _e in segs],
                 )
             )
             for occ, s, e, col, ncols in layout_columns(segs):
+                ghost = occ.key in gone  # its place, while it's being dragged
+                if ghost and resizing:
+                    continue
                 sub_w = cw / ncols
                 x, bw = m.gutter + c * cw + col * sub_w + 2, sub_w - (6 if ncols == 1 else 4)
                 if occ.event.travel_minutes and s == occ.start:
@@ -856,13 +883,21 @@ class _Grid(Canvas):
                 y1 = max(self._y(e, day_start, m), y0 + min_h)
                 box = (x, y0 + 1, bw, y1 - y0 - 2)
                 declined = self.host.declined(occ.event)
-                with faded(cr, declined):
+                with faded(cr, declined or ghost, GHOST if ghost else 0.6):
                     self._draw_block(
-                        cr, *box, occ, caption, bold, m.caption_h, declined=declined, alone=ncols == 1
+                        cr,
+                        *box,
+                        occ,
+                        caption,
+                        bold,
+                        m.caption_h,
+                        selected=occ.key in self.view.selected_keys and not ghost,
+                        declined=declined,
+                        alone=ncols == 1,
                     )
-                if occ is self._ghost:
-                    continue
                 self._hits.add(*box, "occ", (occ, s == occ.start, e == occ.end))
+                if ghost:
+                    continue
                 if occ.key in self.view.selected_keys and not occ.event.readonly:
                     if s == occ.start:
                         handles.append((x + bw / 2, box[1]))
@@ -871,36 +906,27 @@ class _Grid(Canvas):
         for hx, hy in handles:
             handle(cr, hx, hy, pal)
 
-        if landing_at:
-            for c, d in enumerate(dates):
-                day_start = datetime.combine(d, time())
-                day_end = day_start + timedelta(days=1)
-                if overlaps(landing_at.start, landing_at.end, day_start, day_end):
-                    s, e = max(landing_at.start, day_start), min(landing_at.end, day_end)
-                    y0 = self._y(s, day_start, m)
-                    y1 = max(self._y(e, day_start, m), y0 + min_h)
-                    landing(cr, m.gutter + c * cw + 2, y0 + 1, cw - 6, y1 - y0 - 2, landing_at.color)
-
         self.set_accessible_items(accessible)
-        if self._create:
-            a, b = sorted(self._create)
-            end = b + timedelta(minutes=self.host.config["snap-minutes"])
-            c = dates.index(a.date())
-            day_start = datetime.combine(a.date(), time())
-            y0, y1 = self._y(a, day_start, m), self._y(end, day_start, m)
+        for c, d in enumerate(dates):  # what's being dragged, over everything
+            day_start = datetime.combine(d, time())
+            day_end = day_start + timedelta(days=1)
+            segs = [
+                (o, max(o.start, day_start), min(o.end, day_end))
+                for o in lifted
+                if overlaps(o.start, o.end, day_start, day_end)
+            ]
+            for occ, s, e, col, ncols in layout_columns(segs):
+                sub_w = cw / ncols
+                y0 = self._y(s, day_start, m)
+                y1 = max(self._y(e, day_start, m), y0 + min_h)
+                box = (m.gutter + c * cw + col * sub_w + 2, y0 + 1, sub_w - 6, y1 - y0 - 2)
+                lifted_shadow(cr, *box, pal)
+                self._draw_block(cr, *box, occ, caption, bold, m.caption_h, selected=True)
+        if self._create and landing.start.date() in dates:
+            c = dates.index(landing.start.date())
+            day_start = datetime.combine(dates[c], time())
+            y0, y1 = self._y(landing.start, day_start, m), self._y(landing.end, day_start, m)
             fill_rect(cr, m.gutter + c * cw + 2, y0 + 1, cw - 6, y1 - y0 - 2, pal.accent_bg, RADIUS)
-            text(
-                cr,
-                self,
-                fmt_time_range(a, end),
-                m.gutter + c * cw + 17,
-                y0 + (5 if y1 - y0 >= m.caption_h + 10 else 1),
-                cw - 18,
-                m.caption_h,
-                pal.accent_fg,
-                font=caption,
-                valign="top",
-            )
 
         if now.date() in dates:
             c = dates.index(now.date())
@@ -915,6 +941,54 @@ class _Grid(Canvas):
             c = dates.index(target.date())
             y = self._y(target, datetime.combine(target.date(), time()), m)
             focus_ring(cr, m.gutter + c * cw, y, cw, m.hour_h * KEY_STEP.total_seconds() / 3600, pal)
+
+        if landing and landing.start.date() in dates:
+            self._draw_badge(cr, pal, landing, w, m, 1 if self._create else len(lifted), caption)
+
+    def _draw_guides(self, cr, pal, w, landing: Occurrence, moving: set, m: Metrics) -> None:
+        """A line across the days where it would begin and end: solid where another event
+        begins or ends at the same time."""
+        others = {edge.time() for o in self.view.timed if o.key not in moving for edge in (o.start, o.end)}
+        for edge in (landing.start, landing.end):
+            y = (edge.hour * 60 + edge.minute) / 60 * m.hour_h
+            if edge == landing.end and not y:
+                y = 24 * m.hour_h  # midnight
+            cr.save()
+            meets = edge.time() in others
+            if not meets:
+                cr.set_dash([4, 3])
+            cr.set_line_width(2 if meets else 1)
+            cr.set_source_rgba(*pal.accent_bg)
+            cr.move_to(m.gutter, round(y) + (0 if meets else 0.5))
+            cr.line_to(w, round(y) + (0 if meets else 0.5))
+            cr.stroke()
+            cr.restore()
+
+    def _draw_badge(self, cr, pal, landing: Occurrence, w, m: Metrics, count: int, font) -> None:
+        """When it would be, above it: "Copy · Fri · 4:00 – 5:00 PM · 2 events"."""
+        drag = self.view.drag
+        parts = [_("Copy")] if drag and drag.copy else []
+        if self.view.days > 1:
+            parts.append(landing.start.strftime("%a"))
+        parts.append(fmt_time_range(landing.start, landing.end))
+        if self._create or drag.mode != "move":
+            parts.append(fmt_length(landing.end - landing.start))
+        if count > 1:
+            parts.append(ngettext("{n} event", "{n} events", count).format(n=count))
+        label = " · ".join(parts)
+        bw, bh = text_width(self, label, font) + 25, m.caption_h + 10
+        dates = self.view.dates()
+        x = m.gutter + dates.index(landing.start.date()) * self.view.col_width(w) + 2
+        x = min(x, w - bw - 4)
+        top = self.view.scroller.get_vadjustment().get_value() + 4
+        start = datetime.combine(landing.start, time())
+        y = max(top, self._y(landing.start, start, m) - bh - 6)
+        fill_rect(cr, x - 1, y - 1, bw + 2, bh + 2, pal.view, bh / 2 + 1)  # apart from what it covers
+        fill_rect(cr, x, y, bw, bh, pal.accent_bg, bh / 2)
+        text(cr, self, label, x, y, bw, bh, pal.accent_fg, font=font, align="center")
+
+    def _snap(self) -> timedelta:
+        return timedelta(minutes=self.host.config["snap-minutes"])
 
     def _draw_travel(self, cr, pal, occ: Occurrence, x, w, day_start, font, m: Metrics) -> None:
         """A dashed outline for the travel time before an event, with how long it
@@ -939,27 +1013,10 @@ class _Grid(Canvas):
             )
             text(cr, self, label, chip_text_x(x), y0, w - 21, y1 - y0, pal.dim, font=font)
 
-    def draw_drag_copy(self, cr, occ, x, y, w, h) -> None:
-        m = self.view.metrics()
-        self._draw_block(
-            cr,
-            x,
-            y,
-            w,
-            h,
-            occ,
-            self.theme.font("caption"),
-            self.theme.font("caption-heading"),
-            m.caption_h,
-            selected=True,
-        )  # selected style: a neutral chip would vanish when faded
-
     def _draw_block(
-        self, cr, x, y, w, h, occ: Occurrence, font, bold, lh, selected=None, declined=False, alone=False
+        self, cr, x, y, w, h, occ: Occurrence, font, bold, lh, selected=False, declined=False, alone=False
     ):
         """alone: nothing beside it, so there's room for the repeat sign."""
-        if selected is None:
-            selected = occ is self._ghost or occ.key in self.view.selected_keys
         fg = event_chip(cr, self, x, y, w, h, occ.color, selected, declined)
         left, right = chip_text_x(x), x + w - 7
         one_line = h < 2 * lh + 8
@@ -1063,19 +1120,14 @@ class _Grid(Canvas):
         self.set_cursor_from_name("ns-resize" if edge and not occ.event.readonly else None)
 
     def on_drag_begin(self, x, y):
+        self._move = self._create = None
         if x < self.view.metrics().gutter:
             return
         occ, edge = self._hit(x, y)
         slot = self._slot_at(x, y)
         if occ:
-            if not occ.event.readonly:
-                _kind, _payload, box = self._hits.find(x, y, reverse=True)
-                self._move = DragState(
-                    occ,
-                    slot,
-                    f"resize-{edge}" if edge else "move",
-                    grab=(x - box[0], y - box[1], box[2], box[3]),
-                )
+            mode = f"resize-{edge}" if edge and not occ.event.readonly else "move"
+            self._move = DragState(occ, slot, mode, least=self._snap())
         else:
             self._create = [slot, slot]
 
@@ -1085,47 +1137,69 @@ class _Grid(Canvas):
             self.queue_draw()
             return
         m = self._move
-        if not m or not m.update_active(dx, dy):
+        if not m:
             return
-        snap = timedelta(minutes=self.host.config["snap-minutes"])
-        header = self.view.header
         if m.mode == "resize-end":
-            end = self._slot_at(x, y, m.anchor.date()) + snap
-            m.start, m.end = m.occ.start, max(end, m.occ.start + snap)
+            m.shift = self._slot_at(x, y, m.anchor.date()) + self._snap() - m.occ.end
         elif m.mode == "resize-start":
-            start = self._slot_at(x, y, m.anchor.date())
-            m.start, m.end = min(start, m.occ.end - snap), m.occ.end
+            m.shift = self._slot_at(x, y, m.anchor.date()) - m.occ.start
         else:
+            slot = self._slot_at(max(x, self.view.metrics().gutter), y)
+            anchor = m.anchor
+            m.days = (slot.date() - anchor.date()).days
+            m.shift = datetime.combine(anchor, slot.time()) - anchor
+            if self._held & Gdk.ModifierType.SHIFT_MASK:  # the same time, or the same day
+                if abs(dx) > abs(dy):
+                    m.shift = timedelta()
+                else:
+                    m.days = 0
             # Above the scrolled grid means over the all-day row: becomes all-day.
-            m.crossed = y < self.view.scroller.get_vadjustment().get_value()
-            if m.crossed:
-                day = self.view.dates()[
-                    self.view.col_at(max(x, self.view.metrics().gutter), self.get_width())
-                ]
-                m.start = datetime.combine(day, time())
-                m.end = m.start + timedelta(days=1)
-                header.external_ghost = Occurrence(m.occ.event, m.start, m.end, color=m.occ.color)
-            else:
-                shift = self._slot_at(max(x, self.view.metrics().gutter), y) - m.anchor
-                m.start, m.end = m.occ.start + shift, m.occ.end + shift
-                header.external_ghost = None
-            header.relayout()
-            header.queue_draw()
+            m.crossed = None
+            if y < self.view.scroller.get_vadjustment().get_value():
+                m.shift = timedelta()
+                if len(m.group) == 1:
+                    day = datetime.combine(slot, time())
+                    m.crossed = (day, day + timedelta(days=1))
             self.set_cursor_from_name(self.drag_cursor())
-        self.queue_draw()
+        self.show_drag()
 
     def on_drag_end(self, x, y):
         create, self._create = self._create, None
-        m, self._move = self._move, None
-        header = self.view.header
-        header.external_ghost = None
-        header.relayout()
-        header.queue_draw()
-        self.set_cursor_from_name(None)
-        self.queue_draw()
-        copy = bool(m) and m.mode == "move" and self.drag_copy  # Ctrl means nothing to a resize
-        if m and (m.changed or (m.active and copy)):
-            self.host.move_occurrence(m.occ, m.start, m.end, copy=copy, all_day=True if m.crossed else None)
-        elif create and create[0] != create[1]:
+        self.drop()
+        if create and create[0] != create[1]:
             a, b = sorted(create)
-            self.host.create_event(a, b + timedelta(minutes=self.host.config["snap-minutes"]), False)
+            self.host.create_event(a, b + self._snap(), False)
+
+    def on_drag_stopped(self) -> None:
+        self._create = None
+
+    def show_drag(self) -> None:
+        self.view.show_drag()
+
+    def on_dragging(self) -> None:
+        """Near the top or bottom of what's visible, the hours scroll along."""
+        if not self._scrolling:
+            self._scrolling = self.add_tick_callback(self._scroll_along)
+
+    def _scroll_along(self, *_args) -> bool:
+        if self._drag_offset is None:
+            self._scrolling = 0
+            return GLib.SOURCE_REMOVE
+        adj = self.view.scroller.get_vadjustment()
+        dx, dy = self._drag_offset
+        before = adj.get_value()
+        y = self._origin[1] + dy - before
+        if y > adj.get_page_size() - SCROLL_EDGE:
+            adj.set_value(before + SCROLL_STEP)
+        elif 0 <= y < SCROLL_EDGE:
+            adj.set_value(before - SCROLL_STEP)
+        if adj.get_value() != before:
+            self._drag_to(dx, dy + adj.get_value() - before)
+        return GLib.SOURCE_CONTINUE
+
+    def nudge_step(self, direction: str, resize: bool, more: bool) -> tuple[int, timedelta] | None:
+        if direction in ("left", "right"):
+            days = -1 if direction == "left" else 1
+            return None if resize and not self.host.selected.event.all_day else (days, timedelta())
+        step = timedelta(hours=1) if more else self._snap()
+        return 0, -step if direction == "up" else step

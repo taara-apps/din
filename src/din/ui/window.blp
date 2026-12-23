@@ -158,190 +158,191 @@ template $DinWindow: Adw.ApplicationWindow {
     }
   }
 
-  content: Adw.ToastOverlay toasts {
-    child: Adw.OverlaySplitView split_view {
-      min-sidebar-width: 180;
-      max-sidebar-width: 272;
+  content: Adw.OverlaySplitView split_view {
+    min-sidebar-width: 180;
+    max-sidebar-width: 272;
 
-      sidebar: Adw.ToolbarView {
-        [top]
-        Adw.HeaderBar {
-          [start]
-          Label {
-            label: "Din";
-            margin-start: 14; // in line with the month under it
+    sidebar: Adw.ToolbarView {
+      [top]
+      Adw.HeaderBar {
+        [start]
+        Label {
+          label: "Din";
+          margin-start: 14; // in line with the month under it
 
-            styles [
-              "heading",
-            ]
-          }
-
-          [end]
-          Button new_event_button {
-            icon-name: "list-add-symbolic";
-            tooltip-text: _("New Event");
-            action-name: "win.new-event";
-
-            styles [
-              "circular",
-              "suggested-action",
-            ]
-          }
-
-          title-widget: Box {};
+          styles [
+            "heading",
+          ]
         }
 
-        content: ScrolledWindow {
-          hscrollbar-policy: never;
+        [end]
+        Button new_event_button {
+          icon-name: "list-add-symbolic";
+          tooltip-text: _("New Event");
+          action-name: "win.new-event";
 
-          child: Box {
+          styles [
+            "circular",
+            "suggested-action",
+          ]
+        }
+
+        title-widget: Box {};
+      }
+
+      content: ScrolledWindow {
+        hscrollbar-policy: never;
+
+        child: Box {
+          orientation: vertical;
+          spacing: 14;
+          margin-start: 12;
+          margin-end: 12;
+          margin-bottom: 12;
+          // The month (minicalendar.MiniCalendar), added by the window.
+          Box calendar_box {
             orientation: vertical;
-            spacing: 14;
-            margin-start: 12;
-            margin-end: 12;
-            margin-bottom: 12;
-            // The month (minicalendar.MiniCalendar), added by the window.
-            Box calendar_box {
-              orientation: vertical;
+          }
+
+          Box {
+            orientation: vertical;
+
+            ListBox calendar_list {
+              selection-mode: none;
+
+              styles [
+                "navigation-sidebar",
+                "sidebar-list",
+              ]
+
+              accessibility {
+                label: _("Calendars");
+              }
             }
 
-            Box {
-              orientation: vertical;
+            // CalendarList: New Calendar… at the bottom of the list.
+            Button new_calendar_button {
+              halign: start;
 
-              ListBox calendar_list {
-                selection-mode: none;
+              styles [
+                "flat",
+                "new-calendar",
+              ]
 
-                styles [
-                  "navigation-sidebar",
-                  "sidebar-list",
-                ]
+              child: Box {
+                spacing: 14;
 
-                accessibility {
-                  label: _("Calendars");
+                Image {
+                  icon-name: "list-add-symbolic";
                 }
-              }
 
-              // CalendarList: New Calendar… at the bottom of the list.
-              Button new_calendar_button {
-                halign: start;
+                Label {
+                  label: _("_New Calendar…");
+                  use-underline: true;
+                }
+              };
+            }
+          }
 
-                styles [
-                  "flat",
-                  "new-calendar",
-                ]
+          Box {
+            orientation: vertical;
 
-                child: Box {
-                  spacing: 14;
+            Label {
+              label: _("Upcoming");
+              xalign: 0;
 
-                  Image {
-                    icon-name: "list-add-symbolic";
-                  }
-
-                  Label {
-                    label: _("_New Calendar…");
-                    use-underline: true;
-                  }
-                };
-              }
+              styles [
+                "sidebar-section",
+              ]
             }
 
-            Box {
-              orientation: vertical;
+            ListBox upcoming {
+              selection-mode: none;
 
-              Label {
+              styles [
+                "navigation-sidebar",
+                "sidebar-list",
+              ]
+
+              accessibility {
                 label: _("Upcoming");
-                xalign: 0;
-
-                styles [
-                  "sidebar-section",
-                ]
-              }
-
-              ListBox upcoming {
-                selection-mode: none;
-
-                styles [
-                  "navigation-sidebar",
-                  "sidebar-list",
-                ]
-
-                accessibility {
-                  label: _("Upcoming");
-                }
-              }
-
-              // One quiet line, not a status page: those are for a whole empty content area
-              // (design/taara/components/StatusPage.md).
-              Label upcoming_empty {
-                label: _("Nothing in the next two weeks");
-                xalign: 0;
-                wrap: true;
-                margin-start: 8;
-                margin-end: 8;
-
-                styles [
-                  "dimmed",
-                ]
               }
             }
 
-            Box tasks_section {
-              orientation: vertical;
-              visible: false;
+            // One quiet line, not a status page: those are for a whole empty content area
+            // (design/taara/components/StatusPage.md).
+            Label upcoming_empty {
+              label: _("Nothing in the next two weeks");
+              xalign: 0;
+              wrap: true;
+              margin-start: 8;
+              margin-end: 8;
 
-              Label {
+              styles [
+                "dimmed",
+              ]
+            }
+          }
+
+          Box tasks_section {
+            orientation: vertical;
+            visible: false;
+
+            Label {
+              label: _("Tasks");
+              xalign: 0;
+
+              styles [
+                "sidebar-section",
+              ]
+            }
+
+            ListBox tasks_list {
+              selection-mode: none;
+
+              styles [
+                "navigation-sidebar",
+                "sidebar-list",
+              ]
+
+              accessibility {
                 label: _("Tasks");
-                xalign: 0;
-
-                styles [
-                  "sidebar-section",
-                ]
-              }
-
-              ListBox tasks_list {
-                selection-mode: none;
-
-                styles [
-                  "navigation-sidebar",
-                  "sidebar-list",
-                ]
-
-                accessibility {
-                  label: _("Tasks");
-                }
               }
             }
+          }
 
-            Box {
-              orientation: vertical;
+          Box {
+            orientation: vertical;
 
-              Label {
-                label: _("World Clocks");
-                xalign: 0;
+            Label {
+              label: _("World Clocks");
+              xalign: 0;
 
-                styles [
-                  "sidebar-section",
-                ]
-              }
+              styles [
+                "sidebar-section",
+              ]
+            }
 
-              ListBox clocks_list {
-                selection-mode: none;
+            ListBox clocks_list {
+              selection-mode: none;
 
-                styles [
-                  "navigation-sidebar",
-                  "sidebar-list",
-                ]
+              styles [
+                "navigation-sidebar",
+                "sidebar-list",
+              ]
 
-                accessibility {
-                  label: _("World clocks");
-                }
+              accessibility {
+                label: _("World clocks");
               }
             }
-          };
+          }
         };
       };
+    };
 
-      content: Adw.ToolbarView {
+    // Over the calendar, not the sidebar: in line with the bar of the selected events.
+    content: Adw.ToastOverlay toasts {
+      child: Adw.ToolbarView {
         styles [
           "content-pane",
         ]

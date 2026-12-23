@@ -14,7 +14,9 @@ Din's week view: one column per day, events placed by time. A custom widget that
 
 - Opens scrolled to the current hour (or 08:00 on other weeks).
 - Click an event: EventPopover. Double-click empty time: a new event at that time (FormDialog). Drag an empty range: a new event with that range.
-- Drag an event to move it, drag its bottom edge to change its end; snaps to 15 minutes. Moving an event shows a Toast with Undo.
+- Drag an event to move it, drag its top or bottom edge to change when it starts or ends; snaps to the minutes set in Preferences (15). Its place stays, faded, lines across the days show where it would begin and end (solid when another event does so too), and a label says when. A Toast offers Undo.
+- Ctrl+drag selects events in a box; what's dragged brings the whole selection along. Alt copies instead of moving (at an edge, it moves both ends), Shift keeps the day or the time, Esc stops. The arrow keys move the selected events, and Ctrl+Up and Ctrl+Down change their end.
+- While several events are selected, a floating bar has: Align Start Times, Make Same Length, Space Evenly, Duplicate, Copy, Cut, Delete, Clear Selection.
 - Number of days follows the window: 7 when wide, 5 for a work week if chosen in Preferences, 3 below 550sp.
 
 ## Accessibility

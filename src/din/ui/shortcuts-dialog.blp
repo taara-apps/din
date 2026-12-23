@@ -154,6 +154,12 @@ Adw.ShortcutsDialog shortcuts_dialog {
     }
 
     Adw.ShortcutsItem {
+      title: _("Select in a Box");
+      accelerator: "Control_L";
+      subtitle: _("Hold while dragging, from anywhere");
+    }
+
+    Adw.ShortcutsItem {
       title: _("Select All");
       accelerator: "<Control>a";
     }
@@ -185,8 +191,31 @@ Adw.ShortcutsDialog shortcuts_dialog {
 
     Adw.ShortcutsItem {
       title: _("Duplicate by Dragging");
-      accelerator: "Control_L";
-      subtitle: _("Hold while dropping an event");
+      accelerator: "Alt_L";
+      subtitle: _("Hold while dragging the selected events");
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Keep the Day or the Time");
+      accelerator: "Shift_L";
+      subtitle: _("Hold while dragging");
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Resize Both Ends");
+      accelerator: "Alt_L";
+      subtitle: _("Hold while dragging the edge of an event");
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Move the Selected Events");
+      accelerator: "Up Down Left Right";
+      subtitle: _("With Shift, an hour at a time");
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Resize the Selected Events");
+      accelerator: "<Control>Up <Control>Down";
     }
 
     Adw.ShortcutsItem {

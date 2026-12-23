@@ -84,11 +84,12 @@ Views: **Day**, **Week** (or 3–4 days), **Month** and **Agenda**, switched wit
 | New event | `Ctrl+N` or the + button, then type it: “Lunch with Sam tomorrow 1pm at Café Luna” (quick add; **Edit Details…** opens the full editor). Or double-click a day or time slot, or drag across time slots |
 | See an event | Click it: a popover shows its time, how it repeats, place, reminders, calendar and notes, with a trash button and **Edit…** |
 | Edit | **Edit…** in the popover, double-click the event, or select it and press `Enter` |
-| Move | Drag an event to another time or day (any view) |
+| Move | Drag an event to another time or day (any view); every selected event comes along. `Shift` keeps the day or the time. The arrow keys move the selected events too (`Shift`: an hour at a time) |
 | Make all-day / timed | Drag an event between the all-day row and the time grid |
-| Resize | Drag the bottom edge of an event in Day/Week view |
-| Duplicate | `Ctrl`+drag an event (a faded copy follows the pointer and an outline shows where it lands; press or let go of `Ctrl` mid-drag to switch between moving and copying), or `Ctrl+D` |
-| Select several | `Ctrl`+click or `Shift`+click events; `Ctrl+A` selects all visible, `Esc` clears |
+| Resize | Drag the top or bottom edge of an event in Day/Week view, or the end of a selected all-day event; `Alt` moves both ends. Or `Ctrl+↑` / `Ctrl+↓` |
+| Duplicate | `Alt`+drag the selected events (the originals stay, faded; press or let go of `Alt` mid-drag to switch between copying and moving, `Esc` stops), or `Ctrl+D` |
+| Select several | `Ctrl`+drag a box (from anywhere), or `Ctrl`+click or `Shift`+click events; `Ctrl+A` selects all visible, `Esc` clears |
+| Line several up | The bar shown while several are selected: Align Start Times, Make Same Length, Space Evenly |
 | Copy / cut / paste | `Ctrl+C` / `Ctrl+X`, click a day or time slot, `Ctrl+V` (several events keep their spacing) |
 | Delete | `Delete`; the toast offers Undo |
 | Undo / redo | `Ctrl+Z` / `Ctrl+Shift+Z` (last 50 changes, kept after restarting) |

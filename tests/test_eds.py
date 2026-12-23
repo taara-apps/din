@@ -255,6 +255,29 @@ def test_weekly_series_to_another_weekday(backend, cal, by):
     assert [o.start for o in occs(backend, cal)] == [s + shift for s in before[:4]]
 
 
+def test_two_of_the_same_series_moved_this_time_in_one_step(backend, cal):
+    """Several events dragged together: planned before either is written, as the window
+    does it. The second must not undo the first, and undoing puts both back."""
+    standup(backend, cal)
+    before = occs(backend, cal)
+    snapshot = backend.snapshot(cal.uid, before[1].event.uid)
+    ops = []
+    for o in (before[1], before[3]):
+        edited = o.event.clone(start=o.start + timedelta(hours=2), end=o.end + timedelta(hours=2))
+        edited.set_rule(backend.series(o).rule())
+        edited.uid, edited.raw = o.event.uid, o.event.raw
+        ops.append(backend.plan_save(o, edited, Scope.THIS))
+    with backend.batch([cal.uid]):
+        for op in ops:
+            op()
+    expected = [o.start + timedelta(hours=2 if i in (1, 3) else 0) for i, o in enumerate(before)]
+    settle(backend, lambda: [o.start for o in occs(backend, cal)] == expected)
+    assert [o.start for o in occs(backend, cal)] == expected
+    backend.plan_restore_all([snapshot])()
+    settle(backend, lambda: [o.start for o in occs(backend, cal)] == [o.start for o in before])
+    assert [o.start for o in occs(backend, cal)] == [o.start for o in before]
+
+
 def test_monthly_series_to_another_day(backend, cal, kind):
     """The second Wednesday becomes the third Thursday, also for the deleted and the edited one."""
     start = datetime(2026, 9, 9, 9)

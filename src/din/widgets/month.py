@@ -12,10 +12,10 @@ from ..i18n import N_, _, ngettext
 from ..layout import DragState
 from ..model.dates import date_format
 from ..model.models import Occurrence, TaskMark, days_covered
-from .canvas import Canvas, Hits
+from .canvas import Canvas
 from .draw import (
+    GHOST,
     RADIUS,
-    chip_text_x,
     event_bar,
     faded,
     fill_rect,
@@ -24,7 +24,7 @@ from .draw import (
     hex_rgb,
     hline,
     is_weekend,
-    landing,
+    lifted_shadow,
     line_height,
     month_weeks,
     row_week_number,
@@ -50,9 +50,8 @@ class MonthView(Canvas):
         self._target: date = self._anchor
         self._occs: list[Occurrence] = []
         self._selected_keys: set = set()
-        self._hits = Hits()
-        self._move: DragState | None = None  # anchor is the day the chip was grabbed on
-        self._landing: Occurrence | None = None  # a copy being placed, at its drop day
+        self._lifted: list[Occurrence] = []  # events being dragged, where they'd land
+        self._ghosts: set = set()  # the keys of where they were
         self._drop_day: date | None = None
 
     # -- interface shared with TimeGridView ---------------------------------
@@ -106,11 +105,17 @@ class MonthView(Canvas):
     def _bucket(self, start: date) -> dict[date, list[Occurrence]]:
         end = start + timedelta(weeks=self._weeks())
         by_day: dict[date, list[Occurrence]] = defaultdict(list)
-        m = self._move
-        self._landing = None  # a copy being placed: shown first in its days, as an outline
-        if m and m.active and m.has_target and self.drag_copy:
-            self._landing = m.preview()
-        for occ in ([self._landing] if self._landing else []) + self._occs:  # bars first, then by time
+        m = self._move if self._move and self._move.active else None
+        self._lifted = m.previews() if m else []
+        self._ghosts = {o.key for o in m.lifted} if m else set()
+        resizing = m is not None and m.mode != "move"
+        still = [o for o in self._occs if o.key not in self._ghosts] if resizing else self._occs
+        first_timed = next((i for i, o in enumerate(still) if not o.is_banner), len(still))
+        bars = [o for o in self._lifted if o.is_banner]
+        # Bars first, then by time.
+        timed = [o for o in still[first_timed:] + self._lifted if not o.is_banner]
+        timed.sort(key=lambda o: o.start)
+        for occ in bars + still[:first_timed] + timed:
             for d in days_covered(occ.start, occ.end):
                 if start <= d < end:
                     by_day[d].append(occ)
@@ -205,6 +210,7 @@ class MonthView(Canvas):
             for r in range(rows):
                 hline(cr, 0, w, header_h + r * ch, pal.line)
 
+        self.draw_box(cr, pal)
         self.set_accessible_items(accessible)
         if self.show_focus():
             offset = (self._target - start).days
@@ -237,7 +243,7 @@ class MonthView(Canvas):
         narrow = self.host.narrow
         if not narrow and (not in_month or is_weekend(d)):
             fill_rect(cr, x, y, cw, ch, pal.off)
-        if d == self._drop_day:
+        if d == self._drop_day and compact:  # too small to show the event itself there
             fill_rect(cr, x, y, cw, ch, pal.accent_alpha(0.14))
         elif d == self._target and d != today and not self._selected_keys:
             # The chosen day: where New Event and Paste put things. (Today has its circle.)
@@ -271,10 +277,14 @@ class MonthView(Canvas):
             self._draw_dots(cr, x, y, cw, ch, occs, num_x + num_w, num_y + num_h)
         else:
             shown = occs if len(occs) <= slots else occs[: max(slots - 1, 0)]
+            up = [o for o in occs if any(o is p for p in self._lifted)]
+            if shown and any(not any(o is s for s in shown) for o in up):  # never under "more"
+                shown = shown[: -len(up[: len(shown)])] + up[: len(shown)]
             cy = y + 2 * PAD + circle
             for occ in shown:
                 self._draw_chip(cr, pal, x + PAD, cy, cw - 2 * PAD, chip_h, occ, d)
-                self._hits.add(x + PAD, cy, cw - 2 * PAD, chip_h, "occ", (occ, d))
+                if not any(occ is o for o in self._lifted):
+                    self._hits.add(x + PAD, cy, cw - 2 * PAD, chip_h, "occ", (occ, d))
                 cy += chip_h + GAP
             if len(shown) < len(occs):
                 more = len(occs) - len(shown)
@@ -332,22 +342,17 @@ class MonthView(Canvas):
             inset=BAR_INSET,
         )
 
-    def draw_drag_copy(self, cr, occ, x, y, w, h) -> None:
-        self._bar(cr, x, y, w, h, occ, occ.start.date(), True)
-
     def _draw_chip(self, cr, pal, x, y, w, h, occ: Occurrence, d: date):
         if isinstance(occ, TaskMark):
             task_bar(cr, self, x, y, w, h, occ.event.title, self.theme.font("caption"))
             return
-        if occ is self._landing:
-            landing(cr, x, y, w, h, occ.color)
-            left = chip_text_x(x, BAR_INSET)
-            font = self.theme.font("caption")
-            text(cr, self, occ.event.title, left, y, x + w - 6 - left, h, pal.dim, font=font)
-            return
+        up = any(occ is o for o in self._lifted)
+        ghost = not up and occ.key in self._ghosts
         declined = self.host.declined(occ.event)
-        with faded(cr, declined):
-            self._bar(cr, x, y, w, h, occ, d, occ.key in self._selected_keys, declined)
+        if up:
+            lifted_shadow(cr, x, y, w, h, pal)
+        with faded(cr, declined or ghost, GHOST if ghost else 0.6):
+            self._bar(cr, x, y, w, h, occ, d, up or (occ.key in self._selected_keys and not ghost), declined)
 
     # -- keyboard -----------------------------------------------------------
 
@@ -385,29 +390,31 @@ class MonthView(Canvas):
             self.host.create_event(start, None, False)
 
     def on_drag_begin(self, x, y):
-        kind, payload, box = self._hits.find(x, y)
-        self._move = (
-            DragState(payload[0], payload[1], grab=(x - box[0], y - box[1], box[2], box[3]))
-            if kind == "occ" and not payload[0].event.readonly
-            else None
-        )
+        kind, payload, _box = self._hits.find(x, y)
+        self._move = None
+        if kind == "occ" and not isinstance(payload[0], TaskMark):
+            self._move = DragState(*payload)
 
     def on_drag_update(self, x, y, dx, dy):
         m = self._move
-        if not m or not m.update_active(dx, dy):
+        if not m:
             return
         _kind, day, _box = self._hits.find(x, y, "day")
         if day:
-            shift = timedelta(days=(day - m.anchor).days)
-            m.start, m.end = m.occ.start + shift, m.occ.end + shift
+            m.days = (day - m.anchor).days
             self._drop_day = day
         self.set_cursor_from_name(self.drag_cursor())
         self.queue_draw()
 
     def on_drag_end(self, x, y):
-        m, self._move = self._move, None
         self._drop_day = None
-        self.set_cursor_from_name(None)
-        self.queue_draw()
-        if m and m.has_target and (m.changed or (m.active and self.drag_copy)):
-            self.host.move_occurrence(m.occ, m.start, m.end, copy=self.drag_copy)
+        self.drop()
+
+    def on_drag_stopped(self) -> None:
+        self._drop_day = None
+
+    def nudge_step(self, direction: str, resize: bool, more: bool) -> tuple[int, timedelta] | None:
+        days = {"left": -1, "right": 1, "up": -7, "down": 7}[direction]
+        if resize and (abs(days) != 1 or not self.host.selected.event.all_day):
+            return None
+        return days, timedelta()
