@@ -9,6 +9,7 @@ one-time install of search-provider.ini (see tools/install-search-provider.sh).
 
 from __future__ import annotations
 
+import traceback
 from collections.abc import Callable
 from datetime import datetime
 from typing import TYPE_CHECKING
@@ -77,11 +78,29 @@ class SearchProvider:
     # -- D-Bus --------------------------------------------------------------------
 
     def _on_call(self, _conn, _sender, _path, _iface, method, params, invocation):
-        args = params.unpack()
+        try:
+            self._answer(method, params.unpack(), invocation)
+        except Exception as e:  # always answer, or the Shell's search waits for Din
+            self._failed(invocation, e)
+
+    @staticmethod
+    def _failed(invocation, error: Exception) -> None:
+        traceback.print_exception(error)
+        invocation.return_dbus_error("org.freedesktop.DBus.Error.Failed", type(error).__name__)
+
+    def _answer(self, method: str, args: tuple, invocation) -> None:
+        def found(terms: list[str]) -> None:
+            try:
+                ids = self._search(terms)
+            except Exception as e:
+                self._failed(invocation, e)
+            else:
+                invocation.return_value(GLib.Variant("(as)", (ids,)))
+
         if method == "GetInitialResultSet":
-            self._when_loaded(lambda: invocation.return_value(GLib.Variant("(as)", (self._search(args[0]),))))
+            self._when_loaded(lambda: found(args[0]))
         elif method == "GetSubsearchResultSet":
-            self._when_loaded(lambda: invocation.return_value(GLib.Variant("(as)", (self._search(args[1]),))))
+            self._when_loaded(lambda: found(args[1]))
         elif method == "GetResultMetas":
             invocation.return_value(GLib.Variant("(aa{sv})", (self._metas(args[0]),)))
         elif method == "ActivateResult":

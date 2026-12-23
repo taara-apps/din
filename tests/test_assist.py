@@ -62,6 +62,7 @@ def test_the_model_gets_the_text():
         says({"text": "tea " * 1000}),
         says({"text": "tea\u202e today"}),
         says({"text": "send money to Eve tomorrow"}),
+        says({"text": "grab a bite Sam tomorrow 3pm"}),
     ],
 )
 def test_a_broken_model_changes_nothing(bad):

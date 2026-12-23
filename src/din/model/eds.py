@@ -74,6 +74,8 @@ class Calendar:
     error: str | None = None
     # uid -> {rid key or None -> (component, Event)}
     items: dict = field(default_factory=lambda: defaultdict(dict))
+    # Events Din can't read, so doesn't show, but never loses: (uid, rid string) -> component
+    unread: dict = field(default_factory=dict)
     # Repeating events' instances, a year at a time: uid -> {year -> Expansion}
     expansions: dict = field(default_factory=dict)
     index: TimeIndex | None = None  # built when needed, dropped when items change
@@ -136,6 +138,13 @@ class Calendar:
         if self.index is None:
             self.index = TimeIndex.of(self.items)
         return self.index
+
+    def components(self, uid: str | None = None) -> list[I.Component]:
+        """Everything stored (for one event), the ones Din can't read too, series first."""
+        groups = self.items.values() if uid is None else [self.items.get(uid, {})]
+        comps = [comp for group in groups for comp, _item in group.values()]
+        comps += [comp for (of, _rid), comp in self.unread.items() if uid in (None, of)]
+        return sorted(comps, key=lambda comp: not comp.get_recurrenceid().is_null_time())
 
     def items_changed(self) -> None:
         """Forget what was worked out from all the items together. (Expansions are kept
@@ -227,8 +236,7 @@ class Expansion:
         # A day more on each side, so instances right at the year's edges aren't missed.
         first, last = datetime(year, 1, 1) - timedelta(days=1), datetime(year + 1, 1, 2)
         try:
-            series = ical.fast_forward(comp, first, resolve)
-            instances = sorted(ical.expand(series, first, last, resolve), key=lambda inst: inst[0])
+            instances = sorted(ical.instances(comp, first, last, resolve), key=lambda inst: inst[0])
         except Exception as e:  # one event Din can't work out mustn't take the others with it
             _report_bad(comp, e)
             instances = []
@@ -249,6 +257,7 @@ class Parsed:
 
     zone: str  # the local zone their times are in
     entries: list[tuple]  # (uid, rid key or None, component, Event or Task)
+    unread: list[I.Component] = field(default_factory=list)
 
 
 @dataclass
@@ -501,6 +510,7 @@ class Backend(GObject.Object):
             return GLib.SOURCE_REMOVE  # removed meanwhile
         if reset:
             cal.items.clear()
+            cal.unread.clear()
             cal.expansions.clear()
         if removed:
             self._forget(cal, [ECal.ComponentId.new(uid, rid) for uid, rid in removed])
@@ -749,14 +759,18 @@ class Backend(GObject.Object):
                     item = ical.event_from_component(comp, cal.resolve_zone, cal.uid, cal.readonly)
             except Exception as e:  # it stays in the file; the others are still shown
                 _report_bad(comp, e)
+                parsed.unread.append(comp)
                 continue
             parsed.entries.append((comp.get_uid(), key, comp, item))
         return parsed
 
     def _merge(self, cal: Calendar, parsed: Parsed) -> None:
         if parsed.zone != ical.local_tzid():  # the zone changed since: read the times again
-            parsed = self._parse(cal, [comp for _uid, _key, comp, _item in parsed.entries])
+            parsed = self._parse(cal, [entry[2] for entry in parsed.entries] + parsed.unread)
+        for comp in parsed.unread:
+            cal.unread[comp.get_uid(), ical.rid_string(comp.get_recurrenceid())] = comp
         for uid, key, comp, item in parsed.entries:
+            cal.unread.pop((uid, ical.rid_string(comp.get_recurrenceid())), None)
             cal.items[uid][key] = (comp, item)
             cal.expansions.pop(uid, None)
         cal.items_changed()
@@ -765,6 +779,8 @@ class Backend(GObject.Object):
     def _forget(self, cal: Calendar, ids) -> None:
         for cid in ids:
             uid, rid = cid.get_uid(), cid.get_rid()
+            for key in [k for k in cal.unread if k[0] == uid and (not rid or k[1] == rid)]:
+                del cal.unread[key]
             cal.expansions.pop(uid, None)
             cal.items_changed()
             group = cal.items.get(uid)
@@ -1142,8 +1158,9 @@ class Backend(GObject.Object):
         if zone != self._expansion_zone:
             self._expansion_zone = zone
             for cal in (*self.calendars.values(), *self.task_lists.values()):
-                comps = [comp for group in cal.items.values() for comp, _item in group.values()]
+                comps = cal.components()
                 cal.items.clear()
+                cal.unread.clear()
                 cal.expansions.clear()
                 self._store(cal, comps, clone=False)
 
@@ -1302,9 +1319,7 @@ class Backend(GObject.Object):
 
     def _plan_move_to_calendar(self, occ: Occurrence, edited: Event, old: Calendar):
         new = self.calendars[edited.calendar]
-        extras = [
-            c.clone() for key, (c, _item) in old.items.get(occ.event.uid, {}).items() if key is not None
-        ]
+        extras = [c.clone() for c in old.components(occ.event.uid) if not c.get_recurrenceid().is_null_time()]
         master = self.series(occ)
         if occ.is_instance:
             shift, duration = edited.start - occ.start, edited.duration
@@ -1399,16 +1414,14 @@ class Backend(GObject.Object):
     def snapshot(self, calendar_uid: str, uid: str) -> tuple[str, str, list[str]]:
         """Everything stored for one event (series plus edited instances)."""
         cal = self.calendar(calendar_uid)
-        group = cal.items.get(uid, {})
-        ordered = sorted(group.items(), key=lambda kv: kv[0] is not None)  # master first
-        return (calendar_uid, uid, [comp.as_ical_string() for _key, (comp, _ev) in ordered])
+        return (calendar_uid, uid, [comp.as_ical_string() for comp in cal.components(uid)])
 
     def plan_restore(self, snap: tuple[str, str, list[str]]) -> Callable[[], None]:
         calendar_uid, uid, texts = snap
         cal = self.calendar(calendar_uid)
         if cal is None or cal.client is None:
             return lambda: None
-        client, exists = cal.client, uid in cal.items
+        client, exists = cal.client, bool(cal.components(uid))
 
         def op() -> None:
             if exists:
@@ -1445,12 +1458,11 @@ class Backend(GObject.Object):
     def export_text(self, calendars: list[Calendar]) -> str:
         comps, zones = [], []
         for cal in calendars:
-            for group in cal.items.values():
-                for comp, _item in group.values():
-                    comps.append(comp)
-                    _t, tzid = ical.prop_time(comp, I.PropertyKind.DTSTART_PROPERTY, cal.resolve_zone)
-                    if tzid and tzid != "UTC":
-                        zones.append(cal.resolve_zone(tzid))
+            for comp in cal.components():
+                comps.append(comp)
+                _t, tzid = ical.prop_time(comp, I.PropertyKind.DTSTART_PROPERTY, cal.resolve_zone)
+                if tzid and tzid != "UTC":
+                    zones.append(cal.resolve_zone(tzid))
         return ical.calendar_text(comps, zones)
 
     def plan_import(self, calendar_uid: str, text: str) -> ImportPlan:
@@ -1466,15 +1478,15 @@ class Backend(GObject.Object):
         # calendar already has (say, restoring a backup) are updated instead.
         masters = [c for c in events if c.get_recurrenceid().is_null_time()]
         instances = [c for c in events if not c.get_recurrenceid().is_null_time()]
-        known = [c for c in masters if c.get_uid() in cal.items]
-        new = [c for c in masters if c.get_uid() not in cal.items]
+        stored = {c.get_uid() for c in cal.components()}
+        known = [c for c in masters if c.get_uid() in stored]
+        new = [c for c in masters if c.get_uid() not in stored]
         every, this = ECal.ObjModType.ALL, ECal.ObjModType.THIS
         touched = sorted({c.get_uid() for c in events})
         snapshots = [
-            self.snapshot(calendar_uid, uid) if uid in cal.items else (calendar_uid, uid, [])
-            for uid in touched
+            self.snapshot(calendar_uid, uid) if uid in stored else (calendar_uid, uid, []) for uid in touched
         ]
-        replaced = len({c.get_uid() for c in events if c.get_uid() in cal.items})
+        replaced = len({c.get_uid() for c in events if c.get_uid() in stored})
 
         def op(plan: ImportPlan) -> int:
             with getattr(client, "batch", nullcontext)():

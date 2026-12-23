@@ -6,9 +6,9 @@
 Din works fully without one: quickadd.py's rules understand the text, and always
 have the last word. A model, if one is installed, only says what was typed in
 other words ("grab a bite w/ Sam tmrw noonish" → "grab a bite Sam tomorrow noon"),
-and the rules read that. So a model can't choose a date the rules didn't work out,
-touch the calendar, or break Quick Add: with no answer, a late or a wrong one, the
-text is read as it was typed.
+and the rules read that. It can only use words and numbers that were typed, and words the
+rules know. It never touches the calendar: the person sees what was understood, and
+adds it or not. With no answer, a late or a made-up one, the text is read as typed.
 
 Models are swappable: each is a file with a Manifest that says where it's from and
 its checksum. The program that runs one is separate from Din (see Helper), so if it
@@ -154,7 +154,7 @@ _RULE_WORDS = frozenset(
 
 
 def _words(text: str) -> list[str]:
-    return re.findall(r"[^\W\d_]+", text.casefold())
+    return re.findall(r"\d+|[^\W\d_]+", text.casefold())
 
 
 def rephrase(text: str, helper: Helper | None) -> str:
