@@ -18,8 +18,8 @@ from datetime import datetime, timedelta
 from gi.repository import Gio, GLib
 
 from .config import Config
-from .i18n import N_, _, ngettext
-from .model.dates import date_format
+from .i18n import _, ngettext
+from .model.dates import fmt_day
 from .model.eds import Backend, LocalCalendar
 from .model.meetings import find_meeting
 from .model.models import Occurrence
@@ -36,11 +36,7 @@ GNOME_ALARMS = "org.gnome.Evolution-alarm-notify"
 def describe(occ: Occurrence, now: datetime) -> str:
     ev = occ.event
     if ev.all_day:
-        when = (
-            _("Today")
-            if occ.start.date() == now.date()
-            else occ.start.strftime(date_format(N_("%A, %B %-d")))
-        )
+        when = _("Today") if occ.start.date() == now.date() else fmt_day(occ.start)
     else:
         mins = math.ceil((occ.start - now).total_seconds() / 60)
         if mins < -1:
@@ -48,7 +44,7 @@ def describe(occ: Occurrence, now: datetime) -> str:
                 when = _("Started at {time}").format(time=fmt_time(occ.start))
             else:
                 when = _("Started at {time} on {day}").format(
-                    time=fmt_time(occ.start), day=occ.start.strftime(date_format(N_("%A, %B %-d")))
+                    time=fmt_time(occ.start), day=fmt_day(occ.start)
                 )
         elif mins <= 0:
             when = _("Now, {time}").format(time=fmt_time(occ.start))
@@ -57,9 +53,7 @@ def describe(occ: Occurrence, now: datetime) -> str:
                 n=mins, time=fmt_time(occ.start)
             )
         else:
-            when = _("{day} at {time}").format(
-                day=occ.start.strftime(date_format(N_("%A, %B %-d"))), time=fmt_time(occ.start)
-            )
+            when = _("{day} at {time}").format(day=fmt_day(occ.start), time=fmt_time(occ.start))
     return f"{when} · {ev.location}" if ev.location else when
 
 

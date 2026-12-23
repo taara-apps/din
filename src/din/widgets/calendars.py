@@ -9,11 +9,12 @@ from collections.abc import Callable
 
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
-from ..i18n import N_, _, ngettext
+from ..i18n import _, ngettext
 from ..model import ical
-from ..model.dates import date_format
+from ..model.dates import fmt_day
 from ..model.eds import Backend, Calendar, ImportPlan
 from ..model.models import EVENT_COLORS
+from .dialogs import form_dialog
 from .draw import fmt_date_time
 from .style import color_css_class
 
@@ -272,19 +273,14 @@ def _entry_dialog(
     on_done: Callable[[list[str]], str | None],
 ) -> None:
     """An alert dialog with entry rows; on_done returns an error message or None."""
-    dialog = Adw.AlertDialog(heading=heading, body=body)
-    box = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE)
-    rows = []
-    for title, text in fields:
-        row = Adw.EntryRow(title=title, text=text, use_underline=True)
-        box.append(row)
-        rows.append(row)
-    dialog.set_extra_child(box)
-    dialog.add_response("cancel", _("_Cancel"))
-    dialog.add_response("ok", action)
-    dialog.set_response_appearance("ok", Adw.ResponseAppearance.SUGGESTED)
-    dialog.set_default_response("ok")
-    dialog.set_close_response("cancel")
+    rows = [Adw.EntryRow(title=title, text=text, use_underline=True) for title, text in fields]
+
+    def on_ok():
+        error = on_done([r.get_text().strip() for r in rows])
+        if error:
+            show_error(parent, error)
+
+    dialog = form_dialog(heading, body, rows, action, on_ok)
 
     def validate(*_args):
         dialog.set_response_enabled("ok", all(r.get_text().strip() for r in rows))
@@ -292,14 +288,6 @@ def _entry_dialog(
     for row in rows:
         row.connect("changed", validate)
     validate()
-
-    def on_response(_d, response):
-        if response == "ok":
-            error = on_done([r.get_text().strip() for r in rows])
-            if error:
-                show_error(parent, error)
-
-    dialog.connect("response", on_response)
     dialog.present(parent)
     rows[0].grab_focus()
 
@@ -363,33 +351,24 @@ def holidays_dialog(backend: Backend, parent: Gtk.Widget) -> None:
         expression=Gtk.PropertyExpression.new(Gtk.StringObject, None, "string"),
     )
     row.set_selected(default_index())
-    box = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE)
-    box.append(row)
-    dialog = Adw.AlertDialog(
-        heading=_("Add Public Holidays"),
-        body=_(
-            "Holidays are added as a read-only calendar, using Google’s public holiday "
-            "feed. No account is needed."
-        ),
-    )
-    dialog.set_extra_child(box)
-    dialog.add_response("cancel", _("_Cancel"))
-    dialog.add_response("add", _("_Add"))
-    dialog.set_response_appearance("add", Adw.ResponseAppearance.SUGGESTED)
-    dialog.set_default_response("add")
-    dialog.set_close_response("cancel")
 
-    def on_response(_d, response):
-        if response != "add":
-            return
+    def add():
         name, calendar_id, _codes = HOLIDAYS[row.get_selected()]
         try:
             backend.subscribe(feed_url(calendar_id), calendar_name(name), next_color(backend))
         except GLib.Error as e:
             show_error(parent, e.message, _("Couldn’t Add Holidays"))
 
-    dialog.connect("response", on_response)
-    dialog.present(parent)
+    form_dialog(
+        _("Add Public Holidays"),
+        _(
+            "Holidays are added as a read-only calendar, using Google’s public holiday "
+            "feed. No account is needed."
+        ),
+        [row],
+        _("_Add"),
+        add,
+    ).present(parent)
 
 
 def _calendar_picker(choices: list[tuple[str, str]], selected: int = 0) -> Adw.ComboRow:
@@ -397,9 +376,6 @@ def _calendar_picker(choices: list[tuple[str, str]], selected: int = 0) -> Adw.C
         title=_("_Calendar"), use_underline=True, model=Gtk.StringList.new([n for _uid, n in choices])
     )
     row.set_selected(selected)
-    box = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE)
-    box.append(row)
-    row.box = box
     return row
 
 
@@ -451,7 +427,7 @@ def import_file(
     file: Gio.File,
     default_uid: str | None,
     on_import: Callable[[ImportPlan, str], None],
-    on_cancel: Callable[[], None] | None = None,
+    on_cancel: Callable[[], None] = lambda: None,
 ) -> None:
     """Add the events in an .ics file (an invitation from an email, a file
     opened from Files or dropped on the window) to a calendar of your choice.
@@ -463,8 +439,7 @@ def import_file(
             text = source.load_contents_finish(result)[1].decode("utf-8", "replace")
         except GLib.Error as e:
             show_error(parent, e.message, _("Couldn’t Open File"))
-            if on_cancel:
-                on_cancel()  # go on with the next file
+            on_cancel()  # go on with the next file
             return
         _ask_import(backend, parent, file, text, default_uid, on_import, on_cancel)
 
@@ -478,7 +453,7 @@ def _ask_import(
     text: str,
     default_uid: str | None,
     on_import: Callable[[ImportPlan, str], None],
-    on_cancel: Callable[[], None] | None = None,
+    on_cancel: Callable[[], None] = lambda: None,
 ) -> None:
     # Counting is enough to choose the dialog; only a single event is parsed (to
     # say what it is). The import parses the file once more, as it always did.
@@ -489,14 +464,12 @@ def _ask_import(
             _("“{file}” has no events in it.").format(file=file.get_basename()),
             _("Couldn’t Import Events"),
         )
-        if on_cancel:
-            on_cancel()
+        on_cancel()
         return
     writable = backend.writable_calendars()
     if not writable:
         show_error(parent, _("There’s no calendar you can add events to. Create one first."))
-        if on_cancel:
-            on_cancel()
+        on_cancel()
         return
     uids = [c.uid for c in writable]
     picker = _calendar_picker(
@@ -505,32 +478,18 @@ def _ask_import(
     events = ical.parse_calendar(text)[0] if count == 1 else []
     if len(events) == 1:  # one event, like an invitation: say what it is
         ev = ical.event_from_component(events[0], ical.builtin_zone)
-        when = ev.start.strftime(date_format(N_("%A, %B %-d")))
+        when = fmt_day(ev.start)
         if not ev.all_day:
             when = fmt_date_time(when, ev.start)
-        alert = Adw.AlertDialog(
-            heading=_("Add “{title}”?").format(title=ev.title or _("Untitled Event")),
-            body=_("{when}. Choose a calendar for it.").format(when=when),
-        )
+        heading = _("Add “{title}”?").format(title=ev.title or _("Untitled Event"))
+        body = _("{when}. Choose a calendar for it.").format(when=when)
         add_label = _("_Add")
     else:
-        alert = Adw.AlertDialog(
-            heading=ngettext("Import {n} Event?", "Import {n} Events?", count).format(n=count),
-            body=_("Choose a calendar for the events in “{file}”.").format(file=file.get_basename()),
-        )
+        heading = ngettext("Import {n} Event?", "Import {n} Events?", count).format(n=count)
+        body = _("Choose a calendar for the events in “{file}”.").format(file=file.get_basename())
         add_label = _("_Import")
-    alert.set_extra_child(picker.box)
-    alert.add_response("cancel", _("_Cancel"))
-    alert.add_response("import", add_label)
-    alert.set_response_appearance("import", Adw.ResponseAppearance.SUGGESTED)
-    alert.set_default_response("import")
-    alert.set_close_response("cancel")
 
-    def on_response(_d, response):
-        if response != "import":
-            if on_cancel:
-                on_cancel()
-            return
+    def do_import():
         try:
             plan = backend.plan_import(uids[picker.get_selected()], text)
         except ValueError:
@@ -539,21 +498,16 @@ def _ask_import(
                 _("“{file}” isn’t a calendar file.").format(file=file.get_basename()),
                 _("Couldn’t Import Events"),
             )
-            if on_cancel:
-                on_cancel()
+            on_cancel()
             return
         on_import(plan, file.get_basename())
 
-    alert.connect("response", on_response)
-    alert.present(parent)
+    form_dialog(heading, body, [picker], add_label, do_import, on_cancel).present(parent)
 
 
 def edit_calendar_dialog(backend: Backend, parent: Gtk.Widget, cal: Calendar) -> None:
     """Edit Calendar…: its name and color."""
-    dialog = Adw.AlertDialog(heading=_("Edit Calendar"))
-    box = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE)
     name = Adw.EntryRow(title=_("_Name"), text=cal.name, use_underline=True, sensitive=can_rename(cal))
-    box.append(name)
     color_button = Gtk.ColorDialogButton(
         dialog=Gtk.ColorDialog(with_alpha=False, title=_("Calendar Color")),
         rgba=_rgba(cal.color),
@@ -561,25 +515,16 @@ def edit_calendar_dialog(backend: Backend, parent: Gtk.Widget, cal: Calendar) ->
     )
     color = Adw.ActionRow(title=_("_Color"), use_underline=True, activatable_widget=color_button)
     color.add_suffix(color_button)
-    box.append(color)
-    dialog.set_extra_child(box)
-    dialog.add_response("cancel", _("_Cancel"))
-    dialog.add_response("done", _("_Done"))
-    dialog.set_response_appearance("done", Adw.ResponseAppearance.SUGGESTED)
-    dialog.set_default_response("done")
-    dialog.set_close_response("cancel")
-    name.connect("changed", lambda r: dialog.set_response_enabled("done", bool(r.get_text().strip())))
 
-    def on_response(_d, response):
-        if response != "done":
-            return
+    def done():
         new_name, new_color = name.get_text().strip(), _hex(color_button.get_rgba())
         if new_name and new_name != cal.name:
             backend.rename_calendar(cal, new_name)
         if new_color != cal.color:
             backend.set_color(cal, new_color)
 
-    dialog.connect("response", on_response)
+    dialog = form_dialog(_("Edit Calendar"), "", [name, color], _("_Done"), done)
+    name.connect("changed", lambda r: dialog.set_response_enabled("ok", bool(r.get_text().strip())))
     dialog.present(parent)
 
 
@@ -646,22 +591,17 @@ def export_flow(backend: Backend, parent: Gtk.Window, on_done: Callable[[str], N
     """Pick calendars, pick a file, export. "All Calendars" doubles as a backup."""
     cals = backend.sorted_calendars()
     picker = _calendar_picker([("", _("All calendars (backup)"))] + [(c.uid, c.name) for c in cals])
-    alert = Adw.AlertDialog(
-        heading=_("Export Events?"),
-        body=_("Events are saved as an .ics file that other calendar apps can open."),
-    )
-    alert.set_extra_child(picker.box)
-    alert.add_response("cancel", _("_Cancel"))
-    alert.add_response("export", _("_Export…"))
-    alert.set_response_appearance("export", Adw.ResponseAppearance.SUGGESTED)
-    alert.set_close_response("cancel")
 
-    def on_response(_d, response):
-        if response != "export":
-            return
+    def export():
         index = picker.get_selected()
         chosen = cals if index == 0 else [cals[index - 1]]
         export_calendars(backend, parent, chosen, _("Din Backup") if index == 0 else chosen[0].name, on_done)
 
-    alert.connect("response", on_response)
-    alert.present(parent)
+    form_dialog(
+        _("Export Events?"),
+        _("Events are saved as an .ics file that other calendar apps can open."),
+        [picker],
+        _("_Export…"),
+        export,
+        default=False,
+    ).present(parent)

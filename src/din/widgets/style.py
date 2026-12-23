@@ -35,6 +35,11 @@ def color_css_class(hex_color: str) -> str:
     return f"event-color-{key}"
 
 
+def event_dot(hex_color: str) -> Gtk.Box:
+    """The dot in an event's or calendar's color, at the start of its row."""
+    return Gtk.Box(valign=Gtk.Align.CENTER, css_classes=["event-dot", color_css_class(hex_color)])
+
+
 def check_css_class(hex_color: str) -> str:
     """CSS class for a check button whose box is filled with hex_color when checked
     (the sidebar's calendars: the only place their color shows there)."""

@@ -122,6 +122,10 @@ def fmt_time(dt: datetime) -> str:
     return f"{dt.hour:02d}:{dt.minute:02d}"
 
 
+def fmt_time_range(start: datetime, end: datetime) -> str:
+    return f"{fmt_time(start)} – {fmt_time(end)}"
+
+
 def fmt_date_time(day_text: str, dt: datetime) -> str:
     """A formatted day followed by dt's time: "Mon, Sep 21, 3:00 PM"."""
     return pgettext("day and time", "{day}, {time}").format(day=day_text, time=fmt_time(dt))
