@@ -22,6 +22,11 @@
       <summary>The calendar new events go in</summary>
       <description>Its identifier. Empty: the calendar used last.</description>
     </key>
+    <key name="countdowns" type="a(ss)">
+      <default>[]</default>
+      <summary>The events counted down to</summary>
+      <description>Each one's calendar and identifier.</description>
+    </key>
     <key name="recent-searches" type="as">
       <default>[]</default>
       <summary>What was searched for last, newest first</summary>

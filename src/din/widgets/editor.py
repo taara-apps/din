@@ -366,6 +366,7 @@ class EventEditor(Adw.Dialog):
     show_as_row: Adw.ComboRow = Gtk.Template.Child()
     guests_group: Adw.PreferencesGroup = Gtk.Template.Child()
     private_row: Adw.SwitchRow = Gtk.Template.Child()
+    count_down_row: Adw.SwitchRow = Gtk.Template.Child()
     join_button: Gtk.Button = Gtk.Template.Child()
     overlap_row: Adw.ActionRow = Gtk.Template.Child()
     travel_row: Adw.ComboRow = Gtk.Template.Child()
@@ -411,10 +412,12 @@ class EventEditor(Adw.Dialog):
         online: bool = False,
         near: tuple[float, float] | None = None,
         me: Callable[[str | None], str | None] | None = None,
+        on_count_down: Callable[[bool], None] | None = None,
     ):
         """online: look up the location (suggestions, forecast, opening hours);
         near: where to look first. me(calendar uid): your email in that calendar's
-        account, for invitations (None where it can't send any)."""
+        account, for invitations (None where it can't send any). on_count_down: for an
+        event that's there already: "Count Down" (Event.counted) was turned on or off."""
         super().__init__(title=heading)
         self.event_page.set_title(heading)
         self.repeat_summary_row.connect("activated", lambda _r: self.nav.push_by_tag("repeat"))
@@ -470,6 +473,12 @@ class EventEditor(Adw.Dialog):
         self.notes_view.get_buffer().set_text(event.notes)
         self.show_as_row.set_selected(2 if event.tentative else 0 if event.busy else 1)
         self.private_row.set_active(event.private)
+        self._new, self._on_count_down = new, on_count_down
+        self.count_down_row.set_active(event.counted)
+        if self._readonly:  # it's not part of the event, so this works, at once
+            self.count_down_row.connect(
+                "notify::active", lambda row, _p: on_count_down and on_count_down(row.get_active())
+            )
         # A video meeting link anywhere in the event: a Join button.
         self._meeting_url = ""
         self.join_button.connect("clicked", lambda _b: open_uri(self._meeting_url, self))
@@ -504,6 +513,7 @@ class EventEditor(Adw.Dialog):
         self._update_repeat_rows()
         self._initial_rule = self._rule()  # to tell whether the repeat rule was changed
         self._validate()
+        self._initial = self.result_event()
         if self._readonly:
             self._make_readonly()
         else:
@@ -1272,6 +1282,7 @@ class EventEditor(Adw.Dialog):
             busy=self._busy(),
             tentative=self.show_as_row.get_selected() == 2,
             private=self.private_row.get_active(),
+            counted=self.count_down_row.get_active(),
             organizer=self._organizer,
             attendees=[replace(a) for a in self._attendees],
         )
@@ -1313,7 +1324,11 @@ class EventEditor(Adw.Dialog):
             return
         event = self.result_event()
         self.force_close()
-        self._on_save(event)
+        if self._on_count_down and event.counted != self._initial.counted:
+            self._on_count_down(event.counted)
+        # Nothing else changed: don't write it again, or ask which repeats to change.
+        if self._new or event != replace(self._initial, counted=event.counted):
+            self._on_save(event)
 
     def _delete(self) -> None:
         self.force_close()

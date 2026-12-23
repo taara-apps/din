@@ -332,3 +332,10 @@ row.lifted > * { opacity: 0.35; }
 
 /* A button that removes for good: the kit's quiet button with red text. */
 button.destructive { color: var(--destructive-color); }
+
+/* Countdowns: the days left, large; the button to stop shows where it's pointed at. */
+row.countdown .title { font-weight: 600; }
+row.countdown .number { font-size: 15pt; line-height: 1.2; }
+row.countdown .remove { opacity: 0; transition: opacity 150ms; }
+row.countdown:hover .remove, row.countdown:focus-within .remove { opacity: 1; }
+.search-row { padding: 0 24px 12px; }

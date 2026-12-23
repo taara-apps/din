@@ -49,6 +49,7 @@ from .widgets.calendars import (
     grouped_calendars,
     new_calendar_dialog,
 )
+from .widgets.countdowns import Countdowns, CountdownsDialog, sidebar_row
 from .widgets.deleted import DeletedDialog
 from .widgets.dialogs import FormDialog, add_row, menu_item, menu_style, popup_at, popup_menu, rectangle
 from .widgets.dock import Dock
@@ -196,6 +197,8 @@ class Window(Adw.ApplicationWindow):
     calendar_list: Gtk.ListBox = Gtk.Template.Child()
     upcoming: Gtk.ListBox = Gtk.Template.Child()
     upcoming_empty: Gtk.Label = Gtk.Template.Child()
+    countdowns_section: Gtk.Box = Gtk.Template.Child()
+    countdowns_list: Gtk.ListBox = Gtk.Template.Child()
     tasks_section: Gtk.Box = Gtk.Template.Child()
     tasks_list: Gtk.ListBox = Gtk.Template.Child()
     clocks_list: Gtk.ListBox = Gtk.Template.Child()
@@ -318,6 +321,7 @@ class Window(Adw.ApplicationWindow):
         self.calendar_list.connect("row-activated", self._on_calendar_row_activated)
         self.day_list.connect("row-activated", self._on_day_row_activated)
         self.upcoming.connect("row-activated", self._on_upcoming_activated)
+        self.countdowns_list.connect("row-activated", self._on_upcoming_activated)
         self.connect("notify::current-breakpoint", lambda *_args: self._on_breakpoint())
         # .ics files dropped on the window are added like opened ones.
         # While they're dragged over the window, a dashed outline says what happens (DropTarget).
@@ -359,6 +363,7 @@ class Window(Adw.ApplicationWindow):
         # Tasks in the sidebar: a "New task" field, then open tasks.
         self._show_done_tasks = False
         self._show_all_upcoming = False
+        self.countdowns = Countdowns(self.config, backend)
         self._show_all_tasks = False
         self._task_entry = Adw.EntryRow(title=_("New Task"), show_apply_button=True, use_underline=False)
         self._task_entry.connect("apply", lambda e: self.add_task(e.get_text()))
@@ -495,6 +500,7 @@ class Window(Adw.ApplicationWindow):
             "redo": self.redo,
             "print": self.print_checklist,
             "free-times": self.show_free_times,
+            "countdowns": self.show_countdowns,
             "recently-deleted": self.show_deleted,
             "close": self.close,
             "refresh": self.refresh_calendars,
@@ -814,6 +820,7 @@ class Window(Adw.ApplicationWindow):
         self._sync_calendar_checks()
         self.dock.update()
         self._refresh_upcoming()
+        self._refresh_countdowns()
         self._refresh_tasks()
         if self.search_bar.get_search_mode():
             self._update_search()
@@ -857,6 +864,24 @@ class Window(Adw.ApplicationWindow):
             self.upcoming.append(self._more_row(len(occs) - len(shown), self._toggle_upcoming))
         self.upcoming.set_visible(bool(occs))
         self.upcoming_empty.set_visible(not occs)
+
+    def _refresh_countdowns(self) -> None:
+        self.countdowns_list.remove_all()
+        occs = self.countdowns.shown(datetime.now())
+        for occ in occs[:SIDEBAR_ROWS]:
+            self.countdowns_list.append(sidebar_row(occ, date.today()))
+        if len(occs) > SIDEBAR_ROWS:
+            self.countdowns_list.append(self._more_row(len(occs) - SIDEBAR_ROWS, self.show_countdowns))
+        self.countdowns_section.set_visible(bool(occs))
+
+    def show_countdowns(self) -> None:
+        CountdownsDialog(
+            self.countdowns, self.backend, self._show_occurrence, self._refresh_countdowns
+        ).present(self)
+
+    def _count_down(self, key: tuple[str, str], on: bool) -> None:
+        self.countdowns.set(key, on)
+        self._refresh_countdowns()
 
     def _more_row(self, hidden: int, toggle: Callable[[], None]) -> Adw.ActionRow:
         """ "Show 3 More", or "Show Less" when everything is shown."""
@@ -1650,7 +1675,9 @@ class Window(Adw.ApplicationWindow):
         """Does it block your time? Not when shown as free, or an invitation you declined."""
         return ev.busy and ev.my_reply(self.my_email(ev.calendar)) != Reply.NO
 
-    def _editor(self, draft: Event, heading: str, on_save, on_delete=None, new=False) -> None:
+    def _editor(
+        self, draft: Event, heading: str, on_save, on_delete=None, new=False, on_count_down=None
+    ) -> None:
         cal = self.backend.calendar(draft.calendar)
         EventEditor(
             draft,
@@ -1664,6 +1691,7 @@ class Window(Adw.ApplicationWindow):
             online=self.config["online"],
             near=places.home(self.config),
             me=self.my_email,
+            on_count_down=on_count_down,
         ).present(self)
 
     def new_event(self) -> None:
@@ -1823,6 +1851,9 @@ class Window(Adw.ApplicationWindow):
             self._select_after_refresh = {
                 (ev.calendar, uid, ev.start) for ev, uid in zip(events, uids, strict=False)
             }
+            for ev, uid in zip(events, uids, strict=False):
+                if ev.counted:
+                    self.countdowns.set((ev.calendar, uid), True)
             self.refresh()
             if done:
                 self.toast(done, undo=True)
@@ -1914,11 +1945,14 @@ class Window(Adw.ApplicationWindow):
         # Show the clicked occurrence's own times in the editor.
         draft = self._with_series_rule(occ, occ.event.clone(start=occ.start, end=occ.end))
         draft.uid, draft.raw, draft.readonly = occ.event.uid, occ.event.raw, occ.event.readonly
+        key = occ.event.calendar, occ.event.uid
+        draft.counted = self.countdowns.has(key)
         self._editor(
             draft,
             _("Event Details") if draft.readonly else _("Edit Event"),
             lambda ev: self._save_occurrence(occ, ev, "change"),
             None if draft.readonly else lambda: self.delete_occurrence(occ),
+            on_count_down=lambda on: self._count_down(key, on),
         )
 
     def apply_changes(
@@ -2116,13 +2150,21 @@ class Window(Adw.ApplicationWindow):
                 self._forget_drops(drops, refresh=True)
                 self.toast(_("Couldn’t save “{title}”").format(title=ev.title))
                 return
+
+            def saved(results) -> None:
+                # Now in another calendar, or a series of its own ("this and following").
+                new = [(edited.calendar or ev.calendar, uid) for uid in (*results, ev.uid) if uid]
+                self.countdowns.follow((ev.calendar, ev.uid), new)
+                if done:
+                    self.toast(done, undo=True)
+
             label = (_("Move “{title}”") if kind == "move" else _("Change “{title}”")).format(title=ev.title)
             self._write(
                 [op],
                 label,
                 # Undo also removes the event that "this and following" added.
                 lambda results: snapshots + [(ev.calendar, uid, []) for uid in results if uid],
-                (lambda _results: self.toast(done, undo=True)) if done else None,
+                saved,
                 failure=_("Couldn’t save “{title}”").format(title=ev.title),
                 drops=drops,
             )

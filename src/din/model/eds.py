@@ -1192,6 +1192,23 @@ class Backend(GObject.Object):
         master = cal.items.get(occ.event.uid, {}).get(None)
         return master[1] if master else occ.event
 
+    def next_time(self, calendar_uid: str, uid: str, now: datetime) -> Occurrence | None:
+        """When an event is next (or on right now), up to five years ahead. None if it's
+        over, deleted, or its calendar is hidden or not loaded."""
+        cal = self.calendars.get(calendar_uid)
+        group = cal.items.get(uid) if cal and cal.visible else None
+        if not group:
+            return None
+        self._check_expansion_zone()
+        start = now
+        for year in range(now.year + 1, min(now.year + 6, 9999)):  # most are in the first
+            end = datetime(year, 12, 31)
+            later = [o for o in self._group_occurrences(cal, group, start, end) if o.end > now]
+            if later:
+                return min(later, key=lambda o: o.start)
+            start = end
+        return None
+
     def search(self, text: str, around: datetime, limit: int = 100) -> list[Occurrence]:
         """Events in visible calendars whose title, location or notes contain text.
 
