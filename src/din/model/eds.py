@@ -44,6 +44,7 @@ from gi.repository import ICalGLib as I
 from . import ical, trash
 from .localstore import LocalStore, tzids_of
 from .models import DEFAULT_COLOR, Event, Occurrence, Scope, Task, days_covered, overlaps, sort_occurrences
+from .templates import starts_like
 from .trash import Deleted
 
 MOD_TYPES = {
@@ -1239,6 +1240,22 @@ class Backend(GObject.Object):
         upcoming.sort(key=lambda o: o.start)
         past.sort(key=lambda o: o.start, reverse=True)
         return (upcoming + past)[:limit]
+
+    def used_before(self, typed: str, limit: int = 3) -> list[Event]:
+        """The latest events, in calendars you can add to, whose title begins like what's
+        typed: one for each title, newest first."""
+        latest: dict[str, Event] = {}
+        for cal in self.writable_calendars():
+            if not cal.visible:
+                continue
+            for group in cal.items.values():
+                for _comp, ev in group.values():
+                    if not starts_like(ev.title, typed):
+                        continue
+                    known = latest.get(title := ev.title.casefold())
+                    if known is None or ev.start > known.start:
+                        latest[title] = ev
+        return sorted(latest.values(), key=lambda ev: ev.start, reverse=True)[:limit]
 
     def suggest(self, text: str) -> str | None:
         """For a search that found nothing: the same words spelled like ones in the

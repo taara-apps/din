@@ -131,6 +131,7 @@ OWN_NAMES = {
     "din-no-results": "search-x",
     "din-same-length": "stretch-horizontal",
     "din-space-evenly": "align-vertical-space-around",
+    "din-templates": "bookmark",
     "din-today": "calendar-1",
 }
 # Lucide icons the design uses that aren't in the kit's folder (same style and license).

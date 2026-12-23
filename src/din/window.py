@@ -36,6 +36,7 @@ from .model.models import (
 )
 from .model.quickadd import QuickEvent
 from .model.quickadd import parse as quick_parse
+from .model.templates import Template, Templates, starts_like, understand, with_name
 from .model.trash import TASK, Deleted, Trash
 from .resources import RESOURCE_BASE
 from .weather import WeatherService
@@ -75,6 +76,7 @@ from .widgets.quickentry import QuickEntry
 from .widgets.selectionbar import ALIGN, SelectionBar
 from .widgets.style import check_css_class, color_css_class, event_dot, set_color_class
 from .widgets.tasks import TaskDialog, task_row
+from .widgets.templates import Suggestions, TemplateForm, TemplatesDialog
 from .widgets.timegrid import ZOOM_STEP, TimeGridView
 from .widgets.year import YearView
 
@@ -220,6 +222,7 @@ class Window(Adw.ApplicationWindow):
     dock_menu_button: Gtk.MenuButton = Gtk.Template.Child()
     no_results: Adw.Bin = Gtk.Template.Child()
     quick_add_overlap: Gtk.Box = Gtk.Template.Child()
+    quick_add_suggestions: Suggestions = Gtk.Template.Child()
     quick_add_overlap_text: Gtk.Label = Gtk.Template.Child()
     new_calendar_button: Gtk.Button = Gtk.Template.Child()
     quick_add_popover: Gtk.Popover = Gtk.Template.Child()
@@ -273,6 +276,8 @@ class Window(Adw.ApplicationWindow):
         self.clipboard: list[tuple[Event, timedelta]] = []  # events and offsets from the first
         self.history = History()
         self.trash = Trash(backend.local.root)
+        self.templates = Templates(backend.local.root)
+        self._picked: Template | None = None  # in quick add: an event used before
         self._deleted_dialog: DeletedDialog | None = None
         self._cut: tuple[str, ...] = ()  # what the clipboard took out, as entries of the trash
         self._visible_range = None
@@ -422,6 +427,7 @@ class Window(Adw.ApplicationWindow):
         # Attached to whichever New Event button is showing, and let go when it closes.
         self.quick_add_popover.connect("closed", lambda p: GLib.idle_add(self._release_quick_add))
         self.quick_add_popover.connect("show", lambda *_args: self._reset_quick_add())
+        self.quick_add_suggestions.on_pick = self._pick_suggestion
         self.quick_add_entry.connect("changed", lambda *_args: self._update_quick_add())
         self.quick_add_entry.connect("activate", lambda *_args: self._quick_add())  # Enter
         self.quick_add_button.connect("clicked", lambda *_args: self._quick_add())
@@ -501,6 +507,7 @@ class Window(Adw.ApplicationWindow):
             "print": self.print_checklist,
             "free-times": self.show_free_times,
             "countdowns": self.show_countdowns,
+            "templates": self.show_templates,
             "recently-deleted": self.show_deleted,
             "close": self.close,
             "refresh": self.refresh_calendars,
@@ -882,6 +889,37 @@ class Window(Adw.ApplicationWindow):
     def _count_down(self, key: tuple[str, str], on: bool) -> None:
         self.countdowns.set(key, on)
         self._refresh_countdowns()
+
+    # -- templates ----------------------------------------------------------------
+
+    def show_templates(self) -> None:
+        TemplatesDialog(
+            self.templates, self._calendar_choices(), self._save_templates, self._use_template
+        ).present(self)
+
+    def _save_templates(self) -> None:
+        def saved(_result, error) -> None:
+            if error is not None:
+                print(f"Din: couldn’t save the templates: {error.message}", file=sys.stderr)
+                self.toast(_("Couldn’t save the change"))
+
+        self.backend.run(self.templates.save, saved)
+
+    def _save_as_template(self, ev: Event, parent: Gtk.Widget) -> None:
+        def save(template: Template) -> None:
+            self.templates.put(template)
+            self._save_templates()
+
+        TemplateForm(
+            Template.of(ev), self._calendar_choices(), self.templates.named, save, _("New Template")
+        ).present(parent)
+
+    def _use_template(self, template: Template) -> None:
+        """The editor, with a new event made from it, on the day or time last clicked."""
+        self._picked = None
+        self.quick_add_entry.set_text(template.name)
+        if ev := self._quick_event():
+            self._edit_new(ev)
 
     def _more_row(self, hidden: int, toggle: Callable[[], None]) -> Adw.ActionRow:
         """ "Show 3 More", or "Show Less" when everything is shown."""
@@ -1692,6 +1730,7 @@ class Window(Adw.ApplicationWindow):
             near=places.home(self.config),
             me=self.my_email,
             on_count_down=on_count_down,
+            on_template=self._save_as_template,
         ).present(self)
 
     def new_event(self) -> None:
@@ -1718,31 +1757,64 @@ class Window(Adw.ApplicationWindow):
 
     # -- quick add -------------------------------------------------------------------
 
-    def _quick_parse(self) -> QuickEvent:
+    def _quick_parse(self) -> tuple[QuickEvent, Template | None]:
+        """What the text means, and the template (or event used before) it names."""
         target = self.target
-        return quick_parse(
-            self.quick_add_entry.get_text(),
-            datetime.now(),
-            default_duration=self._default_duration(),
-            month_first=month_first(),
-            default_day=as_date(target),
-            default_time=target.time() if isinstance(target, datetime) else None,
+
+        def parse(text: str, length: timedelta | None) -> QuickEvent:
+            return quick_parse(
+                text,
+                datetime.now(),
+                default_duration=length or self._default_duration(),
+                month_first=month_first(),
+                default_day=as_date(target),
+                default_time=target.time() if isinstance(target, datetime) else None,
+            )
+
+        known = [*self.templates.all, *([self._picked] if self._picked else [])]
+        return understand(self.quick_add_entry.get_text(), known, parse)
+
+    def _quick_calendar(self, template: Template | None) -> str | None:
+        cal = self.backend.calendar(template.calendar) if template else None
+        return cal.uid if cal and not cal.readonly else self.default_calendar()
+
+    def _suggest(self, quick: QuickEvent, template: Template | None) -> None:
+        """Templates and events used before that begin like what's typed; with nothing
+        typed yet, the first templates."""
+        typed = "" if template else quick.title
+        templates = [] if template else [t for t in self.templates.all if starts_like(t.name, typed)]
+        before = self.backend.used_before(typed) if len(typed) >= 2 else []
+        names = {t.name.casefold() for t in templates}
+        self.quick_add_suggestions.show_these(
+            templates[:3],
+            [ev for ev in before if ev.title.casefold() not in names],
+            self.backend.calendar,
         )
 
+    def _pick_suggestion(self, template: Template) -> None:
+        self._picked = None if self.templates.named(template.name) else template
+        quick, _template = self._quick_parse()
+        self.quick_add_entry.set_text(with_name(self.quick_add_entry.get_text(), quick, template.name))
+        self.quick_add_entry.grab_focus_without_selecting()
+        self.quick_add_entry.set_position(-1)
+
     def _reset_quick_add(self) -> None:
+        self._picked = None
         self.quick_add_entry.set_text("")
         self._update_quick_add()
         self.quick_add_entry.grab_focus()
 
     def _update_quick_add(self) -> None:
-        q = self._quick_parse()
+        q, template = self._quick_parse()
+        self._suggest(q, template)
         self.quick_add_entry.set_parts(q.parts)
         self.quick_add_button.set_sensitive(bool(q.title))
         self.quick_add_stack.set_visible_child(self.quick_add_result if q.title else self.quick_add_hint)
-        cal = self.backend.calendar(self.default_calendar() or "")
+        cal = self.backend.calendar(self._quick_calendar(template) or "")
         self.quick_add_title.set_label(q.title)
         self.quick_add_when.set_label(describe_when(q.start, q.end, q.all_day) if q.title else "")
-        details = [q.location] if q.location else []
+        where = q.location or (template.location if template else "")
+        details = [where] if where else []
         if q.freq != Freq.NONE:
             rule = Event(
                 q.title,
@@ -1757,19 +1829,19 @@ class Window(Adw.ApplicationWindow):
             details.append(repeat.sentence(rule))
         if cal:
             details.append(cal.name)
-            set_color_class(self.quick_add_dot, cal.color)
+            set_color_class(self.quick_add_dot, (template and template.color) or cal.color)
         self.quick_add_details.set_label(" · ".join(details) if q.title else "")
         busy = self._overlaps_for(None)(q.start, q.end) if q.title and not q.all_day else []
         self.quick_add_overlap.set_visible(bool(busy))
         self.quick_add_overlap_text.set_label(overlap_text(busy) if busy else "")
 
     def _quick_event(self) -> Event | None:
-        q = self._quick_parse()
-        calendar = self.default_calendar()
+        q, template = self._quick_parse()
+        calendar = self._quick_calendar(template)
         if calendar is None:
             self.toast(_("There’s no calendar you can add events to"))
             return None
-        return Event(
+        ev = Event(
             title=q.title,
             start=q.start,
             end=q.end,
@@ -1783,6 +1855,7 @@ class Window(Adw.ApplicationWindow):
             calendar=calendar,
             reminders=self._default_reminders(q.all_day),
         )
+        return template.fill(ev) if template else ev
 
     def _default_reminders(self, all_day: bool) -> list[int]:
         reminder = self.config["all-day-reminder" if all_day else "default-reminder"]
@@ -1802,7 +1875,7 @@ class Window(Adw.ApplicationWindow):
         ev = self._quick_event()
         self.quick_add_popover.popdown()
         if ev:
-            self._add([ev], _("Add “{title}”").format(title=ev.title))
+            self._add([ev], _("Add “{title}”").format(title=ev.title), remember=False)
 
     def _quick_edit(self) -> None:
         ev = self._quick_event()
@@ -1835,14 +1908,16 @@ class Window(Adw.ApplicationWindow):
         drops: list[Drop] = (),
         done: str | None = None,
         toggles: Collection[str] = (),
+        remember: bool = True,
     ) -> None:
         """Create events; select them once they appear. drops: one per event, if dragged.
-        done: the toast. toggles: see _write."""
+        done: the toast. toggles: see _write. remember: new events go in this calendar."""
         for ev in events:
             cal = self.backend.calendar(ev.calendar)
             if cal is None or cal.readonly:
                 ev.calendar = self.default_calendar()
-        self.config["default-calendar"] = events[0].calendar
+        if remember:
+            self.config["default-calendar"] = events[0].calendar
         ops = [self.backend.plan_create(ev.calendar, ev) for ev in events]
 
         def created(uids):
