@@ -193,7 +193,13 @@ def test_moving_a_series_with_broken_details(tmp_path, scope):
     comps = [c for c in client.file.items() if ical.is_recurring(c)]
     assert len(comps) == 1
     master = ical.event_from_component(comps[0], ical.builtin_zone)
-    cal = SimpleNamespace(uid="a", client=client, email="", resolve_zone=ical.builtin_zone)
+    cal = SimpleNamespace(
+        uid="a",
+        client=client,
+        email="",
+        resolve_zone=ical.builtin_zone,
+        components=lambda _uid: client.file.items(),
+    )
     backend = Backend.__new__(Backend)
     backend.calendars = {"a": cal}
     backend.series = lambda _o: master

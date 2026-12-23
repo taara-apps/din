@@ -91,7 +91,7 @@ Views: **Day**, **Week** (or 3–4 days), **Month** and **Agenda**, switched wit
 | Select several | `Ctrl`+drag a box (from anywhere), or `Ctrl`+click or `Shift`+click events; `Ctrl+A` selects all visible, `Esc` clears |
 | Line several up | The bar shown while several are selected: Align Start Times, Make Same Length, Space Evenly |
 | Copy / cut / paste | `Ctrl+C` / `Ctrl+X`, click a day or time slot, `Ctrl+V` (several events keep their spacing) |
-| Delete | `Delete`; the toast offers Undo |
+| Delete | `Delete`; the toast offers Undo, and it stays in [Recently Deleted](#recently-deleted) for 30 days |
 | Undo / redo | `Ctrl+Z` / `Ctrl+Shift+Z` (last 50 changes, kept after restarting) |
 | Search | `Ctrl+F`, or just start typing |
 | Go to a date | `Ctrl+G`; `T` or `Ctrl+T` for today, `Page Up` / `Page Down` (or `Alt+←` / `Alt+→`) for previous / next |
@@ -139,6 +139,16 @@ With a place set under **Preferences → Weather and Places**, the forecast for 
 Events with a location get the forecast for when they start. When the location is a business (a café, a shop, a pharmacy…), the event editor says what it found ("Café · 12 Main Street, Montreal") and whether it's open then; if it's closed, or closes before the event ends, a warning sign shows on the event in the day, week and month views, with the reason in the Agenda view (and inside the event, in the day and week views, when there's room). A location typed by hand is matched to the nearest business with that name: near your weather place, or else your time zone's city. Pick a suggestion while typing to be sure it's the right one. Not every place lists its opening hours on OpenStreetMap. Locations such as “Office”, “Zoom” or “Online”, web links and phone numbers are never looked up, and answers are remembered for a few days (in `~/.cache/din/places.json`) so the same place isn't looked up again.
 
 These need the internet: address suggestions and opening hours come from OpenStreetMap (Photon and Nominatim), forecasts from Open-Meteo. The locations you type are sent to them. Turn off **Look up places and weather online** to keep everything on your computer. A place picked from the suggestions is saved with the event (as the standard iCalendar `GEO` property), so the lookup doesn't have to guess. Places © OpenStreetMap contributors; weather data by Open-Meteo.com.
+
+## Recently Deleted
+
+Events and tasks you delete or cut stay in **Recently Deleted…**, in the main menu, for 30 days. **Restore** puts one back where it was:
+
+- One occurrence of a repeating event goes back into its series, and keeps what you changed in the series since. If the series is gone or no longer has a place for it, it comes back as an event of its own.
+- "This and following" comes back as a repeating event of its own.
+- If the calendar was removed, it goes to your default calendar.
+
+Restoring can be undone. **Delete All for Good…** empties the list, and undo can't bring those back either. The list is a file on your computer, `recently-deleted.json` in Din's data folder. Removing a whole calendar isn't part of this: its file is kept in `backups/removed`.
 
 ## Free times
 
@@ -256,6 +266,8 @@ src/din/
     dates.py        date formats that follow the region
     quickadd.py     parses “Lunch with Sam tomorrow 1pm”
     history.py      undo/redo history saved to ~/.local/state/din/history.json
+    trash.py        Recently Deleted: what's kept for 30 days, and where
+    files.py        Din's data folder and safe file writing
     holidays.py     public holiday feeds
     meetings.py     video meeting links (Google Meet, Zoom, Teams…) for the Join button
   widgets/        one module per component:
@@ -266,6 +278,8 @@ src/din/
     calendars.py    the calendar list's dialogs and the Calendars page in Preferences
     minicalendar.py the sidebar's month
     dock.py         the bottom bar and its Preferences page
+    deleted.py      Recently Deleted
+    freetimes.py    Copy My Free Times
     tasks.py        task dialog and task rows
     print_dialog.py the print dialog with its preview
     place_search.py address suggestions under an entry

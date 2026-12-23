@@ -125,6 +125,7 @@ OWN_NAMES = {
     "din-calendars": "calendars",
     "din-clock": "clock",
     "din-free-times": "calendar-check",
+    "din-recently-deleted": "trash",  # not red in the menu, as "user-trash" is there
     "din-find-date": "calendar-search",
     "din-no-results": "search-x",
     "din-same-length": "stretch-horizontal",

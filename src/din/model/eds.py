@@ -41,9 +41,10 @@ from gi.repository import ECal, Gio, GLib, GObject
 from gi.repository import EDataServer as E
 from gi.repository import ICalGLib as I
 
-from . import ical
+from . import ical, trash
 from .localstore import LocalStore, tzids_of
 from .models import DEFAULT_COLOR, Event, Occurrence, Scope, Task, days_covered, overlaps, sort_occurrences
+from .trash import Deleted
 
 MOD_TYPES = {
     Scope.THIS: ECal.ObjModType.THIS,
@@ -51,6 +52,7 @@ MOD_TYPES = {
     Scope.ALL: ECal.ObjModType.ALL,
 }
 FLAGS = ECal.OperationFlags.NONE
+NOT_FOUND = ("e-cal-client-error-quark", int(ECal.ClientError.OBJECT_NOT_FOUND))
 EXPANDED_YEARS = 6  # years of instances kept per repeating event
 PREFETCH_SLICE_US = 6000  # idle work in slices this long, so drawing never waits for it
 LONG_EVENT = timedelta(days=7)  # events at least this long are checked one by one
@@ -1393,7 +1395,7 @@ class Backend(GObject.Object):
         """This and the following occurrences become an event of their own. Done in two
         steps here, not by the calendar, so that its UID is known."""
         master, client, uid = self.series(occ).raw.clone(), cal.client, occ.event.uid
-        rid, batch = occ.rid, self.batch([cal.uid])
+        rid, batch, changed = occ.rid, self.batch([cal.uid]), self._changed_from(occ)
 
         def op() -> str:
             now = datetime.now()
@@ -1404,8 +1406,7 @@ class Backend(GObject.Object):
                 self._add_zones(client, tzids)
                 new = client.create_object_sync(future, FLAGS, None)[1]
                 try:
-                    every = ECal.ObjModType.THIS_AND_FUTURE
-                    client.remove_object_sync(uid, ical.rid_string(rid), every, FLAGS, None)
+                    self._cut_series(cal, uid, ical.rid_string(rid), changed)
                 except GLib.Error:
                     client.remove_object_sync(new, None, ECal.ObjModType.ALL, FLAGS, None)
                     raise
@@ -1437,14 +1438,149 @@ class Backend(GObject.Object):
 
         return op
 
+    def _removed_scope(self, occ: Occurrence, scope: str) -> str:
+        """From the first occurrence on, or for an event that doesn't repeat: all of it."""
+        if not occ.is_instance or (scope == Scope.FUTURE and self.is_first(occ)):
+            return Scope.ALL
+        return scope
+
     def plan_remove(self, occ: Occurrence, scope: str) -> Callable[[], None]:
-        client = self.calendars[occ.event.calendar].client
-        uid = occ.event.uid
-        if not occ.is_instance or scope == Scope.ALL or (scope == Scope.FUTURE and self.is_first(occ)):
+        cal = self.calendars[occ.event.calendar]
+        client, uid = cal.client, occ.event.uid
+        scope = self._removed_scope(occ, scope)
+        changed = self._changed_from(occ) if scope == Scope.FUTURE else []
+        if scope == Scope.ALL:
             rid, mod = None, ECal.ObjModType.ALL
         else:
             rid, mod = ical.rid_string(occ.rid), MOD_TYPES[scope]
+        if scope == Scope.FUTURE:
+            return lambda: self._cut_series(cal, uid, rid, changed)
         return lambda: client.remove_object_sync(uid, rid, mod, FLAGS, None)
+
+    def _changed_from(self, occ: Occurrence) -> list[str]:
+        """The occurrences changed on their own from occ on, by recurrence id."""
+        cal, key, found = self.calendars[occ.event.calendar], ical.time_key(occ.rid), []
+        for comp in cal.components(occ.event.uid):
+            rid, _tzid = ical.prop_time(comp, I.PropertyKind.RECURRENCEID_PROPERTY, cal.resolve_zone)
+            if rid is not None and not rid.is_null_time() and ical.time_key(rid) >= key:
+                found.append(ical.rid_string(comp.get_recurrenceid()))
+        return found
+
+    def _cut_series(self, cal: Calendar, uid: str, rid: str, changed: list[str]) -> None:
+        """On the worker: the series ends before rid. Evolution also removes the later
+        occurrences that were changed on their own, but doesn't tell: they'd stay on screen."""
+        cal.client.remove_object_sync(uid, rid, ECal.ObjModType.THIS_AND_FUTURE, FLAGS, None)
+        GLib.idle_add(self._forget, cal, [ECal.ComponentId.new(uid, one) for one in changed])
+
+    # -- recently deleted ---------------------------------------------------------
+
+    def plan_keep(self, occ: Occurrence, scope: str) -> Callable[[], Deleted]:
+        """What plan_remove(occ, scope) takes away, to be restored later (trash.py)."""
+        cal, scope = self.calendars[occ.event.calendar], self._removed_scope(occ, scope)
+        stored = [c.clone() for c in cal.components(occ.event.uid)]
+        if scope == Scope.ALL:
+            return lambda: self._deleted(cal, stored, occ.event.uid)
+        master = self.series(occ)
+        if scope == Scope.THIS:
+            changed = bool(occ.event.raw.get_first_property(I.PropertyKind.RECURRENCEID_PROPERTY))
+            if changed:
+                one = occ.event.raw.clone()
+            else:
+                shown = occ.event.clone(start=occ.start, end=occ.end)
+                one = ical.component_from_event(shown, master.raw, me=cal.email or None)
+                ical.strip_recurrence(one)
+                ical.set_recurrence_id(one, occ.rid)
+            return lambda: self._deleted(cal, [one], occ.event.uid, one=True, changed=changed)
+        # This and following: a series of its own, that begins here as the rule has it
+        # (not as this occurrence was changed), with the later changed occurrences.
+        start = ical.to_local(occ.rid)
+        first = Occurrence(master, start, start + master.duration, occ.rid)
+        rest = master.clone(start=first.start, end=first.end)
+        self._move_series(first, rest, whole=False)
+        comp = ical.component_from_event(rest, master.raw, me=cal.email or None)
+        ical.set_recurrence_id(comp, occ.rid)
+        raw, key = master.raw.clone(), ical.time_key(occ.rid)
+
+        def keep() -> Deleted:
+            now = datetime.now()
+            if ical.too_many(raw, now, now + timedelta(days=366)):
+                raise GLib.Error("This event repeats too often to split")
+            future = ical.split_series(comp, occ.rid, raw, cal.resolve_zone)
+            comps = [future]
+            for other in stored:
+                rid, _tzid = ical.prop_time(other, I.PropertyKind.RECURRENCEID_PROPERTY, cal.resolve_zone)
+                if rid is not None and not rid.is_null_time() and ical.time_key(rid) >= key:
+                    other.set_uid(future.get_uid())
+                    comps.append(other)
+            return self._deleted(cal, comps, future.get_uid())
+
+        return keep
+
+    def plan_keep_task(self, task: Task) -> Callable[[], Deleted]:
+        cal = self.task_lists[task.list]
+        stored = [c.clone() for c in cal.components(task.uid)]
+        return lambda: self._deleted(cal, stored, task.uid)
+
+    @staticmethod
+    def _deleted(cal: Calendar, comps: list[I.Component], uid: str, **what: bool) -> Deleted:
+        # Zones every computer knows are left out: only their names are needed.
+        tzids = {tzid for comp in comps for tzid in tzids_of(comp)}
+        zones = [cal.resolve_zone(tzid) for tzid in tzids if ical.builtin_zone(tzid) is None]
+        text = ical.calendar_text(comps, [zone for zone in zones if zone])
+        kind = trash.TASK if cal.kind == "tasks" else trash.EVENT
+        return Deleted(text, kind, cal.uid, cal.name, cal.color, uid, **what)
+
+    def plan_undelete(self, entry: Deleted, calendar_uid: str) -> tuple[Callable[[], None], list]:
+        """Bring entry back, in a calendar that may be another one, with what undoing that
+        needs. An occurrence goes back into its series if that still has a place for it;
+        nothing changed since is lost. Raises FileExistsError if the event is there
+        already, and ValueError if entry can't be read."""
+        cal = self.calendar(calendar_uid)
+        client = cal.client
+        comps, zones, resolve = ical.read_kept(entry.text)
+        snapshot = (calendar_uid, entry.uid, [])
+        if entry.one:
+            rid, _tzid = ical.prop_time(comps[0], I.PropertyKind.RECURRENCEID_PROPERTY, resolve)
+            stored = cal.components(entry.uid) if calendar_uid == entry.calendar else []
+            series = None
+            if rid is not None and stored and stored[0].get_recurrenceid().is_null_time():
+                series = ical.with_occurrence(stored[0], rid, cal.resolve_zone)
+            if series is not None:
+                snapshot = self.snapshot(calendar_uid, entry.uid)
+
+                def back() -> None:
+                    with self.batch([calendar_uid]):
+                        client.modify_object_sync(series, ECal.ObjModType.ALL, FLAGS, None)
+                        if entry.changed:
+                            client.modify_object_sync(comps[0], ECal.ObjModType.THIS, FLAGS, None)
+
+                return back, [snapshot]
+            uid = str(uuid.uuid4())  # on its own
+            comps[0].set_uid(uid)
+            ical.remove_all(comps[0], I.PropertyKind.RECURRENCEID_PROPERTY)
+            snapshot = (calendar_uid, uid, [])
+        elif cal.components(entry.uid):
+            raise FileExistsError(entry.uid)
+
+        def op() -> None:
+            with self.batch([calendar_uid]):
+                for zone in zones:
+                    try:
+                        client.add_timezone_sync(zone, None)
+                    except GLib.Error:
+                        pass
+                self._put(client, comps)
+
+        return op, [snapshot]
+
+    @staticmethod
+    def _put(client, comps: list[I.Component]) -> None:
+        """Store an event with its changed occurrences, the series first."""
+        for i, comp in enumerate(comps):
+            if i == 0 and comp.get_recurrenceid().is_null_time():
+                client.create_object_sync(comp, FLAGS, None)
+            else:
+                client.modify_object_sync(comp, ECal.ObjModType.THIS, FLAGS, None)
 
     def create(self, calendar_uid: str, ev: Event) -> str:
         return self.plan_create(calendar_uid, ev)()
@@ -1517,32 +1653,44 @@ class Backend(GObject.Object):
         cal = self.calendar(calendar_uid)
         if cal is None or cal.client is None:
             return lambda: None
-        client, exists = cal.client, bool(cal.components(uid))
+        client = cal.client
 
         def op() -> None:
-            if exists:
-                try:
-                    client.remove_object_sync(uid, None, ECal.ObjModType.ALL, FLAGS, None)
-                except GLib.Error:
-                    pass
-            for i, text in enumerate(texts):
-                comp = I.Component.new_from_string(text)
-                if i == 0 and comp.get_recurrenceid().is_null_time():
-                    client.create_object_sync(comp, FLAGS, None)
-                else:
-                    client.modify_object_sync(comp, ECal.ObjModType.THIS, FLAGS, None)
+            if self._stored(client, uid):
+                client.remove_object_sync(uid, None, ECal.ObjModType.ALL, FLAGS, None)
+            self._put(client, [I.Component.new_from_string(text) for text in texts])
 
         return op
 
-    def plan_restore_all(self, snaps: list) -> Callable[[], None]:
-        """Restore several snapshots; Din's own files are written once per calendar."""
+    @staticmethod
+    def _stored(client, uid: str) -> list[I.Component]:
+        """On the worker: an event as its calendar has it now. What's on screen can lag
+        behind an online calendar."""
+        try:
+            comps = client.get_objects_for_uid_sync(uid, None)[1]
+        except GLib.Error as e:
+            if (e.domain, e.code) == NOT_FOUND:
+                return []
+            raise
+        comps = [c.get_icalcomponent() if isinstance(c, ECal.Component) else c for c in comps]
+        return sorted(comps, key=lambda comp: not comp.get_recurrenceid().is_null_time())
+
+    def plan_restore_all(self, snaps: list) -> Callable[[], list]:
+        """Restore several snapshots; Din's own files are written once per calendar. The
+        operation returns how things were just before, as snapshots: to redo it."""
         ops = [self.plan_restore(snap) for snap in snaps]
         batch = self.batch([snap[0] for snap in snaps])
+        there = [(cal.client, *snap[:2]) for snap in snaps if (cal := self.calendar(snap[0])) and cal.client]
 
-        def op() -> None:
+        def op() -> list:
             with batch:
+                before = [
+                    (calendar, uid, [c.as_ical_string() for c in self._stored(client, uid)])
+                    for client, calendar, uid in there
+                ]
                 for restore in ops:
                     restore()
+            return before
 
         return op
 
