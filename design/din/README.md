@@ -27,7 +27,14 @@ Description for AppStream and Flathub. List only what the current release does:
 | `din-lockup.svg`, `din-lockup-on-dark.svg` | Icon and wordmark together: README headers, the website |
 | `din-banner.png`, `din-banner-dark.png` | 1280 × 640: GitHub social preview, website and announcement posts |
 
-Din's icon uses the shared Syahi tile (ink, `#2b2638` to `#1c1825`), a warm white `#f6f5f4` mark and one part in Taara gold `#f5c211`. These are for the icon, banners and website. Inside the app, Din uses the user's accent colour, and each calendar uses its own colour.
+Din's colours are the icon's: Purple 3 `#9141ac` with its Purple 5 base `#613583`, the Orange 4 `#e66100` page header and today's gold star. These are for the icon, banners and website.
+
+### Inside the app
+
+Din wears the Taara UI kit: its colours (a night accent, `#241f31` on light and `#deddda` on dark), its font (Lexend, bundled) and its round controls. It therefore doesn't follow the system's accent colour or interface font. It does follow the system's light or dark style, high contrast, text size, reduced animation, 12 or 24-hour clock and first day of the week. Each calendar uses its own colour, shown as a bar, dot or check, never as an event's whole background.
+
+- `src/din/taara.css` and `taara-dark.css` are the kit's files, kept as generated. `style.css` is Din's part, and sets the kit's type sizes in points so that they follow the system's text size. `style-hc.css` is for high contrast.
+- The custom-drawn views read their colours and fonts from the same CSS (the `.draw-*` classes; `Theme` in `widgets/draw.py`). No colour is written in Python.
 
 Flathub and GNOME Software banner colours (in the metainfo file):
 
@@ -57,7 +64,8 @@ Din uses the shared components plus eight of its own (the Din group).
 | Right-click on events and calendars | ContextMenu |
 | Moving, deleting with Undo | Toast |
 | Deleting a calendar, editing a repeating event | AlertDialog |
-| Calendars, import and subscriptions | PreferencesDialog with CalendarSources |
+| Preferences | A sidebar of pages with search (`widgets/preferences.py`), since a view switcher has no room for six pages |
+| Calendars, import and subscriptions | The Calendars page of Preferences, with CalendarSources |
 | Nothing coming up | StatusPage (compact): "No Upcoming Events" |
 | Subscription can't be reached | Banner |
 | Importing a large file | Progress |
