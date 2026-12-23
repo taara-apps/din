@@ -119,6 +119,8 @@ The event editor supports:
 - **Show as busy** and **Private:** free events (a reminder, a holiday) don't block your time for others, or in the overlap warning; private ones show others only the time.
 - **Travel time:** a preset or any number of minutes (**Custom…**), shown as a block before the event in the day and week views, with a “Time to Leave” notification. Stored the way Apple Calendar does, so it syncs with iPhones and Macs.
 
+As you type, each phrase Din understood is underlined with dots, and the date, time, repeat and place are highlighted too; what will be added shows below.
+
 Quick add understands English phrasing: dates (today, tomorrow, friday, next friday, sep 30, 9/30, the 1st, in 3 days), several days (oct 3-7, this weekend), times (1pm, 13:00, noon, half past seven, 1-2pm, from 9 to 11am, at 8 in the evening, in 20 minutes), lengths (for 2 hours), “all day”, repeats (every day, every monday and thursday, weekdays, every other week) that can end (until june, for 10 days, 6 times) and places (@ Room 4, or “at” followed by a name). The preview under the text shows what it understood.
 
 ## Printing

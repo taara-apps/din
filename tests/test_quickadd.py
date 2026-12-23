@@ -54,6 +54,8 @@ def test_place_with_at_sign():
         ("Party from 10pm to 1am", time(22), time(1)),
         ("Call 14:00", time(14), time(15)),
         ("Lunch noon", time(12), time(13)),
+        ("Lunch 1 p.m.", time(13), time(14)),
+        ("Lunch 11 a.m. - 1 p.m. with Bo", time(11), time(13)),
     ],
 )
 def test_times(text, start, end):
@@ -123,10 +125,50 @@ def test_focused_day_and_slot_are_defaults():
     assert ev.start == datetime(2026, 9, 30, 16)
 
 
+@pytest.mark.parametrize(
+    ("text", "title", "parts"),
+    [
+        (
+            "dinner with Sam around 10 p.m. tomorrow",
+            "dinner with Sam",
+            {"dinner with Sam": "title", "around 10 p.m.": "time", "tomorrow": "date"},
+        ),
+        (
+            "Lunch  tomorrow, 1pm at Café Luna every week",
+            "Lunch",
+            {
+                "Lunch": "title",
+                "tomorrow": "date",
+                "1pm": "time",
+                "at Café Luna": "place",
+                "every week": "repeat",
+            },
+        ),
+        ("remind me to call mom on oct 3-7", "call mom", {"call mom": "title", "oct 3-7": "date"}),
+        ("Party from", "Party", {"Party": "title"}),
+        ("", "", {}),
+    ],
+)
+def test_what_each_phrase_was_understood_as(text, title, parts):
+    ev = p(text)
+    assert ev.title == title
+    assert {text[a:b]: kind for a, b, kind in ev.parts} == parts
+
+
+def test_phrases_never_overlap():
+    for case in PHRASES["tuning"] + PHRASES["heldout"]:
+        end = 0
+        for a, b, _kind in p(case[0]).parts:
+            assert end <= a < b <= len(case[0]), case[0]
+            end = b
+
+
 # The website's demo (docs/quickadd.js) has the same rules in JavaScript: both must agree.
 WEBSITE_PHRASES = [
     "Lunch with Sam tomorrow 1pm at Café Luna",
     "Dentist friday 9am",
+    "dinner with Sam around 10 p.m. tomorrow",
+    "Workshop 9 a.m.-1 p.m. friday, with Bo",
     "Team meeting next monday 10:30-11:45",
     "Call mom at 3",
     "Yoga every monday and thursday 6pm",

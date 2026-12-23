@@ -92,14 +92,18 @@ MAX_TEXT = 500  # characters read; an event's title is never this long
 MAX_LENGTH = timedelta(days=366)
 MAX_YEARS = 1000  # dates further away are typos
 
+SEPARATORS = " \t\r\n,.-–"
+SEPARATORS_AFTER = {"time": " \t\r\n,-–"}  # the last dot of "p.m." is part of it
+
 WD = "|".join(sorted(WEEKDAYS, key=len, reverse=True))
 WD_PLURAL = "(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)s"
 MO = "|".join(sorted(MONTHS, key=len, reverse=True))
 NUM = r"\d{1,3}|" + "|".join(sorted(NUMBERS, key=len, reverse=True))
 HOUR = r"\d{1,2}|" + "|".join(sorted((n for n in NUMBERS if len(n) > 2), key=len, reverse=True))
 ORD = "(?:st|nd|rd|th)?"
-T = r"(?:\d{1,2}(?:[:.]\d{2})?\s*(?:am|pm|a|p)\b|\d{1,2}:\d{2}|noon|midnight)"
-T_LOOSE = r"(?:\d{1,2}(?:[:.]\d{2})?\s*(?:am|pm|a|p)?|noon|midnight)"
+AM_PM = r"(?:[ap]\.\s?m\b\.?|(?:am|pm|a|p)\b)"  # also "p.m."
+T = rf"(?:\d{{1,2}}(?:[:.]\d{{2}})?\s*{AM_PM}|\d{{1,2}}:\d{{2}}|noon|midnight)"
+T_LOOSE = rf"(?:\d{{1,2}}(?:[:.]\d{{2}})?\s*{AM_PM}?|noon|midnight)"
 TO = r"\s*(?:-|–|to\b|through\b|thru\b|until\b|till\b)\s*"
 NEXT_IN_LIST = r"(?:\s*[,&/]\s*(?:and\s+)?|\s+and\s+|\s+)"
 NOT_A_TIME = r"(?!\s*(?:am\b|pm\b|a\b|p\b|[:/]|\.\d))"
@@ -125,6 +129,9 @@ class QuickEvent:
     count: int | None = None
     date_given: bool = False
     time_given: bool = False
+    # What each phrase of the text was understood as: (start, end, kind), in order, for
+    # showing it while typing. Kinds: title, date, time, repeat, place.
+    parts: list[tuple[int, int, str]] = field(default_factory=list)
 
 
 class _Text:
@@ -135,6 +142,8 @@ class _Text:
         # Lowercase char by char, keeping positions: "İ".lower() is two characters.
         self.lower = "".join(c.lower() if len(c.lower()) == 1 else c for c in text)
         self.free = [True] * len(text)
+        self.kind = ""  # what phrases are being looked for; "" for words that only introduce
+        self.parts: list[tuple[int, int, str]] = []
 
     def find(self, pattern: str):
         for m in re.finditer(pattern, self.lower):
@@ -148,6 +157,32 @@ class _Text:
     def take_range(self, start: int, end: int) -> None:
         for i in range(start, end):
             self.free[i] = False
+        if self.kind:
+            self._add_part(start, end, self.kind)
+
+    def _add_part(self, start: int, end: int, kind: str) -> None:
+        """Without the spaces and commas around it."""
+        while start < end and self.original[start] in SEPARATORS:
+            start += 1
+        while start < end and self.original[end - 1] in SEPARATORS_AFTER.get(kind, SEPARATORS):
+            end -= 1
+        if start < end:
+            self.parts.append((start, end, kind))
+
+    def take_title(self) -> str:
+        """What's left, without a word that led to something taken ("… on" friday)."""
+        rest = self.rest().rstrip(SEPARATORS)
+        rest = re.sub(r"\b(on|at|from|for|the)$", "", rest, flags=re.IGNORECASE).rstrip(SEPARATORS)
+        start = None
+        for i in range(len(rest) + 1):
+            free = i < len(rest) and self.free[i]
+            if free and start is None:
+                start = i
+            elif not free and start is not None:
+                self._add_part(start, i, "title")
+                start = None
+        self.parts.sort()
+        return re.sub(r"\s+", " ", rest).strip(SEPARATORS)
 
     def rest(self) -> str:
         return "".join(c if f else " " for c, f in zip(self.original, self.free, strict=False))
@@ -161,7 +196,7 @@ def _parse_time(s: str, meridiem_hint: str | None = None) -> tuple[time, str | N
     s = s.strip().lower()
     if s in PARTS_OF_DAY:
         return PARTS_OF_DAY[s], None
-    m = re.fullmatch(r"(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|a|p)?", s)
+    m = re.fullmatch(r"(\d{1,2})(?:[:.](\d{2}))?\s*([ap]\.\s?m\.?|am|pm|a|p)?", s)
     if not m:
         return None
     hour, minute = int(m.group(1)), int(m.group(2) or 0)
@@ -500,11 +535,15 @@ def parse(
         t.take(m)
     # What could be read two ways is looked for first in its longer form: "until june"
     # before times, days ("oct 3-7") before hours ("3-7pm").
+    t.kind = "repeat"
     _take_repeat(t, ev)
     if ev.freq != Freq.NONE:
         repeat_for = _take_repeat_end(t, ev, today, month_first)
-    elif days := _take_days(t, today):
-        day, last_day = days
+    else:
+        t.kind = "date"
+        if days := _take_days(t, today):
+            day, last_day = days
+    t.kind = "time"
     all_day = False
     if m := t.find(r"\ball[- ]day\b"):
         all_day = True
@@ -519,14 +558,16 @@ def parse(
     if start_time is None:
         start_time, end_time, said = _take_time(t, today)
         day = day or said
+    t.kind = "date"
     if day is None or (start_time and last_day is None):
         day = _take_date(t, r"\b(?:on\s+|by\s+)?", today, month_first) or day
+    t.kind = ""
     if m := t.find(r"\bsometime\b"):
         t.take(m)
+    t.kind = "place"
     ev.location = _take_place(t)
 
-    title = re.sub(r"\s+", " ", t.rest()).strip(" ,.-–")
-    ev.title = re.sub(r"\b(on|at|from|for|the)$", "", title, flags=re.IGNORECASE).strip(" ,.-–")
+    ev.title, ev.parts = t.take_title(), t.parts
 
     # Put it together
     ev.date_given, ev.time_given = day is not None, start_time is not None
