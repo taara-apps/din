@@ -31,6 +31,7 @@ class PreferencesDialog(Adw.Dialog):
         self._list = Gtk.ListBox(css_classes=["navigation-sidebar", "preferences-sidebar"])
         self._list.update_property([Gtk.AccessibleProperty.LABEL], [_("Pages")])
         for page in pages:
+            _widen(page)
             self._stack.add_named(page, page.get_name())
             self._list.append(self._sidebar_row(page.get_title(), page.get_icon_name(), page=page))
         self._list.connect("row-selected", self._on_selected)
@@ -174,6 +175,16 @@ def _title_bar(title: Gtk.Label) -> Adw.HeaderBar:
     bar = Adw.HeaderBar(title_widget=Gtk.Box())
     bar.pack_start(title)
     return bar
+
+
+def _widen(page: Adw.PreferencesPage) -> None:
+    """Let the page fill its side of the dialog; libadwaita keeps pages narrow."""
+    widget = page
+    while widget is not None and not isinstance(widget, Adw.Clamp):
+        widget = widget.get_first_child()
+    if widget is not None:
+        widget.set_maximum_size(720)
+        widget.set_tightening_threshold(720)
 
 
 def _plain(row: Adw.PreferencesRow) -> str:

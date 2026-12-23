@@ -46,7 +46,15 @@ headerbar button.text-button:not(.flat):not(.suggested-action):not(.destructive-
 }
 .content-pane headerbar { border-bottom: 1px solid var(--taara-separator); }
 windowcontrols > button.image-button { min-width: 24px; min-height: 24px; padding: 0 4px; }  /* round, not oval */
-windowcontrols > button > image { background-color: var(--taara-fill); }
+windowcontrols > button > image { background-color: var(--taara-fill); -gtk-icon-size: 12px; }
+/* In dialogs, a plain ×. */
+dialog windowcontrols > button.image-button { min-width: 34px; min-height: 34px; padding: 0; border-radius: 9999px; }
+dialog headerbar windowcontrols > button.image-button > image { background: none; -gtk-icon-size: 18px; }
+dialog windowcontrols > button.image-button:hover { background-color: var(--taara-hover); }
+.content-pane headerbar button.image-button > image, .content-pane headerbar menubutton > button > image { -gtk-icon-size: 20px; }
+.content-pane headerbar windowcontrols > button.image-button > image { -gtk-icon-size: 12px; }
+button.circular > image { -gtk-icon-size: 18px; }
+.mini-calendar button.circular > image { -gtk-icon-size: 16px; }
 /* The bars have their own line: no second one, or a shadow, where the content scrolls under. */
 .content-pane undershoot { background: none; box-shadow: none; }
 toolbarview.content-pane > .bottom-bar .collapse-spacing { padding-top: 0; padding-bottom: 0; }
@@ -80,7 +88,10 @@ viewswitcherbar button:checked box.narrow label { font-weight: 600; }
 .sidebar-list > row > box.header > .prefixes { margin-right: 0; }
 .sidebar-list > row.more-row { color: var(--taara-text-secondary); }
 .sidebar-list > row.more-row .title { margin-left: 32px; font-size: 9pt; font-weight: 600; }
-.sidebar-list > row.entry { min-height: 40px; }
+.sidebar-list > row.entry { min-height: 36px; margin: 4px 0; padding: 0 2px 0 14px; border-radius: 9999px; background-color: var(--taara-fill); }
+.sidebar-list > row.entry.focused { box-shadow: inset 0 0 0 2px var(--accent-bg-color); }
+.sidebar-list > row.entry .edit-icon { min-width: 0; margin: 0; -gtk-icon-size: 1px; opacity: 0; }  /* the whole row edits */
+.sidebar-list checkbutton > check { min-width: 14px; min-height: 14px; padding: 3px; }
 .sidebar-list button { min-height: 26px; min-width: 26px; padding: 0; }
 button.new-calendar { min-height: 32px; padding: 0 10px; }
 .sidebar-list .event-dot { margin: 0 5px; }
@@ -99,6 +110,7 @@ button.new-calendar { min-height: 32px; padding: 0 10px; }
 }
 /* The chosen one: a ring around it, with a gap (and a check on it, set in editor.py). */
 button.event-color:checked { outline: 2px solid var(--accent-bg-color); outline-offset: 2px; }
+button.event-color.more { background-color: var(--taara-fill); }
 
 /* Preferences → Calendars: the calendar's dot, a little larger, inside a
    round 32px button that opens the color chooser. */
@@ -116,9 +128,11 @@ button.event-color:checked { outline: 2px solid var(--accent-bg-color); outline-
 .event-bar { min-width: 4px; min-height: 28px; border-radius: 9999px; }
 
 /* A calendar's check: in the sidebar (20px) and in the bottom bar's chips (16px). */
+checkbutton > check { border-radius: 6px; }
+checkbutton > check:checked { -gtk-icon-source: -gtk-icontheme("object-select-symbolic"); -gtk-icon-size: 14px; }
 checkbutton.calendar-check, checkbutton.calendar-check > check { margin: 0; }
 checkbutton.calendar-check > check { min-width: 14px; min-height: 14px; padding: 3px; border-radius: 6px; }
-.chip-check { min-width: 16px; min-height: 16px; border-radius: 6px; -gtk-icon-size: 12px; }
+.chip-check { min-width: 16px; min-height: 16px; border-radius: 6px; -gtk-icon-size: 10px; }
 .chip-check.off { background: none; color: transparent; box-shadow: inset 0 0 0 1.5px var(--taara-control-edge); }
 
 /* The bottom bar (dock.py). */
@@ -171,11 +185,35 @@ list.boxed-list.agenda-list > row > box.header { margin-left: 0; margin-right: 0
 popover.event-popover, popover.quick-add { font-size: 10.5pt; font-weight: 400; }  /* not those of what they point at */
 popover.event-popover > contents, popover.quick-add > contents { padding: 16px; }
 .strong { font-weight: 600; }
+/* Menus: small corners, an icon and a quiet shortcut on each item (dialogs.menu_style). */
+popover.menu > contents { border-radius: 16px; padding: 8px; }
+popover.menu modelbutton { min-height: 40px; border-radius: 8px; padding: 0 12px; }
+popover.menu.context-menu modelbutton { min-height: 36px; }
+popover.menu modelbutton > image { margin-right: 12px; -gtk-icon-size: 16px; }
+popover.menu modelbutton accelerator { font-size: 9pt; margin-left: 24px; color: var(--taara-text-secondary); opacity: 1; }
+popover.menu modelbutton.removes { color: var(--error-color); }
+popover.menu separator { margin: 4px 12px; background-color: var(--taara-separator); }
+.calendar-choices { padding: 6px 12px; min-width: 228px; }
+.calendar-choices button { min-height: 32px; padding: 0 12px; font-size: 9pt; font-weight: 400; }
+/* Nothing to show (emptypage.py). */
+.empty-page { padding: 24px; }
+.empty-page .lead { font-size: 12pt; }
+.empty-page .step { min-width: 24px; min-height: 24px; border-radius: 9999px; background-color: var(--taara-fill); font-size: 9pt; font-weight: 600; }
+.empty-page .step.first { background-color: var(--accent-bg-color); color: var(--accent-fg-color); }
+row.result label.title, .day-events > row label.title { font-weight: 600; }
+popover.event-popover link { text-decoration: none; }
+searchbar > revealer > box { padding: 16px 24px 4px; border: none; box-shadow: none; background: none; }
+searchbar entry.search { background-color: var(--taara-fill); }
 .day-events { background: none; }
 .day-events > row { padding: 0; border-radius: 8px; }
+.day-events > row > box.header { min-height: 40px; margin: 0 4px; }
+.day-events checkbutton { margin: 0 2px 0 -6px; }
 
 /* ---------- forms: dialogs and Preferences ---------- */
-preferencespage > scrolledwindow > viewport > clamp > box { margin: 16px 18px 24px; }
+.form { padding: 8px 24px 24px; }
+preferencespage > scrolledwindow > viewport > clamp > box { margin: 4px 24px 24px; border-spacing: 20px; }
+preferencesgroup > box > box.header { padding: 0 4px; }
+preferencesgroup .description { font-size: 9pt; }
 list.boxed-list > row.entry > box.header { margin-left: 10px; margin-right: 10px; }
 list.boxed-list > row.entry .edit-icon { min-width: 0; padding: 0; margin: 0; -gtk-icon-size: 1px; opacity: 0; }  /* the whole row edits */
 list.boxed-list > row.entry.focused {
@@ -196,6 +234,7 @@ button.weekday:checked:not(.flat):not(.suggested-action):not(.destructive-action
 }
 /* Pickers for a date and a time. */
 calendar { border: none; background: none; }
+calendar.wide > grid > label.day-number { min-width: 34px; margin: 1px 4px; }
 calendar > header { border: none; }
 calendar > header > button:not(.flat):not(.suggested-action):not(.destructive-action):not(.opaque):not(.raised) {
   min-width: 28px;
@@ -212,6 +251,8 @@ calendar > grid > label.day-number { min-width: 30px; min-height: 30px; margin: 
 calendar > grid > label.day-number.today { box-shadow: inset 0 0 0 1px var(--taara-control-edge); }
 .time-picker spinbutton { border: none; box-shadow: none; background: none; }
 
+entry.quick { background-color: var(--taara-fill); }
+
 /* Undo and other messages stay clear of the bottom bar. */
 .above-bar toast { margin-bottom: 60px; }
 
@@ -226,7 +267,7 @@ calendar > grid > label.day-number.today { box-shadow: inset 0 0 0 1px var(--taa
 .update-buttons { padding: 12px 24px 20px; }
 .preferences-sidebar > row { min-height: 40px; }
 entry.preferences-search { background-color: var(--taara-fill); box-shadow: none; }
-.dialog-title { padding: 0 10px; font-size: 15pt; font-weight: 600; }
+.dialog-title { padding: 0 14px; font-size: 15pt; font-weight: 600; }
 .preferences-sidebar > row:selected label { font-weight: 600; }
 
 /* Preferences → Bottom Bar: reordering items by dragging (dock.py). The grip is

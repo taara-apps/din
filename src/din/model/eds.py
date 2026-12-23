@@ -17,6 +17,7 @@ ourselves, handling individually edited instances.
 
 from __future__ import annotations
 
+import difflib
 import sys
 import threading
 import traceback
@@ -1219,6 +1220,23 @@ class Backend(GObject.Object):
         upcoming.sort(key=lambda o: o.start)
         past.sort(key=lambda o: o.start, reverse=True)
         return (upcoming + past)[:limit]
+
+    def suggest(self, text: str) -> str | None:
+        """For a search that found nothing: the same words spelled like ones in the
+        titles of visible events, or None."""
+        known = {
+            word.strip(".,:;!?()“”\"'")
+            for cal in self.calendars.values()
+            if cal.visible
+            for group in cal.items.values()
+            for _comp, ev in group.values()
+            for word in ev.title.casefold().split()
+        }
+        words = text.casefold().split()
+        better = [
+            w if w in known else next(iter(difflib.get_close_matches(w, known, 1, 0.75)), w) for w in words
+        ]
+        return " ".join(better) if better != words else None
 
     # -- writing --------------------------------------------------------------------
     #

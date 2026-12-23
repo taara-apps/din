@@ -9,7 +9,7 @@ import re
 from calendar import monthrange
 from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Any
 
 from ..i18n import N_
@@ -27,6 +27,7 @@ EVENT_COLORS = [  # names are translated where shown
     (N_("Slate"), "#6f8396"),
 ]
 DEFAULT_COLOR = EVENT_COLORS[0][1]
+TASK_COLOR = "#7b858f"  # tasks have no calendar color
 
 WEEKDAY_CODES = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"]  # index = Python weekday
 
@@ -270,6 +271,20 @@ class Occurrence:
     def is_instance(self) -> bool:
         """Part of a recurring series (including individually edited ones)."""
         return self.rid is not None
+
+
+class TaskMark(Occurrence):
+    """A task on the day it's due, for the views to show among that day's events. It's
+    a read-only stand-in: only its task can be ticked or opened, and nothing that
+    changes events ever gets it (Window.select and show_event leave it out)."""
+
+    def __init__(self, task: Task):
+        day = datetime.combine(task.due_date, time())
+        event = Event(
+            task.title, day, day + timedelta(days=1), all_day=True, uid=f"task:{task.uid}", readonly=True
+        )
+        super().__init__(event, day, day + timedelta(days=1), color=TASK_COLOR)
+        self.task = task
 
 
 def days_covered(start: datetime, end: datetime) -> Iterator[date]:

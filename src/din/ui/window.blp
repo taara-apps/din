@@ -9,11 +9,13 @@ menu dock_menu {
     item {
       label: _("_Manage Calendars");
       action: "app.calendars";
+      icon: "din-calendars-symbolic";
     }
 
     item {
       label: _("_Customize Bottom Bar");
       action: "app.customize-dock";
+      icon: "din-bottom-bar-symbolic";
     }
   }
 }
@@ -23,33 +25,39 @@ menu primary_menu {
     item {
       label: _("Go to _Today");
       action: "win.today";
+      icon: "din-today-symbolic";
     }
 
     item {
       label: _("_Go to Date…");
       action: "win.jump";
+      icon: "din-find-date-symbolic";
     }
 
     item {
       label: _("Pr_int…");
       action: "win.print";
+      icon: "document-print-symbolic";
     }
   }
 
   section {
     item {
-      label: _("_Refresh");
+      label: _("_Sync Now");
       action: "win.refresh";
+      icon: "view-refresh-symbolic";
     }
 
     item {
       label: _("_Manage Calendars");
       action: "app.calendars";
+      icon: "din-calendars-symbolic";
     }
 
     item {
       label: _("Check for _Updates…");
       action: "app.check-updates";
+      icon: "software-update-available-symbolic";
     }
   }
 
@@ -57,21 +65,25 @@ menu primary_menu {
     item {
       label: _("_Preferences");
       action: "app.preferences";
+      icon: "preferences-system-symbolic";
     }
 
     item {
       label: _("_Keyboard Shortcuts");
       action: "app.shortcuts";
+      icon: "input-keyboard-symbolic";
     }
 
     item {
       label: _("_Help");
       action: "app.help";
+      icon: "help-browser-symbolic";
     }
 
     item {
       label: _("_About Din");
       action: "app.about";
+      icon: "help-about-symbolic";
     }
   }
 }
@@ -361,7 +373,7 @@ template $DinWindow: Adw.ApplicationWindow {
           };
 
           [end]
-          MenuButton {
+          MenuButton menu_button {
             icon-name: "open-menu-symbolic";
             menu-model: primary_menu;
             primary: true;
@@ -393,7 +405,7 @@ template $DinWindow: Adw.ApplicationWindow {
         [top]
         SearchBar search_bar {
           child: Adw.Clamp {
-            maximum-size: 600;
+            maximum-size: 640;
 
             child: SearchEntry search_entry {
               placeholder-text: _("Search events");
@@ -589,12 +601,12 @@ template $DinWindow: Adw.ApplicationWindow {
                   hscrollbar-policy: never;
 
                   child: Adw.Clamp {
-                    maximum-size: 600;
+                    maximum-size: 664;
 
                     child: Box {
                       orientation: vertical;
-                      spacing: 12;
-                      margin-top: 24;
+                      spacing: 8;
+                      margin-top: 12;
                       margin-bottom: 24;
                       margin-start: 12;
                       margin-end: 12;
@@ -602,9 +614,10 @@ template $DinWindow: Adw.ApplicationWindow {
                       Label {
                         label: _("Events");
                         xalign: 0;
+                        margin-start: 4;
 
                         styles [
-                          "heading",
+                          "strong",
                         ]
                       }
 
@@ -624,15 +637,7 @@ template $DinWindow: Adw.ApplicationWindow {
               StackPage {
                 name: "empty";
 
-                child: Adw.StatusPage {
-                  icon-name: "system-search-symbolic";
-                  title: _("No Results");
-                  description: _("Try a different search.");
-
-                  styles [
-                    "compact",
-                  ]
-                };
+                child: Adw.Bin no_results {};
               }
             };
           }
@@ -668,7 +673,7 @@ template $DinWindow: Adw.ApplicationWindow {
               }
             }
 
-            MenuButton {
+            MenuButton dock_menu_button {
               icon-name: "view-more-symbolic";
               menu-model: dock_menu;
               tooltip-text: _("Bottom Bar Options");
@@ -695,6 +700,8 @@ Adw.WindowTitle blank_title {}
 
 // Quick add, opened by either New Event button (Window.new_event).
 Popover quick_add_popover {
+  has-arrow: false;
+
   styles [
     "quick-add",
   ]
@@ -706,6 +713,11 @@ Popover quick_add_popover {
 
     $DinQuickEntry quick_add_entry {
       max-width-chars: 46;
+
+      styles [
+        "quick",
+      ]
+
       placeholder-text: _("Lunch with Sam tomorrow 1pm");
 
       accessibility {
@@ -716,6 +728,7 @@ Popover quick_add_popover {
           quick_add_title,
           quick_add_when,
           quick_add_details,
+          quick_add_overlap_text,
         ];
       }
     }
@@ -777,6 +790,30 @@ Popover quick_add_popover {
               "caption",
               "dimmed",
             ]
+          }
+
+          // What's already at that time.
+          Box quick_add_overlap {
+            spacing: 6;
+            margin-top: 6;
+            visible: false;
+
+            styles [
+              "warning",
+              "caption",
+            ]
+
+            Image {
+              icon-name: "dialog-warning-symbolic";
+              valign: start;
+              accessible-role: presentation;
+            }
+
+            Label quick_add_overlap_text {
+              xalign: 0;
+              wrap: true;
+              max-width-chars: 36;
+            }
           }
         }
       }

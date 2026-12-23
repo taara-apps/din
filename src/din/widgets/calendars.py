@@ -7,27 +7,18 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from gi.repository import Adw, Gdk, Gio, GLib, Gtk
+from gi.repository import Adw, Gio, GLib, Gtk, Pango
 
 from ..i18n import _, ngettext
 from ..model import ical
 from ..model.dates import fmt_day
 from ..model.eds import Backend, Calendar, ImportPlan
 from ..model.models import EVENT_COLORS
-from .dialogs import add_row, form_dialog
+from .colorrow import ColorRow
+from .dialogs import FormDialog, add_row, ask_dialog
 from .draw import fmt_date_time
 from .preferences import PreferencesDialog
-from .style import color_css_class
-
-
-def _rgba(hex_color: str) -> Gdk.RGBA:
-    rgba = Gdk.RGBA()
-    rgba.parse(hex_color)
-    return rgba
-
-
-def _hex(rgba: Gdk.RGBA) -> str:
-    return "#{:02x}{:02x}{:02x}".format(*(round(c * 255) for c in (rgba.red, rgba.green, rgba.blue)))
+from .style import color_css_class, event_dot
 
 
 def open_online_accounts() -> None:
@@ -85,6 +76,27 @@ def grouped_calendars(backend: Backend) -> list[tuple[str, Calendar]]:
     return [(group, cal) for (_rank, group), cal in cals]
 
 
+def calendar_choices(cals: list[Calendar]) -> Gtk.Widget:
+    """For an event's menu: the calendars it can move to, two in a row."""
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, css_classes=["calendar-choices"])
+    box.append(Gtk.Label(label=_("Move to Calendar"), xalign=0, css_classes=["caption-heading", "dimmed"]))
+    grid = Gtk.Grid(column_homogeneous=True, column_spacing=4, row_spacing=4)
+    for i, cal in enumerate(cals):
+        content = Gtk.Box(spacing=8)
+        content.append(event_dot(cal.color))
+        content.append(Gtk.Label(label=cal.name, ellipsize=Pango.EllipsizeMode.END, max_width_chars=10))
+        button = Gtk.Button(
+            child=content,
+            tooltip_text=_("Move to “{calendar}”").format(calendar=cal.name),
+            action_name="win.move-to-calendar",
+            action_target=GLib.Variant.new_string(cal.uid),
+        )
+        button.connect("clicked", lambda b: b.get_ancestor(Gtk.Popover).popdown())
+        grid.attach(button, i % 2, i // 2, 1, 1)
+    box.append(grid)
+    return box
+
+
 def can_rename(cal: Calendar) -> bool:
     return cal.backend_name in ("local", "webcal")
 
@@ -122,12 +134,12 @@ class CalendarsPage(Adw.PreferencesPage):
         for title, icon, handler in [
             (
                 _("_Import From File…"),
-                "document-open-symbolic",
+                "folder-download-symbolic",
                 lambda *_args: import_flow(backend, self, window.default_calendar(), window.import_events),
             ),
             (
                 _("_Export Events…"),
-                "document-save-symbolic",
+                "folder-upload-symbolic",
                 lambda *_args: export_flow(backend, self, toast),
             ),
             (
@@ -220,26 +232,21 @@ class CalendarsPage(Adw.PreferencesPage):
             lambda r: r.get_text().strip() and self.backend.rename_calendar(cal, r.get_text().strip()),
         )
         details.add(name)
-        color_button = Gtk.ColorDialogButton(
-            dialog=Gtk.ColorDialog(with_alpha=False, title=_("Calendar Color")),
-            rgba=_rgba(cal.color),
-            valign=Gtk.Align.CENTER,
-            tooltip_text=_("Calendar Color"),
-        )
-        color_button.connect("notify::rgba", lambda b, _p: self.backend.set_color(cal, _hex(b.get_rgba())))
-        color = Adw.ActionRow(title=_("Colo_r"), use_underline=True, activatable_widget=color_button)
-        color.add_suffix(color_button)
-        details.add(color)
         shown = Adw.SwitchRow(title=_("_Show Events"), use_underline=True, active=cal.visible)
         shown.connect("notify::active", lambda r, _p: self.backend.set_visible(cal, r.get_active()))
         details.add(shown)
         page.add(details)
+        colors = Adw.PreferencesGroup(title=_("Color"))
+        swatches = ColorRow(cal.color, lambda color: self.backend.set_color(cal, color))
+        swatches.add_css_class("color-card")
+        colors.add(swatches)
+        page.add(colors)
 
         actions = Adw.PreferencesGroup()
         actions.add(
             add_row(
                 _("_Export…"),
-                "document-save-symbolic",
+                "folder-upload-symbolic",
                 lambda: export_calendars(self.backend, self, [cal], cal.name, self._toast),
             )
         )
@@ -259,80 +266,73 @@ class CalendarsPage(Adw.PreferencesPage):
         dialog.push_subpage(subpage)
 
 
-def _entry_dialog(
-    parent: Gtk.Widget,
-    heading: str,
-    body: str,
-    fields: list[tuple[str, str]],
-    action: str,
-    on_done: Callable[[list[str]], str | None],
-) -> None:
-    """An alert dialog with entry rows; on_done returns an error message or None."""
-    rows = [Adw.EntryRow(title=title, text=text, use_underline=True) for title, text in fields]
-
-    def on_ok():
-        error = on_done([r.get_text().strip() for r in rows])
-        if error:
-            show_error(parent, error)
-
-    dialog = form_dialog(heading, body, rows, action, on_ok)
-
-    def validate(*_args):
-        dialog.set_response_enabled("ok", all(r.get_text().strip() for r in rows))
-
-    for row in rows:
-        row.connect("changed", validate)
-    validate()
-    dialog.present(parent)
-    rows[0].grab_focus()
-
-
 def show_error(parent: Gtk.Widget, message: str, heading: str | None = None) -> None:
     dialog = Adw.AlertDialog(heading=heading or _("Something Went Wrong"), body=message)
     dialog.add_response("close", _("_Close"))
     dialog.present(parent)
 
 
+def _named(row: Adw.EntryRow, dialog: FormDialog, *others: Adw.EntryRow) -> None:
+    """The dialog's action waits until every field has something in it."""
+    rows = (row, *others)
+
+    def validate(*_args):
+        dialog.set_ready(all(r.get_text().strip() for r in rows))
+
+    for r in rows:
+        r.connect("changed", validate)
+    validate()
+
+
 def new_calendar_dialog(backend: Backend, parent: Gtk.Widget) -> None:
-    def create(values):
+    name = Adw.EntryRow(title=_("_Name"), use_underline=True)
+    colors = ColorRow(next_color(backend))
+
+    def create() -> str | None:
         try:
-            backend.add_local_calendar(values[0], next_color(backend))
+            backend.add_local_calendar(name.get_text().strip(), colors.color)
         except GLib.Error as e:
             return e.message
         return None
 
-    _entry_dialog(
-        parent,
+    dialog = FormDialog(
         _("New Calendar"),
         _("The calendar is stored on this computer."),
-        [(_("_Name"), "")],
+        [name, colors],
         _("C_reate"),
         create,
     )
+    _named(name, dialog)
+    dialog.present(parent)
 
 
 def subscribe_dialog(backend: Backend, parent: Gtk.Widget) -> None:
-    def subscribe(values):
-        url, name = values
+    link = Adw.EntryRow(title=_("_Link"), use_underline=True, input_purpose=Gtk.InputPurpose.URL)
+    name = Adw.EntryRow(title=_("_Name"), use_underline=True)
+
+    def subscribe() -> str | None:
+        url = link.get_text().strip()
         if not url.startswith(("http://", "https://", "webcal://")):
+            link.grab_focus()
             return _("Calendar links start with https:// or webcal://")
         try:
-            backend.subscribe(url, name, next_color(backend))
+            backend.subscribe(url, name.get_text().strip(), next_color(backend))
         except GLib.Error as e:
             return e.message
         return None
 
-    _entry_dialog(
-        parent,
+    dialog = FormDialog(
         _("Subscribe to Calendar"),
         _(
             "Add a read-only calendar from a link, such as public holidays or a sports "
             "schedule. It’s refreshed once a day."
         ),
-        [(_("_Link"), ""), (_("_Name"), "")],
+        [link, name],
         _("_Subscribe"),
         subscribe,
     )
+    _named(link, dialog, name)
+    dialog.present(parent)
 
 
 def holidays_dialog(backend: Backend, parent: Gtk.Widget) -> None:
@@ -347,14 +347,15 @@ def holidays_dialog(backend: Backend, parent: Gtk.Widget) -> None:
     )
     row.set_selected(default_index())
 
-    def add():
+    def add() -> str | None:
         name, calendar_id, _codes = HOLIDAYS[row.get_selected()]
         try:
             backend.subscribe(feed_url(calendar_id), calendar_name(name), next_color(backend))
         except GLib.Error as e:
-            show_error(parent, e.message, _("Couldn’t Add Holidays"))
+            return e.message
+        return None
 
-    form_dialog(
+    FormDialog(
         _("Add Public Holidays"),
         _(
             "Holidays are added as a read-only calendar, using Google’s public holiday "
@@ -518,30 +519,23 @@ def _ask_import(
             return
         on_import(plan, file.get_basename())
 
-    form_dialog(heading, body, [picker], add_label, do_import, on_cancel).present(parent)
+    ask_dialog(heading, body, [picker], add_label, do_import, on_cancel).present(parent)
 
 
 def edit_calendar_dialog(backend: Backend, parent: Gtk.Widget, cal: Calendar) -> None:
     """Edit Calendar…: its name and color."""
     name = Adw.EntryRow(title=_("_Name"), text=cal.name, use_underline=True, sensitive=can_rename(cal))
-    color_button = Gtk.ColorDialogButton(
-        dialog=Gtk.ColorDialog(with_alpha=False, title=_("Calendar Color")),
-        rgba=_rgba(cal.color),
-        valign=Gtk.Align.CENTER,
-        tooltip_text=_("Calendar Color"),
-    )
-    color = Adw.ActionRow(title=_("Colo_r"), use_underline=True, activatable_widget=color_button)
-    color.add_suffix(color_button)
+    colors = ColorRow(cal.color)
 
-    def done():
-        new_name, new_color = name.get_text().strip(), _hex(color_button.get_rgba())
+    def done() -> None:
+        new_name = name.get_text().strip()
         if new_name and new_name != cal.name:
             backend.rename_calendar(cal, new_name)
-        if new_color != cal.color:
-            backend.set_color(cal, new_color)
+        if colors.color != cal.color.lower():
+            backend.set_color(cal, colors.color)
 
-    dialog = form_dialog(_("Edit Calendar"), "", [name, color], _("_Done"), done)
-    name.connect("changed", lambda r: dialog.set_response_enabled("ok", bool(r.get_text().strip())))
+    dialog = FormDialog(_("Edit Calendar"), "", [name, colors], _("_Done"), done)
+    _named(name, dialog)
     dialog.present(parent)
 
 
@@ -553,6 +547,7 @@ def confirm_remove(
     local = cal.backend_name == "local"
     dialog = Adw.AlertDialog(
         heading=_("Remove Calendar?"),
+        prefer_wide_layout=True,
         body=(
             _("“{name}” and all its events will be removed from Din. You can export them first.")
             if local
@@ -614,7 +609,7 @@ def export_flow(backend: Backend, parent: Gtk.Window, on_done: Callable[[str], N
         chosen = cals if index == 0 else [cals[index - 1]]
         export_calendars(backend, parent, chosen, _("Din Backup") if index == 0 else chosen[0].name, on_done)
 
-    form_dialog(
+    ask_dialog(
         _("Export Events?"),
         _("Events are saved as an .ics file that other calendar apps can open."),
         [picker],

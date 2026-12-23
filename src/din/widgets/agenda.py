@@ -10,11 +10,11 @@ from datetime import date, datetime, time, timedelta
 
 from gi.repository import Adw, Gdk, GLib, Gtk, Pango
 
-from .. import APP_ID
 from ..i18n import N_, _
 from ..model.dates import date_format
 from ..model.models import Occurrence, days_covered
 from .draw import fmt_time_range, uses_12h_clock
+from .emptypage import EmptyPage
 from .style import color_css_class
 from .tasks import task_row
 
@@ -74,13 +74,17 @@ class AgendaView(Gtk.ScrolledWindow):
             margin_start=24,
             margin_end=24,
         )
-        self._empty = Adw.StatusPage(
-            icon_name=f"{APP_ID}-symbolic",
-            title=_("No Upcoming Events"),
-            description=_("Nothing is planned for the next 30 days."),
-            vexpand=True,
-            css_classes=["compact"],
+        self._empty = EmptyPage(
+            "x-office-calendar-symbolic",
+            _("No Upcoming Events"),
+            _("Nothing in the next 30 days."),
+            [
+                _("Type an event the way you’d say it, such as “Lunch with Sam tomorrow 1pm”"),
+                _("Or drop an .ics file here to add its events"),
+                _("Check that your calendars are ticked in the sidebar"),
+            ],
         )
+        self._empty.set_button(_("_New Event"), host.new_event, "list-add-symbolic")
         stack = Gtk.Stack()
         stack.add_named(Adw.Clamp(child=self._box, maximum_size=908, tightening_threshold=720), "list")
         stack.add_named(self._empty, "empty")

@@ -68,7 +68,7 @@ class EventPopover(Gtk.Popover):
         on_join: Callable[[], None] | None,
         open_link: Callable[[str], None],
     ):
-        super().__init__(css_classes=["event-popover"])
+        super().__init__(css_classes=["event-popover"], has_arrow=False)
         self._open_link = open_link
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, width_request=352)
 

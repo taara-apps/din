@@ -22,7 +22,7 @@ from ..model.meetings import find_meeting
 from ..model.models import EVENT_COLORS, NO_RULE, Attendee, Event, Freq, Reply, Scope
 from ..places import OpeningHours, Place
 from ..resources import RESOURCE_BASE
-from .dialogs import add_row, form_dialog
+from .dialogs import FormDialog, add_row
 from .draw import first_weekday, fmt_time, uses_12h_clock
 from .place_search import PlaceSearch
 from .style import color_css_class
@@ -178,6 +178,17 @@ def _week_of_month(d: date) -> tuple[int, bool]:
     return n, (d + timedelta(days=7)).month != d.month
 
 
+def overlap_text(titles: list[str]) -> str:
+    """ "Overlaps with “Client call”", for the events already at a time."""
+    if len(titles) == 1:
+        return _("Overlaps with “{title}”").format(title=titles[0])
+    return ngettext(
+        "Overlaps with “{title}” and {n} more",
+        "Overlaps with “{title}” and {n} more",
+        len(titles) - 1,
+    ).format(title=titles[0], n=len(titles) - 1)
+
+
 class DateButton(Gtk.MenuButton):
     """Shows a date; opens a calendar popover to change it."""
 
@@ -188,7 +199,7 @@ class DateButton(Gtk.MenuButton):
         self._on_change = on_change
         self._calendar = Gtk.Calendar()
         self._calendar.connect("day-selected", self._on_day_selected)
-        self.set_popover(Gtk.Popover(child=self._calendar))
+        self.set_popover(Gtk.Popover(child=self._calendar, has_arrow=False))
         self._date = d
         self.set_date(d)
 
@@ -237,7 +248,7 @@ class TimeButton(Gtk.MenuButton):
         box.append(self._minutes)
         if self._12h:
             box.append(self._half)
-        self.set_popover(Gtk.Popover(child=box))
+        self.set_popover(Gtk.Popover(child=box, has_arrow=False))
         self.set_time(t)
         for spin in (self._hours, self._minutes):
             spin.connect("value-changed", self._changed)
@@ -743,15 +754,15 @@ class EventEditor(Adw.Dialog):
                 self._attendees.append(Attendee(email.get_text().strip(), name.get_text().strip()))
                 self._show_guests()
 
-        dialog = form_dialog(
+        dialog = FormDialog(
             _("Add Guest"),
             _("They’ll get an invitation from your calendar’s account."),
             [email, name],
             _("_Add"),
             add,
         )
-        dialog.set_response_enabled("ok", False)
-        email.connect("changed", lambda _e: dialog.set_response_enabled("ok", valid()))
+        dialog.set_ready(False)
+        email.connect("changed", lambda _e: dialog.set_ready(valid()))
         dialog.present(self)
         email.grab_focus()
 
@@ -833,13 +844,11 @@ class EventEditor(Adw.Dialog):
                 self._links.append(link)
                 self._add_link_row(link)
 
-        dialog = form_dialog(
+        dialog = FormDialog(
             _("Add Link"), _("Add a web page or other link to the event."), [entry], _("_Add"), add
         )
-        dialog.set_response_enabled("ok", False)
-        entry.connect(
-            "changed", lambda e: dialog.set_response_enabled("ok", normalize_link(e.get_text()) is not None)
-        )
+        dialog.set_ready(False)
+        entry.connect("changed", lambda e: dialog.set_ready(normalize_link(e.get_text()) is not None))
         dialog.present(self)
         entry.grab_focus()
 
@@ -863,16 +872,7 @@ class EventEditor(Adw.Dialog):
             if end > start:
                 titles = self._overlaps(start, end)
         if titles:
-            text = (
-                _("Overlaps with “{title}”").format(title=titles[0])
-                if len(titles) == 1
-                else ngettext(
-                    "Overlaps with “{title}” and {n} more",
-                    "Overlaps with “{title}” and {n} more",
-                    len(titles) - 1,
-                ).format(title=titles[0], n=len(titles) - 1)
-            )
-            self.overlap_row.set_title(text)
+            self.overlap_row.set_title(overlap_text(titles))
         self.overlap_row.set_visible(bool(titles))
 
     # -- behaviour --------------------------------------------------------------

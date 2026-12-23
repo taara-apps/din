@@ -24,6 +24,7 @@ from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango, PangoCairo
 from ..desktop import IN_FLATPAK, PORTAL
 from ..i18n import N_, _, ngettext, pgettext
 from ..model.dates import date_format
+from ..model.models import TaskMark
 
 # -- locale & clock ----------------------------------------------------------
 
@@ -500,6 +501,26 @@ def event_bar(
     text(cr, widget, label, left, y, right - left, h, ink, font=font, strike=declined)
 
 
+TASK_BOX = 14  # a task's check box in the views
+
+
+def task_bar(cr, widget, x, y, w, h, label: str, font: Pango.FontDescription) -> None:
+    """A task among the events: a check box (see on_task_box) and its title."""
+    pal = getattr(widget, "frame_palette", None) or widget.palette()
+    fill_rect(cr, x, y, w, h, pal.fill, RADIUS)
+    if pal.high_contrast:
+        stroke_rect(cr, x, y, w, h, pal.edge, RADIUS, 1)
+    size = min(TASK_BOX, h - 4)
+    stroke_rect(cr, x + 5, y + (h - size) / 2, size, size, pal.edge, 4, 1.5)
+    left = x + 5 + size + 6
+    text(cr, widget, label, left, y, x + w - 6 - left, h, pal.fg, font=font)
+
+
+def on_task_box(x: float, box: tuple) -> bool:
+    """Is x on the check box of a task drawn at box? (With some room around it.)"""
+    return x < box[0] + 5 + TASK_BOX + 4
+
+
 HANDLE = 8  # the size of the round handles on a selected event
 
 
@@ -595,6 +616,8 @@ def spoken_event(occ, calendar: str = "", day_format: str = "%A") -> str:
             when = _("{day}, all day").format(day=day)
     else:
         when = _("{day} {start} to {end}").format(day=day, start=fmt_time(occ.start), end=fmt_time(occ.end))
+    if isinstance(occ, TaskMark):
+        return _("{title}, task, due {day}").format(title=occ.event.title, day=day)
     parts = [occ.event.title, when]
     if calendar:
         parts.append(calendar)
