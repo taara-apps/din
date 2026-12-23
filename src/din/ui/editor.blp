@@ -208,10 +208,18 @@ template $DinEventEditor: Adw.Dialog {
               use-underline: true;
             }
 
-            Adw.SwitchRow busy_row {
-              title: _("Show as _Busy");
-              subtitle: _("Others who see your calendar see this time as taken");
+            Adw.ComboRow show_as_row {
+              title: _("S_how As");
+              subtitle: _("How others see this time");
               use-underline: true;
+
+              model: StringList {
+                strings [
+                  _("Busy"),
+                  _("Free"),
+                  _("Tentative"),
+                ]
+              };
             }
 
             Adw.SwitchRow private_row {

@@ -27,7 +27,7 @@ from .widgets.draw import fmt_time
 
 CHECK_INTERVAL_S = 20
 MAX_CATCH_UP = timedelta(days=2)  # don't replay reminders older than this
-MAX_REMINDER = timedelta(weeks=2)  # how far ahead to look for reminders
+MAX_REMINDER = timedelta(weeks=5)  # how far ahead to look for reminders
 SAVE_INTERVAL = timedelta(minutes=5)  # how often to remember the last check when nothing fired
 GNOME_ALARMS = "org.gnome.Evolution-alarm-notify"
 

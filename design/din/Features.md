@@ -1,0 +1,75 @@
+# Features in the design
+
+The design's feature list has 158 features and marks some as New: they weren't in the app when it was drawn. This is where those stand. Tick one here in the commit that builds it.
+
+## Built
+
+- [x] Tasks shown on their day
+- [x] Shift keeps the same day or the same time while dragging
+- [x] Alt resizes both ends at once
+- [x] Guide lines and live times while dragging
+- [x] Select in a box (Ctrl+drag; Shift+drag from an empty place)
+- [x] Move or resize many together, and copy them with Alt
+- [x] Align starts, same length, space evenly
+- [x] Move and resize with the arrow keys
+- [x] Esc stops a drag
+- [x] Snap to 5, 10, 15 or 30 minutes
+- [x] Move or delete a repeating event: this, following or all
+- [x] Dotted lines under words Din understood
+- [x] Search forgives typos
+- [x] Show only one calendar
+- [x] All-day events have a reminder of their own
+- [x] System, light or dark
+- [x] Compact mode
+- [x] 12 or 24-hour time
+- [x] Search in Preferences
+
+## To build, in this order
+
+Everyday things:
+
+- [ ] Drag a task onto the calendar to set time aside
+- [x] Your own reminder time
+- [x] Tentative events have their own look
+- [x] Recent searches
+- [ ] Recently Deleted, for 30 days
+- [ ] Copy My Free Times
+- [ ] Countdowns
+- [ ] Templates, also while typing
+
+Tasks:
+
+- [ ] Steps inside a task
+- [ ] Priority
+- [ ] Repeating tasks
+- [ ] Task reminders
+
+Reminders and preferences:
+
+- [ ] A switch for each kind of notification
+- [ ] Morning summary
+- [ ] Working hours for each day
+- [ ] Second calendar dates (Hijri, Hindu, Hebrew, Chinese)
+
+Data:
+
+- [ ] Daily backups, and restoring one
+- [ ] Work Offline switch
+- [ ] Sync: how often, and on mobile data
+- [ ] First start: a welcome page, bringing calendars from other apps
+
+Accounts inside Din (needs Din's own sign-in, and an app registration with Google and Microsoft):
+
+- [ ] Add accounts inside Din
+- [ ] Google and Microsoft through the browser
+- [ ] iCloud, Nextcloud, Exchange, CalDAV
+- [ ] Choose which calendars to add
+- [ ] Settings for each account
+- [ ] Sign-in problems in plain words
+
+Phone:
+
+- [ ] Tap to pick up an event, hold to add one; move and resize by touch
+- [ ] Preferences pages on a phone, compared with the design
+- [ ] Notifications on the lock screen: what they show
+- [ ] Home screen widgets (Linux phones have no common way to show these)

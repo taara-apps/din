@@ -22,6 +22,10 @@
       <summary>The calendar new events go in</summary>
       <description>Its identifier. Empty: the calendar used last.</description>
     </key>
+    <key name="recent-searches" type="as">
+      <default>[]</default>
+      <summary>What was searched for last, newest first</summary>
+    </key>
     <key name="snap-minutes" type="i">
       <range min="5" max="60"/>
       <default>15</default>

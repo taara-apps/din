@@ -158,3 +158,12 @@ def test_guest_email_check_rejects_what_does_not_belong_in_an_address():
         "mailto:sam@x.com",
     ):
         assert not EMAIL.fullmatch(bad), bad
+
+
+def test_tentative_is_written_only_when_it_changes():
+    plain = read(write(Event("Gym", datetime(2026, 11, 20, 7), datetime(2026, 11, 20, 8))))
+    assert not plain.tentative and "STATUS" not in write(plain)
+    maybe = read(write(replace(plain, tentative=True)))
+    assert maybe.tentative and "STATUS:TENTATIVE" in write(maybe)
+    sure = write(replace(maybe, tentative=False))
+    assert "STATUS:CONFIRMED" in sure and "TENTATIVE" not in sure

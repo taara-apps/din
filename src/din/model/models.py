@@ -112,6 +112,7 @@ class Event:
     geo: tuple[float, float] | None = None  # where the location is (iCalendar GEO): latitude, longitude
     place: str = ""  # the location's OpenStreetMap id ("N123", "W45"), when picked from a search
     busy: bool = True  # shown as busy to others (iCalendar TRANSP); False: free, like a reminder
+    tentative: bool = False  # may not happen (STATUS); drawn as an outline
     private: bool = False  # others who can see the calendar see only that it's busy (CLASS)
     organizer: Attendee | None = None
     attendees: list[Attendee] = field(default_factory=list)  # invited people (ATTENDEE)

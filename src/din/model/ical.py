@@ -238,6 +238,8 @@ def event_from_component(
             I.PropertyTransp.TRANSPARENT,
             I.PropertyTransp.TRANSPARENTNOCONFLICT,
         )
+    status = comp.get_first_property(I.PropertyKind.STATUS_PROPERTY)
+    ev.tentative = status is not None and status.get_status() == I.PropertyStatus.TENTATIVE
     klass = comp.get_first_property(I.PropertyKind.CLASS_PROPERTY)
     if klass is not None:
         ev.private = klass.get_class() in (I.Property_Class.PRIVATE, I.Property_Class.CONFIDENTIAL)
@@ -384,7 +386,7 @@ def _set_people(comp: I.Component, ev: Event, organizer_email: str | None) -> No
 
 
 def _set_transp_class(comp: I.Component, ev: Event, base_ev: Event | None) -> None:
-    """Busy or free, private or not: written when they differ from what's there,
+    """Busy, free or tentative, private or not: written when they differ from what's there,
     so events that never said either stay as they were."""
     if base_ev is None or base_ev.busy != ev.busy:
         remove_all(comp, I.PropertyKind.TRANSP_PROPERTY)
@@ -392,6 +394,11 @@ def _set_transp_class(comp: I.Component, ev: Event, base_ev: Event | None) -> No
             comp.add_property(
                 I.Property.new_transp(I.PropertyTransp.OPAQUE if ev.busy else I.PropertyTransp.TRANSPARENT)
             )
+    if ev.tentative != (base_ev is not None and base_ev.tentative):
+        remove_all(comp, I.PropertyKind.STATUS_PROPERTY)
+        comp.add_property(
+            I.Property.new_status(I.PropertyStatus.TENTATIVE if ev.tentative else I.PropertyStatus.CONFIRMED)
+        )
     if base_ev is None or base_ev.private != ev.private:
         remove_all(comp, I.PropertyKind.CLASS_PROPERTY)
         if ev.private or base_ev is not None:

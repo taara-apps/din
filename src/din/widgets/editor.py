@@ -15,9 +15,9 @@ from urllib.parse import unquote, urlparse
 from gi.repository import Adw, GLib, Gtk
 
 from .. import places, weather
-from ..i18n import N_, _, ngettext
+from ..i18n import N_, _, ngettext, pgettext
 from ..model import ical, repeat
-from ..model.dates import date_format
+from ..model.dates import date_format, fmt_day
 from ..model.meetings import find_meeting
 from ..model.models import EVENT_COLORS, NO_RULE, Attendee, Event, Freq, Reply, Scope
 from ..places import OpeningHours, Place
@@ -84,10 +84,15 @@ def fmt_date(d: date) -> str:
     )
 
 
-def reminder_label(minutes: int) -> str:
+def reminder_label(minutes: int, start: datetime | None = None) -> str:
+    """start: when the event begins, for one at its own time: "3 days before, 9:00 AM"."""
     for label, value in REMINDER_CHOICES:
         if value == minutes:
             return _(label)
+    if start and minutes % 1440 and (minutes > 1440 or start.time() == time()):
+        at = start - timedelta(minutes=minutes)
+        n = (start.date() - at.date()).days
+        return ngettext("{n} day before, {time}", "{n} days before, {time}", n).format(n=n, time=fmt_time(at))
     if minutes % 1440 == 0:
         n = minutes // 1440
         return ngettext("{n} day before", "{n} days before", n).format(n=n)
@@ -95,6 +100,59 @@ def reminder_label(minutes: int) -> str:
         n = minutes // 60
         return ngettext("{n} hour before", "{n} hours before", n).format(n=n)
     return ngettext("{n} minute before", "{n} minutes before", minutes).format(n=minutes)
+
+
+UNITS = [  # of a reminder's time; the longest is four weeks
+    (N_("Minutes"), 1, 24 * 60),
+    (N_("Hours"), 60, 7 * 24),
+    (N_("Days"), 1440, 28),
+    (N_("Weeks"), 7 * 1440, 4),
+]
+
+
+def reminder_minutes(start: datetime, count: int, unit: int, at: time) -> int:
+    """How long before start a reminder is: count of UNITS[unit], and for days and weeks
+    at that time of the day."""
+    minutes = count * UNITS[unit][1]
+    if minutes % 1440 or unit < 2:
+        return minutes
+    then = datetime.combine(start.date() - timedelta(minutes=minutes), at)
+    return round((start - then).total_seconds() / 60)
+
+
+def custom_reminder_dialog(start: datetime, all_day: bool, on_add: Callable[[int], None]) -> FormDialog:
+    """A reminder at a time of your own: how long before, and for days when that day."""
+    count = Adw.SpinRow.new_with_range(1, UNITS[2][2], 1)
+    count.set_title(_("How Long Before"))
+    count.set_value(3)
+    unit = Adw.ComboRow(title=_("Unit"), model=Gtk.StringList.new([_(name) for name, *_rest in UNITS]))
+    unit.set_selected(2)
+    at = Adw.ActionRow(title=pgettext("a reminder's time of day", "At"))
+    line = Gtk.Box(spacing=12, margin_start=12)
+    line.append(Gtk.Image(icon_name="alarm-symbolic", accessible_role=Gtk.AccessibleRole.PRESENTATION))
+    sentence = Gtk.Label(xalign=0, wrap=True)
+    line.append(sentence)
+
+    def minutes() -> int:
+        return reminder_minutes(start, int(count.get_value()), unit.get_selected(), clock.get_time())
+
+    def update(*_args) -> None:
+        at.set_visible(unit.get_selected() >= 2)
+        then = start - timedelta(minutes=minutes())
+        day = fmt_day(then)
+        sentence.set_label(_("{day} at {time}").format(day=day, time=fmt_time(then)))
+
+    def on_unit(*_args) -> None:
+        count.get_adjustment().set_upper(UNITS[unit.get_selected()][2])
+        update()
+
+    clock = TimeButton(time(9) if all_day else start.time(), update)
+    at.add_suffix(clock)
+    at.set_activatable_widget(clock)
+    count.connect("notify::value", update)
+    unit.connect("notify::selected", on_unit)
+    update()
+    return FormDialog(_("Reminder"), "", [count, unit, at, line], _("_Add"), lambda: on_add(minutes()))
 
 
 def link_label(uri: str) -> tuple[str, str]:
@@ -305,7 +363,7 @@ class EventEditor(Adw.Dialog):
     hours_row: Adw.ActionRow = Gtk.Template.Child()
     hours_icon: Gtk.Image = Gtk.Template.Child()
     meeting_row: Adw.ActionRow = Gtk.Template.Child()
-    busy_row: Adw.SwitchRow = Gtk.Template.Child()
+    show_as_row: Adw.ComboRow = Gtk.Template.Child()
     guests_group: Adw.PreferencesGroup = Gtk.Template.Child()
     private_row: Adw.SwitchRow = Gtk.Template.Child()
     join_button: Gtk.Button = Gtk.Template.Child()
@@ -410,7 +468,7 @@ class EventEditor(Adw.Dialog):
         self.calendar_row.connect("notify::selected", lambda *_args: self._show_guests())
         self._show_guests()
         self.notes_view.get_buffer().set_text(event.notes)
-        self.busy_row.set_active(event.busy)
+        self.show_as_row.set_selected(2 if event.tentative else 0 if event.busy else 1)
         self.private_row.set_active(event.private)
         # A video meeting link anywhere in the event: a Join button.
         self._meeting_url = ""
@@ -480,7 +538,7 @@ class EventEditor(Adw.Dialog):
             self.reminders_group,
             self.calendar_row,
             self.color_box,
-            self.busy_row,
+            self.show_as_row,
             self.private_row,
         ):
             widget.set_sensitive(False)
@@ -580,14 +638,9 @@ class EventEditor(Adw.Dialog):
         self.count_row.connect("notify::value", lambda *_args: self._update_repeat_sentence())
 
     def _add_reminder(self, minutes: int) -> None:
-        values = [v for _label, v in REMINDER_CHOICES]
-        labels = [_(label) for label, _v in REMINDER_CHOICES]
-        if minutes not in values:
-            values.append(minutes)
-            labels.append(reminder_label(minutes))
-        row = Adw.ComboRow(title=_("Reminder"), model=Gtk.StringList.new(labels))
-        row.values = values
-        row.set_selected(values.index(minutes))
+        row = Adw.ComboRow(title=_("Reminder"))
+        self._fill_reminder(row, minutes)
+        row.connect("notify::selected", lambda *_args: self._on_reminder_picked(row))
         remove = Gtk.Button(
             icon_name="window-close-symbolic",
             valign=Gtk.Align.CENTER,
@@ -601,6 +654,49 @@ class EventEditor(Adw.Dialog):
         self.reminders_group.add(row)
         self.reminders_group.add(self.add_reminder_row)
         self._reminder_rows.append(row)
+
+    def _fill_reminder(self, row: Adw.ComboRow, minutes: int) -> None:
+        """The usual times, this one if it's another, and Custom…"""
+        row.minutes, row.filling = minutes, True
+        row.values = [v for _label, v in REMINDER_CHOICES]
+        if minutes not in row.values:
+            row.values.append(minutes)
+        labels = [reminder_label(v, self._starts()) for v in row.values]
+        row.set_model(Gtk.StringList.new([*labels, _("Custom…")]))
+        row.set_selected(row.values.index(minutes))
+        row.filling = False
+
+    def _on_reminder_picked(self, row: Adw.ComboRow) -> None:
+        if row.filling:
+            return
+        if row.get_selected() < len(row.values):
+            row.minutes = row.values[row.get_selected()]
+            return
+        # Not right now: the row is still busy with its list, and replacing it crashes GTK.
+        GLib.idle_add(self._ask_reminder, row)
+
+    def _ask_reminder(self, row: Adw.ComboRow) -> None:
+        self._fill_reminder(row, row.minutes)  # as it was, unless one is chosen
+        dialog = custom_reminder_dialog(
+            self._starts(), self.all_day_row.get_active(), lambda minutes: self._fill_reminder(row, minutes)
+        )
+        dialog.present(self)
+
+    def _relabel_reminders(self) -> None:
+        """Reminders for a time of the day say which: that follows the event's start."""
+        for row in self._reminder_rows:
+            self._fill_reminder(row, row.minutes)
+
+    def _starts(self) -> datetime:
+        """When reminders count from: an all-day event starts at midnight."""
+        if self.all_day_row.get_active():
+            return datetime.combine(self._start_date.get_date(), time())
+        return self._start()
+
+    def _busy(self) -> bool:
+        """Tentative doesn't say either way: it stays as it was."""
+        chosen = self.show_as_row.get_selected()
+        return self._event.busy if chosen == 2 else chosen == 0
 
     def _remove_reminder(self, row: Adw.ComboRow) -> None:
         self._reminder_rows.remove(row)
@@ -922,6 +1018,7 @@ class EventEditor(Adw.Dialog):
         self.tz_row.set_visible(not all_day and self._other_zone)
         self.travel_row.set_visible(not all_day)
         self._on_travel_changed()
+        self._relabel_reminders()
         if toggled and not all_day:
             self._loading = True
             self._start_time.set_time(time(9))
@@ -1045,6 +1142,7 @@ class EventEditor(Adw.Dialog):
         self._set_end(self._start() + self._duration)
         self._update_monthly_choices()
         self._update_tz_hint()
+        self._relabel_reminders()
         self._validate()
 
     def _on_end_changed(self) -> None:
@@ -1165,13 +1263,14 @@ class EventEditor(Adw.Dialog):
             location=self.location_row.get_text().strip(),
             notes=notes.strip(),
             color=self._color,
-            reminders=sorted({r.values[r.get_selected()] for r in self._reminder_rows}),
+            reminders=sorted({r.minutes for r in self._reminder_rows}),
             attachments=list(self._links),
             travel_minutes=0 if all_day else self._travel_minutes(),
             geo=self._geo,
             place=self._place,
             calendar=self._calendar_choices[self.calendar_row.get_selected()].uid,
-            busy=self.busy_row.get_active(),
+            busy=self._busy(),
+            tentative=self.show_as_row.get_selected() == 2,
             private=self.private_row.get_active(),
             organizer=self._organizer,
             attendees=[replace(a) for a in self._attendees],

@@ -457,18 +457,19 @@ GHOST = 0.4  # how much is left of an event at its place while it's being dragge
 BAR = 4  # the width of the calendar's color bar in an event
 
 
-def event_chip(
-    cr, widget, x, y, w, h, color: str, selected: bool, declined: bool = False, inset: int = 6
-) -> RGB:
+def event_chip(cr, widget, x, y, w, h, color: str, selected: bool, look: str = "", inset: int = 6) -> RGB:
     """An event: a neutral fill with a bar in the calendar's color, inset from the edge.
     Text goes on it in the ink color, never in the calendar's color. Selected, it takes
-    the accent color. An invitation you declined is an outline instead of a fill.
+    the accent color. look: "maybe" (it may not happen) is a dashed outline instead of a
+    fill, "free" (it takes none of your time) and "declined" are solid ones.
     Returns the color for the text, which starts at chip_text_x()."""
     pal = getattr(widget, "frame_palette", None) or widget.palette()  # this frame's colors
     ink = pal.accent_fg if selected else pal.fg
-    fill = pal.accent_bg if selected else pal.view if declined else pal.fill
+    fill = pal.accent_bg if selected else pal.view if look else pal.fill
     fill_rect(cr, x, y, w, h, fill, RADIUS)
-    if declined or pal.high_contrast:
+    if look == "maybe":
+        dashed_rect(cr, x + 0.5, y + 0.5, w - 1, h - 1, pal.edge)
+    elif look or pal.high_contrast:
         stroke_rect(cr, x, y, w, h, pal.edge, RADIUS, 1)
     bar_h = max(4, h - 8)
     bar_y = y + (h - bar_h) / 2
@@ -498,13 +499,14 @@ def event_bar(
     lead: str = "",
     lead_font: Pango.FontDescription | None = None,
     warning: bool = False,
-    declined: bool = False,
+    look: str = "",
     inset: int = 6,
 ):
     """An event chip with its label on one line.
     lead: a quieter text before the label (its time, in the month view).
     warning: a badge at the end (its place is closed then, say)."""
-    ink = event_chip(cr, widget, x, y, w, h, color, selected, declined, inset)
+    ink = event_chip(cr, widget, x, y, w, h, color, selected, look, inset)
+    declined = look == "declined"
     badge = warning_badge(cr, widget, x + w - 4, y, h, ink) if warning else 0
     left, right = chip_text_x(x, inset), x + w - 6 - badge
     if lead:

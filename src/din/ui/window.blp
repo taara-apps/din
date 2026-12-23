@@ -636,6 +636,46 @@ template $DinWindow: Adw.ApplicationWindow {
               }
 
               StackPage {
+                name: "recent";
+
+                child: ScrolledWindow {
+                  hscrollbar-policy: never;
+
+                  child: Adw.Clamp {
+                    maximum-size: 664;
+
+                    child: Box {
+                      orientation: vertical;
+                      spacing: 8;
+                      margin-top: 12;
+                      margin-bottom: 24;
+                      margin-start: 12;
+                      margin-end: 12;
+
+                      Label {
+                        label: _("Recent Searches");
+                        xalign: 0;
+                        margin-start: 4;
+
+                        styles [
+                          "strong",
+                        ]
+                      }
+
+                      ListBox recent_searches {
+                        selection-mode: none;
+                        valign: start;
+
+                        styles [
+                          "boxed-list",
+                        ]
+                      }
+                    };
+                  };
+                };
+              }
+
+              StackPage {
                 name: "empty";
 
                 child: Adw.Bin no_results {};
