@@ -109,6 +109,12 @@ def test_a_bad_event_doesnt_hide_the_others(tmp_path):
     backend.create(cal.uid, Event("New", datetime(2026, 9, 25, 12), datetime(2026, 9, 25, 13)))
     pump(backend, lambda: occs(backend, cal, "New"))
     assert "SUMMARY:Bad" in path.read_text()
+    # Nor is it lost where Din copies events: exporting, and importing that again.
+    text = backend.export_text([cal])
+    assert all(f"SUMMARY:{title}" in text for title in ("Bad", "Endless", "Good", "New"))
+    plan = backend.plan_import(cal.uid, text)
+    assert plan.replaced == 4
+    assert any("SUMMARY:Bad" in t for _cal, _uid, texts in plan.snapshots for t in texts)
 
 
 def test_a_bug_while_writing_is_still_reported(backend):

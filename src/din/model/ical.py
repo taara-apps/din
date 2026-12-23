@@ -717,6 +717,10 @@ def too_many(comp: I.Component, start: datetime, end: datetime) -> bool:
                 if "=" in part
             )
             seconds = SECONDS.get(rule.get("FREQ", ""), 86400)
+            if "BYMONTH" in rule:  # a yearly rule with these can be every month…
+                seconds = min(seconds, SECONDS["MONTHLY"])
+            if any(part in rule for part in ("BYDAY", "BYMONTHDAY", "BYYEARDAY", "BYWEEKNO")):
+                seconds = min(seconds, 86400)  # … or every day
             per = 1.0  # several times in each: BYHOUR=9,12 in a daily rule
             kept = 1.0  # or only some of them: BYHOUR=9,12 in an hourly rule
             for part, unit, of in (("BYHOUR", 3600, 24), ("BYMINUTE", 60, 60), ("BYSECOND", 1, 60)):
@@ -726,6 +730,8 @@ def too_many(comp: I.Component, start: datetime, end: datetime) -> bool:
                         per *= listed
                     else:
                         kept *= min(1.0, listed / of)
+            if "BYDAY" in rule:
+                kept *= min(1.0, (rule["BYDAY"].count(",") + 1) / 7)
             interval = rule.get("INTERVAL", "1")
             step = seconds * (max(1, int(interval)) if interval.isdecimal() else 1) / per
             last = end
@@ -813,6 +819,16 @@ def expand(
     return out
 
 
+def instances(
+    comp: I.Component, start: datetime, end: datetime, resolve: Resolver
+) -> list[tuple[datetime, datetime, I.Time, int]]:
+    """Like expand, but quick for a series that began long ago."""
+    series = fast_forward(comp, start, resolve)
+    if series is not comp and too_many(series, start, end):
+        series = first_only(comp)  # comp's own first instance, not one it was moved to
+    return expand(series, start, end, resolve)
+
+
 def calendar_text(components: list[I.Component], zones: list[I.Timezone]) -> str:
     """A complete VCALENDAR (for export)."""
     cal = I.Component.new_vcalendar()
@@ -838,7 +854,9 @@ def unique_uids(root: I.Component) -> None:
     for kind in (I.ComponentKind.VEVENT_COMPONENT, I.ComponentKind.VTODO_COMPONENT):
         for n, comp in enumerate(children(root, kind)):
             uid = comp.get_uid()
-            if uid and (uid not in seen or not comp.get_recurrenceid().is_null_time()):
+            if uid and not comp.get_recurrenceid().is_null_time():
+                continue  # part of a series, which may come before or after it
+            if uid and uid not in seen:
                 seen.add(uid)
                 continue
             uid = str(uuid.uuid5(uuid.NAMESPACE_OID, f"{n}\n{comp.as_ical_string()}"))

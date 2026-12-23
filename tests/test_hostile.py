@@ -8,21 +8,28 @@ import http.server
 import json
 import os
 import random
+import re
 import stat
 import threading
 import time
 from datetime import datetime
+from types import SimpleNamespace
+from xml.etree import ElementTree
 
 import gi
 import pytest
 
 gi.require_version("ECal", "2.0")
-from gi.repository import ECal, GLib
+gi.require_version("Gdk", "4.0")
+from gi.repository import ECal, GLib, Pango
 
-from din import online, places
+from din import online, places, weather
 from din.model import ical
 from din.model.history import History
 from din.model.localstore import LocalStore, atomic_write
+from din.search_provider import SearchProvider
+from din.widgets import style
+from din.widgets.eventpopover import linkify
 
 YEAR = (datetime(2026, 1, 1), datetime(2027, 1, 1))
 
@@ -35,8 +42,7 @@ def calendar(*lines: str, uid: str = "u") -> str:
 
 def instances(*lines: str) -> list:
     comp = ical.parse_calendar(calendar(*lines))[0][0]
-    series = ical.fast_forward(comp, YEAR[0], ical.builtin_zone)
-    return ical.expand(series, *YEAR, ical.builtin_zone)
+    return ical.instances(comp, *YEAR, ical.builtin_zone)
 
 
 @pytest.mark.parametrize(
@@ -48,6 +54,10 @@ def instances(*lines: str) -> list:
         "RRULE:FREQ=DAILY;COUNT=999999999;BYHOUR={h};BYMINUTE={m};BYSECOND={m}",
         "RRULE:FREQ=DAILY\r\nEXRULE:FREQ=SECONDLY",
         "RRULE:FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=30",
+        "RRULE:FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR,SA,SU;BYHOUR={h};BYMINUTE={m}",
+        "RRULE:FREQ=YEARLY;BYDAY=MO,TU,WE,TH,FR,SA,SU;BYHOUR={h};BYMINUTE={m}",
+        "RRULE:FREQ=YEARLY;BYMONTH=1,2,3,4,5,6,7,8,9,10,11,12;BYHOUR={h};BYMINUTE={m};BYSECOND={m}",
+        "RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR={h};BYMINUTE={m}",
     ],
 )
 @pytest.mark.parametrize("start", ["19700101T000000", "20260101T000000"])
@@ -66,6 +76,17 @@ def test_busy_but_real_rules_still_work():
     assert len(instances("DTSTART:20200101T000000", "RRULE:FREQ=MINUTELY;INTERVAL=30;BYHOUR=9,10")) == 4 * 365
     day = instances("DTSTART:20260924T000000", "RRULE:FREQ=MINUTELY;UNTIL=20260925T000000")
     assert len(day) == 1441
+
+
+def test_a_refused_rule_shows_no_made_up_events():
+    """Only the real first one: here in 1970, not one just before the year asked for."""
+    assert instances("DTSTART:19700101T000000", "DURATION:P3D", "RRULE:FREQ=SECONDLY") == []
+    assert instances("DTSTART:20200101T000000", "DURATION:P3D", "RRULE:FREQ=MINUTELY") == []
+
+
+def test_weekday_rules_with_many_times_still_work():
+    rule = "RRULE:FREQ=WEEKLY;BYDAY=MO;BYHOUR=9,10,11,12,13,14,15,16;BYMINUTE=0,10,20,30,40,50"
+    assert len(instances("DTSTART:20260105T090000", rule)) == 52 * 48
 
 
 @pytest.mark.parametrize("text", ["", "x", "BEGIN:VCALENDAR", "BEGIN:A\r\n" * 5000, "\0" * 50])
@@ -88,6 +109,98 @@ def test_events_sharing_a_uid_are_told_apart():
     uids = [c.get_uid() for c in ical.parse_calendar(text)[0]]
     assert uids[0] == uids[3] == "u" and len(set(uids)) == 3 and all(uids)
     assert uids == [c.get_uid() for c in ical.parse_calendar(text)[0]]  # the same each time
+
+
+def test_an_edited_occurrence_before_its_series_stays_part_of_it(tmp_path):
+    """Files may have them in any order, and saving must not split them."""
+    event = "BEGIN:VEVENT\r\nUID:u\r\nDTSTART:20260105T090000\r\n{}\r\nEND:VEVENT\r\n"
+    text = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\n" + event.format("RECURRENCE-ID:20260112T090000")
+    text += event.format("RRULE:FREQ=WEEKLY") + "END:VCALENDAR\r\n"
+    assert [c.get_uid() for c in ical.parse_calendar(text)[0]] == ["u", "u"]
+    store = LocalStore(tmp_path)
+    path = store.create("a", "A", "#000000")
+    path.write_text(text)
+    other = ical.parse_calendar(calendar("DTSTART:20260101", uid="other"))[0][0]
+    store.open(path).create_object_sync(other, 0, None)
+    assert sorted(c.get_uid() for c in store.open(path).file.items()) == ["other", "u", "u"]
+
+
+@pytest.mark.parametrize(
+    "color", ["red", "000;} * { opacity: 0; } x {", "#zzzzzz", "", "x" * 9999, "rgb(1,2,3)"]
+)
+def test_an_events_color_cant_carry_css(color):
+    name = style.color_css_class(color)
+    assert re.fullmatch(r"event-color-[0-9a-f]{6}", name)
+    assert all(re.fullmatch(r"[0-9a-f]{6}", c) for c in style._colors)
+
+
+def test_links_in_notes_are_always_valid_markup():
+    pick = random.Random(3)
+    parts = [
+        "https://a.b/",
+        "<b>",
+        "&amp;",
+        "'",
+        '"',
+        "javascript:x",
+        " ",
+        "\n",
+        "é",
+        "\u202e",
+        "me@x.org",
+        ">",
+        "%",
+    ]
+    for _ in range(3000):
+        text = "".join(pick.choices(parts, k=pick.randint(1, 12)))
+        for address in (False, True):
+            markup = linkify(text, address)
+            ok, _attrs, shown, _accel = Pango.parse_markup(re.sub(r"</?a\b[^>]*>", "", markup), -1, "\0")
+            assert ok and shown == text
+            ElementTree.fromstring(f"<x>{markup}</x>")  # each quote and tag closed
+
+
+def _junk(pick: random.Random, depth: int = 0):
+    """Any JSON at all."""
+    kinds = [None, True, -1, 1e308, 10**30, "", "2026-13-45", "Mo-Su 25:99-", "é" * 50]
+    if depth < 3 and pick.random() < 0.5:
+        keys = [
+            "properties",
+            "geometry",
+            "coordinates",
+            "extratags",
+            "hourly",
+            "time",
+            "current",
+            "daily",
+            "name",
+        ]
+        if pick.random() < 0.5:
+            return {pick.choice(keys): _junk(pick, depth + 1) for _ in range(3)}
+        return [_junk(pick, depth + 1) for _ in range(pick.randint(0, 3))]
+    return pick.choice(kinds)
+
+
+def test_junk_from_the_web_services_is_no_answer(monkeypatch):
+    pick, now = random.Random(4), {}
+    monkeypatch.setattr(online, "get_json", lambda _url, _params, done, *_rest: done(now["data"]))
+    for n in range(3000):
+        now["data"] = pick.choice([_junk(pick), [_junk(pick)], {"features": [_junk(pick)]}])
+        for ask in (
+            lambda done: places.search("x", None, done),
+            lambda done, n=n: weather.forecast(n % 180, n / 100, done),
+        ):
+            answers = []
+            ask(answers.append)
+            assert len(answers) == 1
+
+
+def test_opening_hours_junk():
+    pick = random.Random(5)
+    parts = ["Mo", "-", "Fr", " ", "09:00", "25:99", ";", ",", "off", "24/7", "PH", "+", "99999999999", "é"]
+    for _ in range(5000):
+        hours = places.OpeningHours.parse("".join(pick.choices(parts, k=pick.randint(0, 9))))
+        assert hours is None or isinstance(hours, places.OpeningHours)
 
 
 @pytest.mark.parametrize("name", ["", "../../evil", "/etc/x", ".hidden", "a/b", "a\0b"])
@@ -211,8 +324,7 @@ def test_random_damage_never_crashes_or_hangs():
             try:
                 ev = ical.event_from_component(comp, ical.builtin_zone)
                 assert ev.end >= ev.start, text
-                series = ical.fast_forward(comp, YEAR[0], ical.builtin_zone)
-                ical.expand(series, *YEAR, ical.builtin_zone)
+                ical.instances(comp, *YEAR, ical.builtin_zone)
             except (ValueError, OverflowError, OSError):
                 pass  # the backend skips such an event (see eds._report_bad)
         slowest = max(slowest, time.monotonic() - before)
@@ -259,3 +371,27 @@ def test_web_answers(path, want):
     server.shutdown()
     server.server_close()
     assert answers == [want]
+
+
+@pytest.mark.parametrize(
+    "method, args", [("GetInitialResultSet", (["a"],)), ("ActivateResult", ("x", [], 0))]
+)
+def test_the_shells_search_always_gets_an_answer(method, args):
+    """Even if Din has a bug: the Shell would wait for it."""
+
+    class Broken:
+        busy = False
+
+        def __getattr__(self, _name):
+            raise RuntimeError("a bug")
+
+    app = Broken()
+    app.backend = app
+    answers = []
+    call = SimpleNamespace(
+        return_value=lambda value: answers.append(value),
+        return_dbus_error=lambda *error: answers.append(error),
+    )
+    types = {"GetInitialResultSet": "(as)", "ActivateResult": "(sasu)"}
+    SearchProvider(app)._on_call(None, "", "", "", method, GLib.Variant(types[method], args), call)
+    assert len(answers) == 1
