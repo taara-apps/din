@@ -512,3 +512,35 @@ def test_din_calendars_are_shared_with_gnome(tmp_path):
     shared.set_sharing(False)
     pump(shared, lambda: shared.registry.ref_source(uid) is None)
     assert not shared.shared(cal)
+
+
+def test_several_changes_write_each_file_once(backend, monkeypatch):
+    """Moving and deleting events save a calendar file once, and all or nothing."""
+    old, new = (new_calendar(backend, "file", name, "#3584e4") for name in ("Batch old", "Batch new"))
+    at = datetime(2026, 9, 24, 12)
+    for i in range(3):
+        backend.create(old.uid, Event(f"E{i}", at, at + timedelta(hours=1)))
+    pump(backend, lambda: len(occs(backend, old)) == 3)
+    saved = []
+    save = type(old.client.file).save
+    monkeypatch.setattr(type(old.client.file), "save", lambda f: (saved.append(f.id), save(f)))
+
+    first, *rest = occs(backend, old)
+    moved = first.event.clone()
+    moved.calendar, moved.uid, moved.raw = new.uid, first.event.uid, first.event.raw
+    backend.save(first, moved, Scope.ALL)
+    assert saved == [new.uid, old.uid]  # in its new place before it leaves the old one
+    pump(backend, lambda: len(occs(backend, new)) == 1 and len(occs(backend, old)) == 2)
+
+    saved.clear()
+    ops = [backend.plan_remove(o, Scope.ALL) for o in rest]
+    before = old.path.read_bytes()
+    with pytest.raises(RuntimeError), backend.batch([old.uid]):
+        ops[0]()
+        raise RuntimeError("the second one fails")
+    assert not saved and old.path.read_bytes() == before
+    with backend.batch([old.uid]):
+        for op in ops:
+            op()
+    assert saved == [old.uid]
+    pump(backend, lambda: not occs(backend, old))

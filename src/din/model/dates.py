@@ -13,8 +13,9 @@ Names of days and months always come from LC_TIME through strftime. No GTK here.
 from __future__ import annotations
 
 import locale
+from datetime import date
 
-from ..i18n import _
+from ..i18n import N_, _
 
 # The US English pattern → the same with the day before the month.
 DAY_FIRST = {
@@ -46,3 +47,8 @@ def date_format(pattern: str) -> str:
     if translated != pattern or month_first():
         return translated
     return DAY_FIRST.get(pattern, pattern)
+
+
+def fmt_day(d: date) -> str:
+    """ "Tuesday, November 10", in the region's order."""
+    return d.strftime(date_format(N_("%A, %B %-d")))

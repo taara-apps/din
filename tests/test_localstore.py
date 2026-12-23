@@ -446,3 +446,35 @@ def test_a_change_by_another_program_keeps_the_version_din_knew(store):
     client.sync_from_disk()
     assert sorted(c.get_summary() for c in comps(client)) == ["From GNOME", "S"]
     assert (store.backups / client.file.path.name).read_text() == known
+
+
+def test_finding_events_by_uid_matches_the_file(store):
+    """The index by UID stays the same as the file through every kind of change."""
+    client = new_client(store)
+
+    def check():
+        in_file = sorted((c.get_uid(), c.as_ical_string()) for c in client.file.items())
+        indexed = sorted((uid, c.as_ical_string()) for uid, group in client._by_uid.items() for c in group)
+        assert indexed == in_file and all(client._by_uid.values())
+
+    _ok, uid = client.create_object_sync(weekly())
+    _ok, other = client.create_object_sync(weekly())
+    check()
+    client.modify_object_sync(edited_occurrence(client, uid, 1, ECal.ObjModType.THIS, "One"), THIS)
+    check()
+    client.modify_object_sync(edited_occurrence(client, uid, 1, ECal.ObjModType.THIS, "Again"), THIS)
+    check()
+    client.modify_object_sync(edited_occurrence(client, uid, 3, FUTURE, "Later"), FUTURE)
+    check()
+    assert len(client._by_uid) == 3  # the series was split
+    client.modify_object_sync(comps(client, other)[0], ECal.ObjModType.ALL)
+    client.remove_object_sync(uid, None, ECal.ObjModType.ALL)
+    check()
+    with pytest.raises(GLib.Error), client.batch():
+        client.create_object_sync(weekly())
+        client.remove_object_sync("missing", None, ECal.ObjModType.ALL)
+    check()
+    path = client.file.path
+    path.write_text(path.read_text().replace("SUMMARY:S", "SUMMARY:Changed elsewhere"))
+    client.sync_from_disk()
+    check()

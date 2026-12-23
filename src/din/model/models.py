@@ -72,6 +72,18 @@ class Attendee:
         return bool(email) and self.email.casefold() == email.casefold()
 
 
+# The fields of an event's repeat rule, as they are when it doesn't repeat.
+NO_RULE = {
+    "freq": Freq.NONE,
+    "interval": 1,
+    "byday": (),
+    "bymonthday": None,
+    "count": None,
+    "until": None,
+    "rrule_extra": "",
+}
+
+
 @dataclass
 class Event:
     title: str
@@ -89,7 +101,6 @@ class Event:
     count: int | None = None
     until: date | None = None
     rrule_extra: str = ""  # RRULE parts we don't edit, kept verbatim
-    exdates: set[date] = field(default_factory=set)  # only used when importing old data
     reminders: list[int] = field(default_factory=list)  # minutes before start
     url: str = ""  # the event's web page (iCalendar URL)
     travel_minutes: int = 0  # time to get there, shown before the event (X-APPLE-TRAVEL-DURATION)
@@ -118,9 +129,22 @@ class Event:
     def is_recurring(self) -> bool:
         return self.freq != Freq.NONE
 
+    @property
+    def repeats(self) -> bool:
+        """It has a repeat rule, even one Din can't edit (is_recurring: one it can)."""
+        return self.is_recurring or bool(self.rrule_extra)
+
+    def rule(self) -> dict:
+        """The repeat rule: every field that makes it up, to compare or copy."""
+        return {name: getattr(self, name) for name in NO_RULE} | {"byday": sorted(self.byday)}
+
+    def set_rule(self, rule: dict) -> Event:
+        for name, value in rule.items():
+            setattr(self, name, list(value) if name == "byday" else value)
+        return self
+
     def clone(self, **changes) -> Event:
         """A detached copy that can be saved as a new event."""
-        changes.setdefault("exdates", set(self.exdates))
         changes.setdefault("byday", list(self.byday))
         changes.setdefault("reminders", list(self.reminders))
         changes.setdefault("attachments", list(self.attachments))
@@ -153,23 +177,7 @@ class Event:
         return me.reply if me is not None and not self.organized_by(email) else None
 
     def same_rule(self, other: Event) -> bool:
-        return (
-            self.freq,
-            self.interval,
-            sorted(self.byday),
-            self.bymonthday,
-            self.count,
-            self.until,
-            self.rrule_extra,
-        ) == (
-            other.freq,
-            other.interval,
-            sorted(other.byday),
-            other.bymonthday,
-            other.count,
-            other.until,
-            other.rrule_extra,
-        )
+        return self.rule() == other.rule()
 
 
 @dataclass
