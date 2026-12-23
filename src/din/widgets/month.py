@@ -389,6 +389,9 @@ class MonthView(Canvas):
             start = datetime.combine(payload, time(9))
             self.host.create_event(start, None, False)
 
+    def day_at(self, x, y) -> date | None:
+        return self._hits.find(x, y, "day")[1]
+
     def on_drag_begin(self, x, y):
         kind, payload, _box = self._hits.find(x, y)
         self._move = None

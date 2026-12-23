@@ -23,6 +23,7 @@ from .model.history import History
 from .model.meetings import find_meeting
 from .model.models import (
     NO_RULE,
+    TASK_COLOR,
     Event,
     Freq,
     Occurrence,
@@ -62,6 +63,7 @@ from .widgets.draw import (
 from .widgets.editor import CalendarChoice, EventEditor, ask_scope, open_uri, overlap_text, reminder_label
 from .widgets.emptypage import EmptyPage
 from .widgets.eventpopover import EventDetails, EventPopover
+from .widgets.freetimes import free_times_dialog
 from .widgets.gotodate import go_to_date_dialog
 from .widgets.minicalendar import MiniCalendar
 from .widgets.month import MonthView
@@ -487,6 +489,7 @@ class Window(Adw.ApplicationWindow):
             "undo": self.undo,
             "redo": self.redo,
             "print": self.print_checklist,
+            "free-times": self.show_free_times,
             "close": self.close,
             "refresh": self.refresh_calendars,
             "show-all-calendars": lambda: self._show_calendars(lambda _cal: True),
@@ -648,6 +651,26 @@ class Window(Adw.ApplicationWindow):
     def show_jump(self) -> None:
         """Ctrl+G: a date, typed the way you'd say it or picked."""
         go_to_date_dialog(self.current, self._jump).present(self)
+
+    def show_free_times(self) -> None:
+        """When you're free on the next days, as text for a message."""
+
+        def busy(start: datetime, end: datetime) -> list[tuple[datetime, datetime]]:
+            occs = self.backend.occurrences(start, end)
+            return [
+                (o.start - timedelta(minutes=o.event.travel_minutes), o.end)
+                for o in occs
+                if not o.event.all_day and self.takes_time(o.event)
+            ]
+
+        def copy(text: str) -> None:
+            self.get_clipboard().set(text)
+            self.toast(_("Free times copied"))
+
+        opens, closes = self.config["work-start"], max(self.config["work-end"], self.config["work-start"])
+        # Midnight is no time of the same day: a day that ends then ends a minute before.
+        last = time(closes) if closes < 24 else time(23, 59)
+        free_times_dialog(busy, time(opens), last, copy).present(self)
 
     def _jump(self, day: date) -> None:
         self.go_to(day)
@@ -2353,7 +2376,62 @@ class Window(Adw.ApplicationWindow):
             lists=lists,
             on_save=save,
             on_delete=None if task.readonly else lambda: self.delete_task(task),
+            on_set_aside=None if task.done else self._ask_set_aside,
         ).present(self)
+
+    def task_event(self, task: Task, start: datetime, end: datetime, all_day: bool = False) -> Occurrence:
+        """A task as an event, while it's dragged over a view or time is set aside for it."""
+        calendar = self.default_calendar()
+        ev = Event(
+            title=task.title,
+            start=start,
+            end=end,
+            all_day=all_day,
+            calendar=calendar,
+            reminders=self._default_reminders(all_day),
+        )
+        cal = self.backend.calendar(calendar)
+        return Occurrence(ev, start, end, color=TASK_COLOR if all_day or cal is None else cal.color)
+
+    def set_aside(self, task: Task, start: datetime, end: datetime) -> None:
+        """An event of its own with the task's name. The task stays as it is."""
+        occ = self.task_event(task, start, end)
+        if occ.event.calendar is None:
+            self.toast(_("There’s no calendar you can add events to"))
+            return
+        done = _("Time set aside for “{title}”").format(title=task.title)
+        shown = Occurrence(replace(occ.event, readonly=True), start, end, color=occ.color)
+        label = _("Set time aside for “{title}”").format(title=task.title)
+        self._add([occ.event], label, self._drop([(None, shown)]), done)
+
+    def _ask_set_aside(self, task: Task) -> None:
+        """From the task's dialog: the event editor, on its day at the next full hour."""
+        if self.default_calendar() is None:
+            self.toast(_("There’s no calendar you can add events to"))
+            return
+        soon = datetime.now().replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
+        start = soon
+        if isinstance(task.due, datetime) and task.due > soon:
+            start = task.due
+        elif task.due_date and task.due_date > soon.date():
+            start = datetime.combine(task.due_date, time(9))
+        self._edit_new(self.task_event(task, start, start + self._default_duration()).event)
+
+    def move_task(self, task: Task, day: date) -> None:
+        """Due on another day, at the same time if it has one."""
+        if task.due_date == day:
+            return
+        timed = isinstance(task.due, datetime)
+        due = datetime.combine(day, task.due.time()) if timed else day
+        snapshot = self.backend.snapshot(task.list, task.uid)
+        done = _("“{title}” is due {day}").format(title=task.title, day=fmt_day(day))
+        self._write(
+            [self.backend.plan_save_task(replace(task, due=due))],
+            _("Move “{title}”").format(title=task.title),
+            [snapshot],
+            lambda _r: self.toast(done, undo=True),
+            failure=_("Couldn’t save “{title}”").format(title=task.title),
+        )
 
     def delete_task(self, task: Task) -> None:
         snapshot = self.backend.snapshot(task.list, task.uid)

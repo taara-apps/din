@@ -300,6 +300,17 @@ row.lifted > * { opacity: 0.35; }
   border-radius: 16px;
   box-shadow: var(--taara-shadow-2);
 }
+/* A task being dragged onto the calendar, until it's over it (taskdrag.py). */
+.task-card {
+  padding: 8px 14px 8px 10px;
+  margin: 8px;
+  background-color: var(--popover-bg-color);
+  color: var(--popover-fg-color);
+  border-radius: 12px;
+  box-shadow: var(--taara-shadow-2);
+}
+/* The view shows where it would go, so GTK's outline around the whole view isn't needed. */
+.calendar-canvas:drop(active) { box-shadow: none; outline: none; }
 .drop-line > .line { min-height: 2px; background-color: var(--accent-bg-color); }
 .drop-line > .start {
   min-width: 8px;

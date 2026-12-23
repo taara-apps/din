@@ -694,6 +694,12 @@ class _Header(Canvas):
         if not self._move:
             self.set_cursor_from_name("ew-resize" if self._edge(x, y) else None)
 
+    def day_at(self, x, y) -> date | None:
+        return self._day_at(x)
+
+    def day_anchor(self, x, day):
+        return self.view.col_at(x, self.get_width())
+
     def on_drag_begin(self, x, y):
         occ, edge = self.occurrence_at(x, y), self._edge(x, y)
         self._move = None
@@ -967,11 +973,11 @@ class _Grid(Canvas):
     def _draw_badge(self, cr, pal, landing: Occurrence, w, m: Metrics, count: int, font) -> None:
         """When it would be, above it: "Copy · Fri · 4:00 – 5:00 PM · 2 events"."""
         drag = self.view.drag
-        parts = [_("Copy")] if drag and drag.copy else []
+        parts = [_("Copy")] if drag and drag.copy and not drag.new else []
         if self.view.days > 1:
             parts.append(landing.start.strftime("%a"))
         parts.append(fmt_time_range(landing.start, landing.end))
-        if self._create or drag.mode != "move":
+        if self._create or drag.new or drag.mode != "move":
             parts.append(fmt_length(landing.end - landing.start))
         if count > 1:
             parts.append(ngettext("{n} event", "{n} events", count).format(n=count))
@@ -1119,6 +1125,11 @@ class _Grid(Canvas):
             return
         occ, edge = self._hit(x, y)
         self.set_cursor_from_name("ns-resize" if edge and not occ.event.readonly else None)
+
+    def task_drag(self, task, x, y) -> DragState | None:
+        slot = self._slot_at(max(x, self.view.metrics().gutter), y)
+        occ = self.host.task_event(task, slot, slot + self.host._default_duration())
+        return DragState(occ, slot, group=[occ], active=True, copy=True, new=True)
 
     def on_drag_begin(self, x, y):
         self._move = self._create = None

@@ -140,9 +140,13 @@ Events with a location get the forecast for when they start. When the location i
 
 These need the internet: address suggestions and opening hours come from OpenStreetMap (Photon and Nominatim), forecasts from Open-Meteo. The locations you type are sent to them. Turn off **Look up places and weather online** to keep everything on your computer. A place picked from the suggestions is saved with the event (as the standard iCalendar `GEO` property), so the lookup doesn't have to guess. Places © OpenStreetMap contributors; weather data by Open-Meteo.com.
 
+## Free times
+
+**Copy My Free Times…**, in the main menu, writes down when you're free on the next days, between the times you choose and in any time zone, for you to paste in a message. Nothing is shared or sent.
+
 ## Tasks
 
-The sidebar lists your tasks with a check box each, from the same task lists GNOME’s task apps and Nextcloud or Google Tasks use. Type in **New task** and press `Enter` to add one; it understands due dates too (“Buy milk tomorrow”, “Call Sam 5pm”), and shows what it understood, and which list it goes in, as you type. `Esc`, or clicking anywhere else, leaves the field and forgets the text. The **⋮** button beside it opens the full task form, filled in from what you typed, to pick the list, add notes or set the due date exactly. Click a task to change its due date, list or notes. Tasks due on a day also appear in the Agenda view next to that day’s events.
+The sidebar lists your tasks with a check box each, from the same task lists GNOME’s task apps and Nextcloud or Google Tasks use. Type in **New task** and press `Enter` to add one; it understands due dates too (“Buy milk tomorrow”, “Call Sam 5pm”), and shows what it understood, and which list it goes in, as you type. `Esc`, or clicking anywhere else, leaves the field and forgets the text. The **⋮** button beside it opens the full task form, filled in from what you typed, to pick the list, add notes or set the due date exactly. Click a task to change its due date, list or notes. **Drag a task onto the hours** of the day or week view to set time aside for it: an event with its name, while the task stays (or press **Set Time Aside…** in the task). Drag it to another day, in the month view or among the all-day events, to make it due then. Tasks due on a day also appear in the Agenda view next to that day’s events.
 
 ## World clocks
 

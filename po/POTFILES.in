@@ -42,6 +42,7 @@ src/din/widgets/print_dialog.py
 src/din/widgets/reorder.py
 src/din/widgets/selectionbar.py
 src/din/widgets/style.py
+src/din/widgets/taskdrag.py
 src/din/widgets/tasks.py
 src/din/widgets/timegrid.py
 src/din/widgets/updates.py
@@ -58,4 +59,5 @@ data/io.github.taara_apps.Din.desktop.in
 data/io.github.taara_apps.Din.metainfo.xml.in
 src/din/widgets/colorrow.py
 src/din/widgets/emptypage.py
+src/din/widgets/freetimes.py
 src/din/widgets/gotodate.py
