@@ -10,6 +10,7 @@ parts) are preserved: edits start from a clone of the original component.
 from __future__ import annotations
 
 import os
+import re
 import time as clock
 import uuid
 from collections.abc import Callable
@@ -23,6 +24,12 @@ from gi.repository import ECal, GLib
 from gi.repository import ICalGLib as I
 
 from .models import WEEKDAY_CODES, Attendee, Event, Freq, Reply, Task
+
+# Repeat rules can be written to take forever ("every second since 1970"), and files
+# come from anyone. No real calendar needs more than this:
+MAX_STEPS = 600_000  # instances stepped through (hourly since 1970)
+MAX_INSTANCES = 40_000  # instances returned at once (every 15 minutes for a year)
+MAX_LINE = 4_000_000  # libical takes much longer the longer a line is
 
 Resolver = Callable[[str], "I.Timezone | None"]
 
@@ -170,7 +177,7 @@ def time_key(t: I.Time) -> int:
 
 
 def _parse_rrule(value: str) -> dict[str, str]:
-    return dict(part.split("=", 1) for part in value.split(";") if "=" in part)
+    return dict(part.split("=", 1) for part in (value or "").split(";") if "=" in part)
 
 
 def _parse_byday(value: str) -> list[tuple[int, int]]:
@@ -655,7 +662,10 @@ def fast_forward(comp: I.Component, before: datetime, resolve: Resolver) -> I.Co
     # or less apart than the event's, so then start from an earlier instance.
     for back in (0, 8, 40, 200, 400):
         at = anchor - timedelta(days=back)
-        recur = I.RecurIterator.new(rule, dtstart)
+        try:
+            recur = I.RecurIterator.new(rule, dtstart)
+        except TypeError:  # libical has no instances for it (February 30)
+            return comp
         if not recur.set_start(make_date(at.date()) if dtstart.is_date() else make_time(at, None)):
             return comp
         first = recur.next()
@@ -681,6 +691,74 @@ def fast_forward(comp: I.Component, before: datetime, resolve: Resolver) -> I.Co
     return comp
 
 
+SECONDS = {
+    "SECONDLY": 1,
+    "MINUTELY": 60,
+    "HOURLY": 3600,
+    "DAILY": 86400,
+    "WEEKLY": 7 * 86400,
+    "MONTHLY": 28 * 86400,
+    "YEARLY": 365 * 86400,
+}
+
+
+def too_many(comp: I.Component, start: datetime, end: datetime) -> bool:
+    """Would working out the instances in [start, end) take (practically) forever?
+    An estimate, from how often the rule repeats and when it ends."""
+    start_prop = comp.get_first_property(I.PropertyKind.DTSTART_PROPERTY)
+    if start_prop is None:
+        return False
+    first = _wall(start_prop.get_dtstart())
+    for kind in (I.PropertyKind.RRULE_PROPERTY, I.PropertyKind.EXRULE_PROPERTY):
+        for prop in properties(comp, kind):
+            rule = dict(
+                part.split("=", 1)
+                for part in (prop.get_value_as_string() or "").upper().split(";")
+                if "=" in part
+            )
+            seconds = SECONDS.get(rule.get("FREQ", ""), 86400)
+            per = 1.0  # several times in each: BYHOUR=9,12 in a daily rule
+            kept = 1.0  # or only some of them: BYHOUR=9,12 in an hourly rule
+            for part, unit, of in (("BYHOUR", 3600, 24), ("BYMINUTE", 60, 60), ("BYSECOND", 1, 60)):
+                if part in rule:
+                    listed = rule[part].count(",") + 1
+                    if seconds > unit:
+                        per *= listed
+                    else:
+                        kept *= min(1.0, listed / of)
+            interval = rule.get("INTERVAL", "1")
+            step = seconds * (max(1, int(interval)) if interval.isdecimal() else 1) / per
+            last = end
+            until = re.match(r"(\d{4})(\d\d)(\d\d)", rule.get("UNTIL", ""))
+            if until:
+                try:
+                    last = min(end, datetime(*map(int, until.groups())) + timedelta(days=2))
+                except (ValueError, OverflowError):
+                    pass
+            count = rule.get("COUNT", "")
+            # Only without BY… parts: those can skip any number of steps for each it counts.
+            counted = count.isdecimal() and not any(part.startswith("BY") for part in rule)
+            most = int(count) if counted else MAX_STEPS * 2
+            steps = min((last - first).total_seconds() / step, most)
+            found = min((last - max(first, start)).total_seconds() / step * kept, most)
+            if steps > MAX_STEPS or found > MAX_INSTANCES:
+                return True
+    return False
+
+
+def first_only(comp: I.Component) -> I.Component:
+    """A copy that doesn't repeat."""
+    comp = comp.clone()
+    for kind in (
+        I.PropertyKind.RRULE_PROPERTY,
+        I.PropertyKind.EXRULE_PROPERTY,
+        I.PropertyKind.RDATE_PROPERTY,
+        I.PropertyKind.EXDATE_PROPERTY,
+    ):
+        remove_all(comp, kind)
+    return comp
+
+
 def expand(
     comp: I.Component, start: datetime, end: datetime, resolve: Resolver
 ) -> list[tuple[datetime, datetime, I.Time, int]]:
@@ -690,7 +768,11 @@ def expand(
     A series can have tens of thousands of instances a year, so what's the same
     for all of them (all-day, floating or in a time zone) is decided once, at the
     first, and each instance is converted with as few calls into libical as can be.
+
+    A rule that would take forever (see too_many) only gives the first instance.
     """
+    if too_many(comp, start, end):
+        comp = first_only(comp)
     out = []
     kinds: list = []  # for the start and the end: "date", "floating" or their zone
 
@@ -722,7 +804,7 @@ def expand(
         if key is None:
             key = s.as_timet_with_zone(local_zone())
         out.append((s_local, e_local, s.clone(), key))
-        return True
+        return len(out) < MAX_INSTANCES
 
     s_t, e_t = timet_range(start, end)
     ECal.recur_generate_instances_sync(
@@ -748,13 +830,37 @@ def calendar_text(components: list[I.Component], zones: list[I.Timezone]) -> str
     return cal.as_ical_string()
 
 
+def unique_uids(root: I.Component) -> None:
+    """Give events without a UID one, and events that share another's UID their own, or
+    changing one of them would change (or lose) the other. The same file always gets the
+    same UIDs. (Edited occurrences share their series' UID, as they should.)"""
+    seen = set()
+    for kind in (I.ComponentKind.VEVENT_COMPONENT, I.ComponentKind.VTODO_COMPONENT):
+        for n, comp in enumerate(children(root, kind)):
+            uid = comp.get_uid()
+            if uid and (uid not in seen or not comp.get_recurrenceid().is_null_time()):
+                seen.add(uid)
+                continue
+            uid = str(uuid.uuid5(uuid.NAMESPACE_OID, f"{n}\n{comp.as_ical_string()}"))
+            comp.set_uid(uid)
+            seen.add(uid)
+
+
 def parse_calendar(text: str) -> tuple[list[I.Component], list[I.Component]]:
-    """Events and VTIMEZONEs from .ics text."""
-    root = I.Component.new_from_string(text)
+    """Events and VTIMEZONEs from .ics text. Raises ValueError if it isn't any."""
+    if max(map(len, text.split("\n"))) > MAX_LINE:
+        raise ValueError("A line is too long")
+    try:
+        root = I.Component.new_from_string(text)
+    except TypeError:  # libical couldn't parse it (PyGObject: "constructor returned NULL")
+        root = None
     if root is None:
         raise ValueError("Not an iCalendar file")
     if root.isa() == I.ComponentKind.VEVENT_COMPONENT:
+        if not root.get_uid():
+            root.set_uid(str(uuid.uuid5(uuid.NAMESPACE_OID, text)))
         return [root], []
+    unique_uids(root)
     events = [c.clone() for c in children(root, I.ComponentKind.VEVENT_COMPONENT)]
     zones = [c.clone() for c in children(root, I.ComponentKind.VTIMEZONE_COMPONENT)]
     return events, zones

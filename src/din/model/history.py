@@ -14,6 +14,8 @@ import json
 import os
 from pathlib import Path
 
+from .localstore import atomic_write
+
 LIMIT = 50
 
 Snapshot = tuple[str, str, list[str]]
@@ -34,7 +36,7 @@ class History:
             data = json.loads(self.path.read_text())
             self.undo = [(label, [tuple(s) for s in snaps]) for label, snaps in data["undo"]]
             self.redo = [(label, [tuple(s) for s in snaps]) for label, snaps in data["redo"]]
-        except (OSError, ValueError, KeyError, TypeError):
+        except (OSError, ValueError, KeyError, RecursionError, TypeError):
             pass
 
     def record(self, label: str, snapshots: list[Snapshot]) -> None:
@@ -46,9 +48,7 @@ class History:
 
     def save(self) -> None:
         try:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            tmp = self.path.with_suffix(".tmp")
-            tmp.write_text(json.dumps({"undo": self.undo[-LIMIT:], "redo": self.redo[-LIMIT:]}))
-            tmp.replace(self.path)
+            text = json.dumps({"undo": self.undo[-LIMIT:], "redo": self.redo[-LIMIT:]})
+            atomic_write(self.path, text, sync=False)  # on the main thread: don't wait for the disk
         except OSError:
             pass  # history is a convenience; never fail a change because of it

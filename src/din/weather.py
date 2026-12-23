@@ -189,7 +189,7 @@ def forecast(lat: float, lon: float, done: Callable[[Forecast | None], None]) ->
         if isinstance(data, dict):
             try:
                 result = _cache[key] = Forecast.parse(data)
-            except (KeyError, TypeError, ValueError):
+            except (AttributeError, KeyError, OverflowError, TypeError, ValueError):
                 result = None
         for callback in _waiting.pop(key, []):
             callback(result or cached)

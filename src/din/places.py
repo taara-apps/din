@@ -249,8 +249,15 @@ def load_cache() -> None:
     """Read the answers remembered on disk (the ones not too old)."""
     try:
         data = json.loads(_cache_path().read_text())
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return
+    try:
+        _read_cache(data)
+    except (AttributeError, KeyError, TypeError, ValueError):
+        pass  # damaged: it's only a cache
+
+
+def _read_cache(data: dict) -> None:
     now = clock.time()
     for kind, table, cls in (("found", _found, Place), ("details", _details, PlaceDetails)):
         for key, (when, value) in (data.get(kind) or {}).items():
@@ -368,7 +375,10 @@ def _next_details() -> bool:
     osm, callbacks = _details_queue[0]
 
     def answered(data):
-        found = parse_details(data[0]) if isinstance(data, list) and data else None
+        try:
+            found = parse_details(data[0]) if isinstance(data, list) and data else None
+        except (AttributeError, KeyError, TypeError, ValueError):
+            found = None  # not what it should be
         if data is not None:  # not a network failure: remember
             _details[osm] = found
             _remember("details", osm)

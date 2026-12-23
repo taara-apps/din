@@ -21,6 +21,8 @@ from . import VERSION
 # The services ask apps to name themselves.
 USER_AGENT = f"Din/{VERSION} (GNOME calendar app)"
 TIMEOUT_S = 15
+MAX_ANSWER = 4_000_000  # bytes; real answers are far smaller
+CHUNK = 65536
 
 _session: Soup.Session | None = None
 
@@ -35,22 +37,44 @@ def session() -> Soup.Session:
 def get_json(url: str, params: dict, done: Callable[[object | None], None], cancellable=None) -> None:
     """Fetch url?params and call done with the decoded JSON, or None if it failed."""
     message = Soup.Message.new("GET", f"{url}?{urlencode(params)}")
+    chunks: list[bytes] = []
 
-    def finished(sess, result):
+    def failed(e: GLib.Error) -> None:
+        if not e.matches(Gio.io_error_quark(), Gio.IOErrorEnum.CANCELLED):  # not on purpose
+            print(f"Din: {url} failed: {e.message}")
+        done(None)
+
+    def sent(sess, result):
         try:
-            data = sess.send_and_read_finish(result).get_data()
+            stream = sess.send_finish(result)
         except GLib.Error as e:
-            if not e.matches(Gio.io_error_quark(), Gio.IOErrorEnum.CANCELLED):  # not on purpose
-                print(f"Din: {url} failed: {e.message}")
-            done(None)
+            failed(e)
             return
         if message.get_status() != 200:
             print(f"Din: {url} answered {message.get_status()}")
+            stream.close_async(GLib.PRIORITY_DEFAULT, None, None)
             done(None)
             return
-        try:
-            done(json.loads(data))
-        except ValueError:
-            done(None)
+        stream.read_bytes_async(CHUNK, GLib.PRIORITY_DEFAULT, cancellable, read)
 
-    session().send_and_read_async(message, GLib.PRIORITY_DEFAULT, cancellable, finished)
+    def read(stream, result):
+        try:
+            chunk = stream.read_bytes_finish(result).get_data()
+        except GLib.Error as e:
+            failed(e)
+            return
+        if chunk:
+            chunks.append(chunk)
+            if sum(map(len, chunks)) <= MAX_ANSWER:
+                stream.read_bytes_async(CHUNK, GLib.PRIORITY_DEFAULT, cancellable, read)
+                return
+            print(f"Din: {url} sent too much")
+            chunks.clear()
+        stream.close_async(GLib.PRIORITY_DEFAULT, None, None)
+        try:
+            answer = json.loads(b"".join(chunks))
+        except (ValueError, RecursionError):
+            answer = None
+        done(answer)
+
+    session().send_async(message, GLib.PRIORITY_DEFAULT, cancellable, sent)

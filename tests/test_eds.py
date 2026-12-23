@@ -6,6 +6,7 @@ calendars, through the same code. Run via tests/run-eds-tests.sh."""
 
 import os
 from datetime import datetime, timedelta
+from pathlib import Path
 
 import pytest
 
@@ -86,6 +87,40 @@ def standup(backend, cal):
     )
     pump(backend, lambda: len(occs(backend, cal)) == 10)
     return occs(backend, cal)
+
+
+def test_a_bad_event_doesnt_hide_the_others(tmp_path):
+    """Events Din can't read stay in the file; the rest of the calendar works."""
+    event = "BEGIN:VEVENT\r\nUID:{}\r\nSUMMARY:{}\r\nDTSTART:{}\r\nEND:VEVENT\r\n"
+    folder = Path(GLib.get_user_data_dir()) / "din" / "calendars"
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / "hostile.ics"
+    path.write_text(
+        "BEGIN:VCALENDAR\r\nVERSION:2.0\r\n"
+        + event.format("a", "Bad", "00000101T000000")
+        + event.format("b", "Endless", "19700101T000000\r\nRRULE:FREQ=SECONDLY")
+        + event.format("c", "Good", "20260924T120000")
+        + "END:VCALENDAR\r\n"
+    )
+    backend = Backend()
+    pump(backend, lambda: any(c.name == "hostile" for c in backend.calendars.values()))
+    cal = next(c for c in backend.calendars.values() if c.name == "hostile")
+    assert [o.event.title for o in occs(backend, cal)] == ["Good"]
+    backend.create(cal.uid, Event("New", datetime(2026, 9, 25, 12), datetime(2026, 9, 25, 13)))
+    pump(backend, lambda: occs(backend, cal, "New"))
+    assert "SUMMARY:Bad" in path.read_text()
+
+
+def test_a_bug_while_writing_is_still_reported(backend):
+    """The caller always hears back, or the window would wait forever."""
+    answers = []
+
+    def broken():
+        raise RuntimeError("a bug")
+
+    backend.run([broken], lambda *args: answers.append(args))
+    pump(backend, lambda: answers)
+    assert isinstance(answers[0][-1], GLib.Error)
 
 
 def test_edit_only_this_occurrence(backend, cal):

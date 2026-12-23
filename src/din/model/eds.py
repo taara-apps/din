@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import sys
 import threading
+import traceback
 import uuid
 from bisect import bisect_left
 from collections import defaultdict
@@ -225,8 +226,12 @@ class Expansion:
     def of_year(cls, comp: I.Component, year: int, resolve) -> Expansion:
         # A day more on each side, so instances right at the year's edges aren't missed.
         first, last = datetime(year, 1, 1) - timedelta(days=1), datetime(year + 1, 1, 2)
-        series = ical.fast_forward(comp, first, resolve)
-        instances = sorted(ical.expand(series, first, last, resolve), key=lambda inst: inst[0])
+        try:
+            series = ical.fast_forward(comp, first, resolve)
+            instances = sorted(ical.expand(series, first, last, resolve), key=lambda inst: inst[0])
+        except Exception as e:  # one event Din can't work out mustn't take the others with it
+            _report_bad(comp, e)
+            instances = []
         longest = max((e - s for s, e, _rid, _key in instances), default=timedelta(0))
         return cls([inst[0] for inst in instances], instances, longest)
 
@@ -386,7 +391,14 @@ class Backend(GObject.Object):
         """On the worker: the state file and every calendar file."""
         self.local.load_state()
         self.local.calendars.mkdir(parents=True, exist_ok=True)  # so it can be watched
-        return [self._open_local(path) for path in self.local.paths()]
+        cals = []
+        for path in self.local.paths():
+            try:
+                cals.append(self._open_local(path))
+            except Exception:  # a bug: the other calendars still work
+                print(f"Din: couldn't open {path.name}:", file=sys.stderr)
+                traceback.print_exc()
+        return cals
 
     def _open_local(self, path: Path) -> LocalCalendar:
         """On the worker: one calendar file, ready to be shown."""
@@ -728,12 +740,16 @@ class Backend(GObject.Object):
         """Changes nothing, so it can run on the worker."""
         parsed = Parsed(ical.local_tzid(), [])
         for comp in comps:
-            rid = comp.get_recurrenceid()
-            key = None if rid.is_null_time() else self._rid_key(cal, comp)
-            if cal.kind == "tasks":
-                item = ical.task_from_component(comp, cal.resolve_zone, cal.uid, cal.readonly)
-            else:
-                item = ical.event_from_component(comp, cal.resolve_zone, cal.uid, cal.readonly)
+            try:
+                rid = comp.get_recurrenceid()
+                key = None if rid.is_null_time() else self._rid_key(cal, comp)
+                if cal.kind == "tasks":
+                    item = ical.task_from_component(comp, cal.resolve_zone, cal.uid, cal.readonly)
+                else:
+                    item = ical.event_from_component(comp, cal.resolve_zone, cal.uid, cal.readonly)
+            except Exception as e:  # it stays in the file; the others are still shown
+                _report_bad(comp, e)
+                continue
             parsed.entries.append((comp.get_uid(), key, comp, item))
         return parsed
 
@@ -1193,7 +1209,11 @@ class Backend(GObject.Object):
         if isinstance(error, OSError):  # Din's own files: disk full, permissions…
             error = GLib.Error.new_literal(Gio.io_error_quark(), str(error), int(Gio.IOErrorEnum.FAILED))
         elif error is not None and not isinstance(error, GLib.Error):
-            raise error  # a bug: let it show
+            # A bug: let it show, and tell the caller too, or it would wait forever.
+            traceback.print_exception(error)
+            error = GLib.Error.new_literal(
+                Gio.io_error_quark(), str(error) or type(error).__name__, int(Gio.IOErrorEnum.FAILED)
+            )
         on_done(result, error)
         return GLib.SOURCE_REMOVE
 
@@ -1513,6 +1533,10 @@ class Backend(GObject.Object):
 
     def import_text(self, calendar_uid: str, text: str) -> int:
         return self.plan_import(calendar_uid, text)()
+
+
+def _report_bad(comp: I.Component, error: Exception) -> None:
+    print(f"Din: skipped an event it can't read ({comp.get_uid()}): {error!r}", file=sys.stderr)
 
 
 @contextmanager

@@ -121,8 +121,9 @@ def normalize_link(text: str) -> str | None:
 # An email address, without what doesn't belong in one (separators, quotes, brackets).
 EMAIL = re.compile(r"[^@\s;,:\"<>()\[\]\\]+@[^@\s;,:\"<>()\[\]\\]+\.[^@\s;,:\"<>()\[\]\\]+")
 # Links open in their app at once; any other kind asks first. Events can come from
-# anyone (an invitation), and an address can start an app ("ssh:", "smb:", "steam:"…).
-SAFE_SCHEMES = {"http", "https", "mailto", "tel", "ftp", "file", "maps"}
+# anyone (an invitation), and an address can start an app ("ssh:", "smb:", "steam:"…) or
+# open any file on the computer ("file:").
+SAFE_SCHEMES = {"http", "https", "mailto", "tel", "ftp", "maps"}
 REPLY_TEXTS = {  # an attendee's answer: what the row says, and its icon
     Reply.YES: (N_("Going"), "object-select-symbolic"),
     Reply.MAYBE: (N_("Maybe"), "dialog-question-symbolic"),
@@ -134,7 +135,7 @@ REPLY_TEXTS = {  # an attendee's answer: what the row says, and its icon
 
 def open_uri(uri: str, parent: Gtk.Widget, fallback: str | None = None) -> None:
     """Open a link in the default app; try fallback if nothing handles it. Links
-    that aren't web, email, phone, map or file links ask first."""
+    that aren't web, email, phone or map links ask first."""
 
     def done(launcher, result):
         try:
