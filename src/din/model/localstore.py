@@ -594,6 +594,7 @@ class LocalStore:
         self.state_path = self.root / STATE_FILE
         # turned-off: Evolution calendars Din copied and then turned off in Evolution, once.
         self.state: dict = {"hidden": [], "migrated": [], "turned-off": [], "migration-done": False}
+        self.state["has-calendar"] = False  # there was a calendar to add events to, once
 
     def load_state(self) -> None:
         try:
@@ -604,7 +605,8 @@ class LocalStore:
             for key in ("hidden", "migrated", "turned-off"):
                 if isinstance(state.get(key), list):
                     self.state[key] = [str(v) for v in state[key]]
-            self.state["migration-done"] = state.get("migration-done") is True
+            for key in ("migration-done", "has-calendar"):
+                self.state[key] = state.get(key) is True
 
     def save_state(self) -> None:
         atomic_write(self.state_path, json.dumps(self.state, indent=2) + "\n")

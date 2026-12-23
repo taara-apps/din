@@ -25,6 +25,7 @@ class PreferencesDialog(Adw.Dialog):
 
     def __init__(self, pages: list[Adw.PreferencesPage], page_name: str | None = None):
         super().__init__(title=_("Preferences"), content_width=WIDTH, content_height=HEIGHT)
+        self.set_size_request(320, 294)  # as small as the smallest window
         self._pages = pages
         self._stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
         self._list = Gtk.ListBox(css_classes=["navigation-sidebar", "preferences-sidebar"])

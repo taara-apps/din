@@ -911,6 +911,24 @@ class Backend(GObject.Object):
         self.emit("calendars-changed")
         return calendar_id
 
+    def ensure_calendar(self, name: str, color: str = DEFAULT_COLOR) -> bool:
+        """Once it's known which calendars open, the first time: make a calendar if there is none to
+        add events to (a new computer without Evolution, or its calendar can't be read).
+        Only ever once, so removing the last calendar is respected. False: ask again later."""
+        if self.local.state["has-calendar"]:
+            return True
+        # Subscriptions can't be added to, and one can take long to answer.
+        unknown = [
+            c for c in self.calendars.values() if not (c.client or c.error or c.backend_name == "webcal")
+        ]
+        if self.starting or unknown:
+            return False
+        self.local.state["has-calendar"] = True
+        if not self.writable_calendars():
+            self.add_local_calendar(name, color)
+        self.run(self.local.save_state, self._report("remember the first calendar"))
+        return True
+
     def add_eds_calendar(self, name: str, color: str, kind: str = "events") -> str:
         """A calendar or task list kept by Evolution on this computer."""
         source = E.Source.new(None, None)

@@ -125,6 +125,7 @@ class Application(Adw.Application):
         set_time_format(self.config["time-format"])
         self.backend = Backend(share=self.config["share-with-gnome"])
         self.reminders = ReminderService(self, self.backend, self.config)
+        self.backend.connect("notify::busy", self._ensure_calendar)
         self._install_actions()
 
     def do_activate(self):
@@ -148,6 +149,11 @@ class Application(Adw.Application):
         """An .ics file opened from Files or an email app (an invitation, say)."""
         self.activate()
         self.window.open_files(files)
+
+    def _ensure_calendar(self, *_args) -> None:
+        """The first time, there's always a calendar to add events to."""
+        if self.backend.ensure_calendar(_("My Calendar")):
+            self.backend.disconnect_by_func(self._ensure_calendar)
 
     def do_shutdown(self):
         if self.window:

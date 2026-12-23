@@ -562,6 +562,24 @@ def test_evolution_calendars_are_copied_once(backend, tmp_path):
     assert sorted(p.name for p in again.local.paths()) == sorted(p.name for p in fresh.local.paths())
 
 
+def test_a_first_calendar_when_there_is_none(tmp_path, monkeypatch):
+    """Nothing to add events to (no Evolution, or its calendar can't be read): Din makes
+    a calendar, once. After that, removing the last one is respected."""
+    root = tmp_path / "din"
+    fresh = Backend(local_root=root)
+    assert not fresh.ensure_calendar("My Calendar")  # still loading
+    monkeypatch.setattr(type(fresh), "writable_calendars", lambda b: [])
+    pump(fresh, lambda: fresh.ensure_calendar("My Calendar"))
+    made = [c for c in fresh.calendars.values() if c.name == "My Calendar" and isinstance(c, LocalCalendar)]
+    assert len(made) == 1
+    pump(fresh, lambda: fresh.calendars[made[0].uid].loaded and fresh.local.state_path.exists())
+    assert '"has-calendar": true' in fresh.local.state_path.read_text()
+    n = len(fresh.local.paths())
+    again = Backend(local_root=root)
+    pump(again, lambda: again.ensure_calendar("My Calendar"))
+    assert len(again.local.paths()) == n
+
+
 def test_import_reports_progress_and_stops_between_batches(backend, cal):
     plan = backend.plan_import(cal.uid, _ics(range(450)))
     seen = []
