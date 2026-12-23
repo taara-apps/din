@@ -1018,13 +1018,13 @@ class EventEditor(Adw.Dialog):
         self.tz_row.set_visible(not all_day and self._other_zone)
         self.travel_row.set_visible(not all_day)
         self._on_travel_changed()
-        self._relabel_reminders()
         if toggled and not all_day:
             self._loading = True
             self._start_time.set_time(time(9))
             self._loading = False
             self._set_end(self._start() + timedelta(hours=1))
             self._duration = timedelta(hours=1)
+        self._relabel_reminders()
         self._update_tz_hint()
         self._validate()
 

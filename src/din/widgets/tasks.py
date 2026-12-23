@@ -185,7 +185,7 @@ class TaskDialog(Adw.Dialog):
         """Save it if it was changed, and go on to something else."""
         task, changed = self.result(), self.save_button.get_sensitive()
         self.force_close()
-        if changed and not (then and self._unchanged(task)):
+        if changed and not self._task.readonly and not (then and self._unchanged(task)):
             self._on_save(task)
         if then:
             then(task)

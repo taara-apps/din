@@ -31,18 +31,14 @@ ROOM = timedelta(minutes=15)
 def as_text(free: dict[date, list[Span]], tzid: str) -> str:
     """The message: a line for each day that has free time, in tzid's time."""
     place = ical.zone_label(tzid).rsplit("/", 1)[-1]
-    lines = []
-    for spans in free.values():
-        there = [(ical.to_zone(start, tzid), ical.to_zone(end, tzid)) for start, end in spans]
-        days: dict[date, list[str]] = {}  # a time can be on another day there
-        for start, end in there:
-            days.setdefault(start.date(), []).append(fmt_time_range(start, end))
-        lines += [
-            _("{day}: {times}").format(
-                day=day.strftime(date_format(N_("%a, %b %-d"))), times=", ".join(times)
-            )
-            for day, times in days.items()
-        ]
+    days: dict[date, list[str]] = {}  # there: a time can be on another day than here
+    for start, end in (span for spans in free.values() for span in spans):
+        start, end = ical.to_zone(start, tzid), ical.to_zone(end, tzid)
+        days.setdefault(start.date(), []).append(fmt_time_range(start, end))
+    lines = [
+        _("{day}: {times}").format(day=day.strftime(date_format(N_("%a, %b %-d"))), times=", ".join(times))
+        for day, times in days.items()
+    ]
     if not lines:
         return _("I’m not free on these days.")
     return "\n".join([_("I’m free at these times ({place}):").format(place=place), "", *lines])

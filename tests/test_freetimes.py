@@ -49,3 +49,17 @@ def test_room_around_events():
 def test_workdays_skip_the_weekend():
     assert [d.day for d in next_days(date(2026, 11, 25), 3, True)] == [26, 27, 30]
     assert [d.day for d in next_days(date(2026, 11, 25), 3, False)] == [26, 27, 28]
+
+
+def test_a_day_there_has_one_line(monkeypatch):
+    """Two days here can be the same day somewhere else."""
+    from din.widgets import freetimes
+
+    monkeypatch.setattr(freetimes.ical, "to_zone", lambda at, _tzid: at + timedelta(hours=14))
+    free = {
+        DAY: [(at(9), at(9, 30)), (at(14), at(17))],
+        date(2026, 11, 27): [(at(9, 0, 27), at(9, 30, 27))],
+    }
+    lines = freetimes.as_text(free, "Asia/Tokyo").splitlines()
+    assert "Tokyo" in lines[0]
+    assert len(lines) == 4  # the greeting, an empty line, and two days
