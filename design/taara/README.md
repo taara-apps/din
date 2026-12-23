@@ -96,7 +96,7 @@ App IDs use reverse DNS. Without a domain, use a GitHub organisation: `io.github
 
 **Yaad** (याद) means memory in Hindi and Urdu. Its icon is a photo of a hill in a frame, with a gold sun that rises past the frame, the way a memory stays bigger than the picture. App ID: `io.github.taara_apps.Yaad`.
 
-**Din** (दिन) means day in Hindi and Urdu. Its icon is a gold sun rising over the horizon, above rows of dots for the days. App ID: `io.github.taara_apps.Din`.
+**Din** (दिन) means day in Hindi and Urdu. Its icon is a calendar pad on a deep honey tile, tilted −8°, with the Taara star on today (the Night set, like Raag's newest icon). App ID: `io.github.taara_apps.Din`.
 
 **Panna** (पन्ना) means page in Hindi and Urdu. Its icon is a page with lines of writing, a turned corner and a gold ribbon that keeps your place. App ID: `io.github.taara_apps.Panna`.
 

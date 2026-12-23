@@ -23,8 +23,8 @@
     </ul>
   </description>
   <branding>
-    <color type="primary" scheme_preference="light">#f0e2f5</color>
-    <color type="primary" scheme_preference="dark">#2e1a38</color>
+    <color type="primary" scheme_preference="light">#fdf0d8</color>
+    <color type="primary" scheme_preference="dark">#60370a</color>
   </branding>
   <keywords>
     <keyword>calendar</keyword>
