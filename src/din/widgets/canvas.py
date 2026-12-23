@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 from gi.repository import Gdk, GLib, Graphene, Gtk
 
-from .draw import Palette, event_bar, stroke_rect
+from .draw import RADIUS, Palette, event_bar, stroke_rect
 
 MAX_COPY_HEIGHT = 120  # the faded copy under the pointer is at most this tall
 DRAG_THRESHOLD = 6  # pixels the pointer moves before a click counts as a drag
@@ -251,7 +251,7 @@ class Canvas(Gtk.Overlay):
     def draw_drag_copy(self, cr, occ, x, y, w, h) -> None:
         """The event as it looks in this view, for the copy under the pointer."""
         # In the selected style: a plain neutral chip would vanish once faded.
-        event_bar(cr, self, x, y, w, h, occ.color, occ.event.title, True, self.theme.font("caption"))
+        event_bar(cr, self, x, y, w, h, occ.color, occ.event.title, True, self.theme.font("caption-heading"))
 
     def on_press(self, x, y): ...
 
@@ -319,6 +319,6 @@ class DragLayer(Gtk.DrawingArea):
         cr.push_group()
         source.draw_drag_copy(cr, occ, x, y, w, h)
         # A thin outline in the text color keeps it apart from the events below.
-        stroke_rect(cr, x, y, w, h, source.palette().fg_alpha(0.5), 6, 1)
+        stroke_rect(cr, x, y, w, h, source.palette().fg_alpha(0.5), RADIUS, 1)
         cr.pop_group_to_source()
         cr.paint_with_alpha(0.75)

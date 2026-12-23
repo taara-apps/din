@@ -74,7 +74,7 @@ template $DinWindow: Adw.ApplicationWindow {
   // days and the month shows dots with the day's events underneath (see Window._on_breakpoint), and
   // the views move to the bottom bar, as Taara's Layout guide has it (DinLayout says 400sp, but four
   // views and the header's buttons don't fit below 550sp); below 400sp Today leaves the header.
-  // Short windows hide the bottom bar. Only the last matching breakpoint applies, so the combined
+  // Short and very narrow windows hide the bottom bar. Only the last matching breakpoint applies, so the combined
   // ones repeat the setters of the ones they combine.
   Adw.Breakpoint sidebar_breakpoint {
     condition ("max-width: 860sp")
@@ -124,6 +124,7 @@ template $DinWindow: Adw.ApplicationWindow {
       content_header.title-widget: blank_title;
       view_bar.reveal: true;
       today_button.visible: false;
+      calendar_bar.visible: false;
     }
   }
 
@@ -142,21 +143,34 @@ template $DinWindow: Adw.ApplicationWindow {
   content: Adw.ToastOverlay toasts {
     child: Adw.OverlaySplitView split_view {
       min-sidebar-width: 180;
-      max-sidebar-width: 280;
+      max-sidebar-width: 272;
 
       sidebar: Adw.ToolbarView {
         [top]
         Adw.HeaderBar {
           [start]
+          Label {
+            label: "Din";
+            margin-start: 8;
+
+            styles [
+              "heading",
+            ]
+          }
+
+          [end]
           Button new_event_button {
             icon-name: "list-add-symbolic";
             tooltip-text: _("New Event");
             action-name: "win.new-event";
+
+            styles [
+              "circular",
+              "suggested-action",
+            ]
           }
 
-          title-widget: Adw.WindowTitle {
-            title: "Din";
-          };
+          title-widget: Box {};
         }
 
         content: ScrolledWindow {
@@ -164,95 +178,105 @@ template $DinWindow: Adw.ApplicationWindow {
 
           child: Box {
             orientation: vertical;
-            spacing: 6;
+            spacing: 14;
+            margin-start: 12;
+            margin-end: 12;
+            margin-bottom: 12;
             // The month (minicalendar.MiniCalendar), added by the window.
             Box calendar_box {
               orientation: vertical;
-              margin-start: 6;
-              margin-end: 6;
             }
 
-            ListBox calendar_list {
-              selection-mode: none;
-              margin-bottom: 6;
+            Box {
+              orientation: vertical;
 
-              styles [
-                "navigation-sidebar",
-              ]
+              ListBox calendar_list {
+                selection-mode: none;
 
-              accessibility {
-                label: _("Calendars");
+                styles [
+                  "navigation-sidebar",
+                  "sidebar-list",
+                ]
+
+                accessibility {
+                  label: _("Calendars");
+                }
+              }
+
+              // CalendarList: New Calendar… at the bottom of the list.
+              Button new_calendar_button {
+                halign: start;
+
+                styles [
+                  "flat",
+                  "new-calendar",
+                ]
+
+                child: Box {
+                  spacing: 14;
+
+                  Image {
+                    icon-name: "list-add-symbolic";
+                  }
+
+                  Label {
+                    label: _("_New Calendar…");
+                    use-underline: true;
+                  }
+                };
               }
             }
 
-            // CalendarList: New Calendar… at the bottom of the list.
-            Button new_calendar_button {
-              halign: start;
-              margin-start: 6;
-              margin-top: 6;
+            Box {
+              orientation: vertical;
 
-              styles [
-                "flat",
-              ]
+              Label {
+                label: _("Upcoming");
+                xalign: 0;
 
-              child: Adw.ButtonContent {
-                icon-name: "list-add-symbolic";
-                label: _("_New Calendar…");
-                use-underline: true;
-              };
-            }
+                styles [
+                  "sidebar-section",
+                ]
+              }
 
-            Label {
-              label: _("Upcoming");
-              xalign: 0;
-              margin-start: 12;
-              margin-top: 12;
+              ListBox upcoming {
+                selection-mode: none;
 
-              styles [
-                "caption-heading",
-                "dim-label",
-              ]
-            }
+                styles [
+                  "navigation-sidebar",
+                  "sidebar-list",
+                ]
 
-            ListBox upcoming {
-              styles [
-                "navigation-sidebar",
-              ]
-            }
+                accessibility {
+                  label: _("Upcoming");
+                }
+              }
 
-            // One quiet line, not a status page: those are for a whole empty content area
-            // (design/taara/components/StatusPage.md).
-            Label upcoming_empty {
-              label: _("Nothing in the next two weeks");
-              xalign: 0;
-              wrap: true;
-              margin-start: 12;
-              margin-end: 12;
-              margin-top: 6;
-              margin-bottom: 6;
+              // One quiet line, not a status page: those are for a whole empty content area
+              // (design/taara/components/StatusPage.md).
+              Label upcoming_empty {
+                label: _("Nothing in the next two weeks");
+                xalign: 0;
+                wrap: true;
+                margin-start: 8;
+                margin-end: 8;
 
-              styles [
-                "dim-label",
-              ]
+                styles [
+                  "dimmed",
+                ]
+              }
             }
 
             Box tasks_section {
               orientation: vertical;
-              spacing: 6;
-              margin-start: 6;
-              margin-end: 6;
-              margin-bottom: 12;
               visible: false;
 
               Label {
                 label: _("Tasks");
                 xalign: 0;
-                margin-start: 6;
-                margin-top: 12;
 
                 styles [
-                  "caption-heading",
-                  "dim-label",
+                  "sidebar-section",
                 ]
               }
 
@@ -260,7 +284,8 @@ template $DinWindow: Adw.ApplicationWindow {
                 selection-mode: none;
 
                 styles [
-                  "boxed-list",
+                  "navigation-sidebar",
+                  "sidebar-list",
                 ]
 
                 accessibility {
@@ -271,20 +296,13 @@ template $DinWindow: Adw.ApplicationWindow {
 
             Box {
               orientation: vertical;
-              spacing: 6;
-              margin-start: 6;
-              margin-end: 6;
-              margin-bottom: 12;
 
               Label {
                 label: _("World Clocks");
                 xalign: 0;
-                margin-start: 6;
-                margin-top: 12;
 
                 styles [
-                  "caption-heading",
-                  "dim-label",
+                  "sidebar-section",
                 ]
               }
 
@@ -292,7 +310,8 @@ template $DinWindow: Adw.ApplicationWindow {
                 selection-mode: none;
 
                 styles [
-                  "boxed-list",
+                  "navigation-sidebar",
+                  "sidebar-list",
                 ]
 
                 accessibility {
@@ -305,6 +324,10 @@ template $DinWindow: Adw.ApplicationWindow {
       };
 
       content: Adw.ToolbarView {
+        styles [
+          "content-pane",
+        ]
+
         [top]
         Adw.HeaderBar content_header {
           [start]
@@ -353,6 +376,11 @@ template $DinWindow: Adw.ApplicationWindow {
             tooltip-text: _("New Event");
             action-name: "win.new-event";
             visible: bind split_view.show-sidebar inverted;
+
+            styles [
+              "circular",
+              "suggested-action",
+            ]
           }
         }
 
@@ -416,24 +444,20 @@ template $DinWindow: Adw.ApplicationWindow {
             child: Box {
               orientation: vertical;
 
-              styles [
-                "view",
-              ]
-
               // The period, with previous and next.
               Box period_bar {
                 spacing: 6;
-                margin-start: 12;
-                margin-end: 6;
-                margin-top: 6;
-                margin-bottom: 6;
+
+                styles [
+                  "period-bar",
+                ]
 
                 Label period_label {
                   xalign: 0;
                   ellipsize: end;
 
                   styles [
-                    "title-4",
+                    "period",
                   ]
                 }
 
@@ -441,8 +465,8 @@ template $DinWindow: Adw.ApplicationWindow {
                   xalign: 0;
 
                   styles [
-                    "title-4",
-                    "dim-label",
+                    "period",
+                    "dimmed",
                   ]
                 }
 
@@ -467,7 +491,7 @@ template $DinWindow: Adw.ApplicationWindow {
                 Box {
                   hexpand: true;
                   halign: end;
-                  spacing: 6;
+                  valign: center;
 
                   Button {
                     icon-name: "go-previous-symbolic";
@@ -552,10 +576,6 @@ template $DinWindow: Adw.ApplicationWindow {
             name: "search";
 
             child: Stack search_stack {
-              styles [
-                "view",
-              ]
-
               StackPage {
                 name: "results";
 
@@ -618,15 +638,24 @@ template $DinWindow: Adw.ApplicationWindow {
           vscrollbar-policy: never;
           propagate-natural-height: true;
 
+          styles [
+            "calendar-bar",
+          ]
+
           child: Box {
-            spacing: 6;
-            margin-top: 6;
-            margin-bottom: 6;
-            margin-start: 6;
-            margin-end: 6;
+            spacing: 8;
+            margin-top: 10;
+            margin-bottom: 10;
+            margin-start: 12;
+            margin-end: 12;
 
             Box dock_box {
-              spacing: 12;
+              spacing: 8;
+              hexpand: true;
+
+              styles [
+                "dock",
+              ]
 
               accessibility {
                 label: _("Bottom bar");
@@ -639,11 +668,7 @@ template $DinWindow: Adw.ApplicationWindow {
               tooltip-text: _("Bottom Bar Options");
               halign: end;
               valign: center;
-              hexpand: true;
-
-              styles [
-                "flat",
-              ]
+              has-frame: false;
             }
           };
         }
@@ -664,59 +689,98 @@ Adw.WindowTitle blank_title {}
 
 // Quick add, opened by either New Event button (Window.new_event).
 Popover quick_add_popover {
+  styles [
+    "quick-add",
+  ]
+
   child: Box {
     orientation: vertical;
-    spacing: 12;
-    margin-top: 6;
-    margin-bottom: 6;
-    margin-start: 6;
-    margin-end: 6;
-    width-request: 300;
+    spacing: 16;
+    width-request: 340;
 
-    Label {
-      label: _("New Event");
-      xalign: 0;
+    Entry quick_add_entry {
+      placeholder-text: _("Lunch with Sam tomorrow 1pm");
 
-      styles [
-        "heading",
-      ]
+      accessibility {
+        label: _("Event title, date and time");
+
+        described-by: [
+          quick_add_hint,
+          quick_add_title,
+          quick_add_when,
+          quick_add_details,
+        ];
+      }
     }
 
-    Box {
-      orientation: vertical;
-      spacing: 6;
+    Stack quick_add_stack {
+      vhomogeneous: false;
 
-      Entry quick_add_entry {
-        placeholder-text: _("Lunch with Sam tomorrow 1pm");
-
-        accessibility {
-          label: _("Event title, date and time");
-
-          described-by: [
-            quick_add_preview,
-          ];
-        }
-      }
-
-      Label quick_add_preview {
+      Label quick_add_hint {
+        label: _("Type what, when and where");
         xalign: 0;
         wrap: true;
-        max-width-chars: 36;
+        margin-start: 4;
 
         styles [
-          "caption",
-          "dim-label",
+          "dimmed",
         ]
+      }
+
+      // What the text means: the calendar's color, title, when, and where.
+      Box quick_add_result {
+        spacing: 12;
+        margin-start: 4;
+
+        Box quick_add_dot {
+          valign: start;
+          margin-top: 5;
+
+          styles [
+            "event-dot",
+          ]
+        }
+
+        Box {
+          orientation: vertical;
+
+          Label quick_add_title {
+            xalign: 0;
+            wrap: true;
+            wrap-mode: word_char;
+            max-width-chars: 36;
+
+            styles [
+              "strong",
+            ]
+          }
+
+          Label quick_add_when {
+            xalign: 0;
+            wrap: true;
+            max-width-chars: 36;
+          }
+
+          Label quick_add_details {
+            xalign: 0;
+            wrap: true;
+            max-width-chars: 36;
+
+            styles [
+              "caption",
+              "dimmed",
+            ]
+          }
+        }
       }
     }
 
     Box {
-      spacing: 6;
-      homogeneous: true;
-
       Button quick_edit_button {
         label: _("_Edit Details…");
         use-underline: true;
+        halign: start;
+        hexpand: true;
       }
 
       Button quick_add_button {

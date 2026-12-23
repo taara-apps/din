@@ -19,19 +19,24 @@ from ..model.dates import date_format, fmt_day
 from ..model.models import Occurrence, days_covered, overlaps
 from .canvas import Canvas, Hits
 from .draw import (
+    RADIUS,
+    chip_text_x,
+    dashed_rect,
     event_bar,
     event_chip,
     faded,
     fill_rect,
     fmt_hour,
     fmt_time,
+    fmt_time_range,
     focus_ring,
-    hex_rgb,
+    handle,
     hline,
     is_weekend,
     landing,
     line_height,
     spoken_day,
+    stroke_rect,
     symbolic_icon,
     text,
     text_width,
@@ -46,7 +51,10 @@ KEY_STEP = timedelta(minutes=30)  # arrow keys move the focused time by this muc
 MIN_ZOOM, MAX_ZOOM = 0.5, 4.0  # how short or tall hours can be, times the usual height
 NARROW_DAYS = 3  # days the week view shows below 550sp
 ZOOM_STEP = 1.25  # one Ctrl+plus or Ctrl+minus
-RESIZE_EDGE = 8  # px at the bottom of a block that act as the resize handle
+RESIZE_EDGE = 8  # px at the top and bottom of a block that act as the resize handles
+HALF_HOURS_FROM = 80  # px an hour needs before half hours get a line
+LANE_TOP = 4  # above the first all-day event
+LANE_GAP = 2  # between all-day events
 
 
 @dataclass
@@ -56,11 +64,12 @@ class Metrics:
     hour_h: int
     gutter: int
     second_w: int  # width of the second time zone's hour labels (0 if off)
-    name_h: int
+    name_h: int  # the days' names, numbers and weather, above the all-day events
+    number_h: int  # a day's number, in a circle when it's today
     lane_h: int
     caption_h: int
     weather_h: int = 0  # the weather line under the day numbers (0 if off)
-    base_h: int = 48  # an hour's height at zoom 1
+    base_h: int = 56  # an hour's height at zoom 1
     # Narrow windows: the second time zone's labels go under yours, in one column,
     # instead of a column of their own (second_w is then 0).
     stacked: bool = False
@@ -148,7 +157,7 @@ class TimeGridView(Gtk.Box):
         dates = self.dates()
         a, b = dates[0], dates[-1]
         if self.kind == "day":
-            return fmt_day(a)
+            return a.strftime(date_format(N_("%a, %b %-d"))) if self.host.narrow else fmt_day(a)
         if a.month == b.month:  # "September 20 – 26"; translations may reorder the parts
             return _("{month} {start} – {end}").format(month=a.strftime("%B"), start=a.day, end=b.day)
         return f"{a.strftime(date_format(N_('%b %-d')))} – {b.strftime(date_format(N_('%b %-d')))}"
@@ -207,7 +216,7 @@ class TimeGridView(Gtk.Box):
 
     def metrics(self) -> Metrics:
         theme, w = self.host.theme, self.grid
-        fonts = [theme.font(style) for style in ("caption", "caption-heading", "title-3")]
+        fonts = [theme.font(style) for style in ("caption", "draw-tiny", "draw-day")]
         noon, second_zone = fmt_hour(12), self.host.config["second-timezone"] or None
         # Measuring text is slow and this runs for every drawn frame and hit test,
         # so only measure again when the fonts, clock format or settings change.
@@ -218,20 +227,21 @@ class TimeGridView(Gtk.Box):
         if key == self._metrics_key and self._metrics:
             return self._metrics
         self._metrics_key = key
-        caption_font, heading_font, title_font = fonts
+        caption_font, tiny_font, day_font = fonts
         caption = line_height(w, caption_font)
-        weather_h = caption + 6 if weather else 0
-        name_h = line_height(w, heading_font) + line_height(w, title_font) + 18 + weather_h
-        label_w = text_width(w, noon, caption_font)
+        weather_h = caption + 2 if weather else 0
+        number_h = max(36, line_height(w, day_font) + 8)  # today's circle
+        name_h = caption + 2 + number_h + weather_h + 8
+        label_w = text_width(w, noon, tiny_font)
         second_w, stacked = 0, False
-        gutter = max(60, label_w + 18)
+        gutter = max(64, label_w + 18)
         if second_zone:
             # Zones half an hour off (India, say) label their hours with minutes.
             on_the_half = any(
                 worldclock.time_in(second_zone, datetime(2000, month, 1, 12)).minute for month in (1, 7)
             )
             widest = fmt_time(datetime(2000, 1, 1, 12, 30)) if on_the_half else noon
-            second_w = text_width(w, widest, caption_font) + 18
+            second_w = text_width(w, widest, tiny_font) + 18
             # Two columns of hours take too much of a narrow window: stack them.
             if width and gutter + second_w > width / 6:
                 stacked = True
@@ -239,7 +249,7 @@ class TimeGridView(Gtk.Box):
                 second_w = 0
             else:
                 gutter += second_w
-        base_h = max(48, 3 * caption + 12)
+        base_h = max(56, 3 * caption + 12)
         # Never shorter than a day that fills the visible part: zoomed out, the day
         # would end above the bottom of the window, with nothing under 11 PM.
         m = Metrics(
@@ -250,7 +260,8 @@ class TimeGridView(Gtk.Box):
             base_h=base_h,
             stacked=stacked,
             name_h=name_h,
-            lane_h=caption + 8,
+            number_h=number_h,
+            lane_h=caption + 8 + LANE_GAP,
             caption_h=caption,
         )
         if m != self._metrics:
@@ -388,18 +399,19 @@ class _Header(Canvas):
         self._lanes = max(lanes, 1)
         if self.view._metrics:
             m = self.view._metrics
-            self.set_content_height(m.name_h + self._lanes * m.lane_h + 6)
+            self.set_content_height(m.name_h + self._lanes * m.lane_h + LANE_TOP + 2)
 
     def draw(self, cr, w, h):
         pal, m = self.palette(), self.view.metrics()
         caption, caption_heading = self.theme.font("caption"), self.theme.font("caption-heading")
-        title = self.theme.font("title-3")
+        title, tiny = self.theme.font("draw-day"), self.theme.font("draw-tiny")
         cw = self.view.col_width(w)
         today = date.today()
         target = self.view.target
         target_day = target if type(target) is date else None
-        day_name_h = line_height(self, caption_heading)
-        num_h = m.name_h - m.weather_h - day_name_h - 18
+        day_name_h, num_h = m.caption_h, m.number_h
+        fill_rect(cr, 0, m.name_h, w, h - m.name_h, pal.view)  # the all-day row
+        hline(cr, 0, w, m.name_h, pal.line)
 
         # Translators: the label of the all-day row, in a narrow column; keep it short.
         text(
@@ -407,11 +419,11 @@ class _Header(Canvas):
             self,
             pgettext("all-day row", "All day"),
             0,
-            m.name_h,
-            m.gutter - 12,
-            m.lane_h,
+            m.name_h + LANE_TOP,
+            m.gutter - 8,
+            m.lane_h - LANE_GAP,
             pal.dim,
-            font=caption,
+            font=tiny,
             align="right",
         )
         second = self.host.config["second-timezone"]
@@ -426,10 +438,10 @@ class _Header(Canvas):
                     here,
                     0,
                     y - m.caption_h,
-                    m.gutter - 12,
+                    m.gutter - 8,
                     m.caption_h,
                     pal.dim,
-                    font=caption,
+                    font=tiny,
                     align="right",
                 )
                 text(
@@ -438,10 +450,10 @@ class _Header(Canvas):
                     there,
                     0,
                     y,
-                    m.gutter - 12,
+                    m.gutter - 8,
                     m.caption_h,
-                    pal.fg_alpha(0.4),
-                    font=caption,
+                    pal.dim,
+                    font=tiny,
                     align="right",
                 )
             else:
@@ -451,10 +463,10 @@ class _Header(Canvas):
                     here,
                     m.second_w,
                     y,
-                    m.gutter - m.second_w - 12,
+                    m.gutter - m.second_w - 8,
                     m.caption_h,
                     pal.dim,
-                    font=caption,
+                    font=tiny,
                     align="right",
                 )
                 text(
@@ -463,10 +475,10 @@ class _Header(Canvas):
                     there,
                     0,
                     y,
-                    m.second_w - 12,
+                    m.second_w - 8,
                     m.caption_h,
-                    pal.fg_alpha(0.4),
-                    font=caption,
+                    pal.dim,
+                    font=tiny,
                     align="right",
                 )
         if self.host.config["week-numbers"]:
@@ -481,38 +493,36 @@ class _Header(Canvas):
                 cr,
                 self,
                 label,
-                6,
-                6,
+                4,
+                0,
                 m.gutter - 12,
                 day_name_h * 2 + 6,
                 pal.dim,
-                font=caption,
+                font=tiny,
                 align="right",
                 valign="top",
             )
         for c, d in enumerate(self.view.dates()):
             x = m.gutter + c * cw
             if d == target_day:
-                fill_rect(cr, x, m.name_h, cw, h - m.name_h, pal.accent_alpha(0.1))
+                fill_rect(cr, x, m.name_h, cw, h - m.name_h, pal.accent_alpha(0.07))
             is_today = d == today
             text(
                 cr,
                 self,
                 d.strftime("%a"),
                 x,
-                6,
+                0,
                 cw,
                 day_name_h,
-                pal.accent if is_today else pal.dim,
-                font=caption_heading,
+                pal.fg if is_today else pal.dim,
+                font=caption_heading if is_today else caption,
                 align="center",
             )
-            num_y = 6 + day_name_h + 6
+            num_y = day_name_h + 2
             if is_today:
-                pill_w = max(num_h + 6, text_width(self, str(d.day), title) + 18)
-                fill_rect(
-                    cr, x + (cw - pill_w) / 2, num_y - 3, pill_w, num_h + 6, pal.accent_bg, (num_h + 6) / 2
-                )
+                pill_w = max(num_h, text_width(self, str(d.day), title) + 12)
+                fill_rect(cr, x + (cw - pill_w) / 2, num_y, pill_w, num_h, pal.accent_bg, num_h / 2)
             text(
                 cr,
                 self,
@@ -534,26 +544,38 @@ class _Header(Canvas):
                     label = cond.temperature_text
                     tw = text_width(self, label, caption)
                 wx = x + (cw - icon - 4 - tw) / 2
-                wy = m.name_h - m.weather_h - 2
+                wy = num_y + num_h + 2
                 symbolic_icon(cr, self, cond.icon, wx, wy + (m.caption_h - icon) / 2, icon, pal.dim)
                 text(cr, self, label, wx + icon + 4, wy, tw + 2, m.caption_h, pal.dim, font=caption)
 
         self._hits.clear()
         for occ, c0, c1, lane in self._items:
             x0 = m.gutter + c0 * cw + 2
-            bw = (c1 - c0 + 1) * cw - 4
-            y = m.name_h + lane * m.lane_h + 1
+            bw = (c1 - c0 + 1) * cw - 6
+            y = m.name_h + LANE_TOP + lane * m.lane_h
+            bh = m.lane_h - LANE_GAP
             if occ is self._ghost and self._ghost_copy:
-                landing(cr, x0, y, bw, m.lane_h - 3, occ.color)
+                landing(cr, x0, y, bw, bh, occ.color)
                 continue
             selected = occ is self._ghost or occ.key in self.view.selected_keys
-            with faded(cr, self.host.declined(occ.event)):
-                event_bar(cr, self, x0, y, bw, m.lane_h - 3, occ.color, occ.event.title, selected, caption)
+            declined = self.host.declined(occ.event)
+            with faded(cr, declined):
+                event_bar(
+                    cr,
+                    self,
+                    x0,
+                    y,
+                    bw,
+                    bh,
+                    occ.color,
+                    occ.event.title,
+                    selected,
+                    caption_heading,
+                    declined=declined,
+                )
             if occ is not self._ghost:
-                self._hits.add(x0, y, bw, m.lane_h - 3, "occ", occ)
+                self._hits.add(x0, y, bw, bh, "occ", occ)
 
-        for c in range(1, self.view.days):
-            vline(cr, m.gutter + c * cw, m.name_h, h, pal.line)
         banners = [occ for occ, *_rest in self._items if occ is not self._ghost]
         self.set_accessible_items(
             [
@@ -676,7 +698,7 @@ class _Grid(Canvas):
     def __init__(self, host, view: TimeGridView, name: str):
         super().__init__(host, name)
         self.view = view
-        self.set_content_height(24 * 48 + 1)
+        self.set_content_height(24 * 56 + 1)
         # Hits carry (occurrence, whether the block's bottom is the event's real end).
         self._hits = Hits()
         self._create: list[datetime] | None = None  # drag-to-create: [anchor slot, current slot]
@@ -708,25 +730,31 @@ class _Grid(Canvas):
     def draw(self, cr, w, h):
         pal, m = self.palette(), self.view.metrics()
         caption, bold = self.theme.font("caption"), self.theme.font("caption-heading")
+        tiny = self.theme.font("draw-tiny")
         cw = self.view.col_width(w)
         dates = self.view.dates()
         now = datetime.now()
+        fill_rect(cr, 0, 0, w, h, pal.view)
 
         config = self.host.config
         if config["shade-work-hours"]:
-            shade = pal.fg_alpha(0.08 if pal.high_contrast else 0.035)
             work_start, work_end = config["work-start"], max(config["work-end"], config["work-start"])
             for c, d in enumerate(dates):
                 x = m.gutter + c * cw
                 if is_weekend(d):
-                    fill_rect(cr, x, 0, cw, h, shade)
+                    fill_rect(cr, x, 0, cw, h, pal.off)
                     continue
-                fill_rect(cr, x, 0, cw, work_start * m.hour_h, shade)
-                fill_rect(cr, x, work_end * m.hour_h, cw, (24 - work_end) * m.hour_h, shade)
+                fill_rect(cr, x, 0, cw, work_start * m.hour_h, pal.off)
+                fill_rect(cr, x, work_end * m.hour_h, cw, (24 - work_end) * m.hour_h, pal.off)
         for hour in range(24):
             y = hour * m.hour_h
-            hline(cr, m.gutter - 6, w, y, pal.line)
-            hline(cr, m.gutter, w, y + m.hour_h / 2, pal.faint_line)
+            if hour:
+                hline(cr, m.gutter, w, y, pal.line)
+            if m.hour_h >= HALF_HOURS_FROM:
+                cr.save()
+                cr.set_dash([1, 2])
+                hline(cr, m.gutter, w, y + m.hour_h / 2, pal.line)
+                cr.restore()
             if hour:
                 text(
                     cr,
@@ -734,10 +762,10 @@ class _Grid(Canvas):
                     fmt_hour(hour),
                     m.second_w,
                     y - m.caption_h / 2,
-                    m.gutter - m.second_w - 12,
+                    m.gutter - m.second_w - 8,
                     m.caption_h,
                     pal.dim,
-                    font=caption,
+                    font=tiny,
                     align="right",
                 )
                 second = self.host.config["second-timezone"]
@@ -747,9 +775,9 @@ class _Grid(Canvas):
                     other = worldclock.time_in(second, datetime.combine(dates[0], time(hour)))
                     label = fmt_hour(other.hour) if other.minute == 0 else fmt_time(other)
                     if m.stacked:
-                        x, top, width = 0, y + m.caption_h / 2, m.gutter - 12
+                        x, top, width = 0, y + m.caption_h / 2, m.gutter - 8
                     else:
-                        x, top, width = 0, y - m.caption_h / 2, m.second_w - 12
+                        x, top, width = 0, y - m.caption_h / 2, m.second_w - 8
                     text(
                         cr,
                         self,
@@ -758,27 +786,20 @@ class _Grid(Canvas):
                         top,
                         width,
                         m.caption_h,
-                        pal.fg_alpha(0.4 if not pal.high_contrast else 0.8),
-                        font=caption,
+                        pal.dim,
+                        font=tiny,
                         align="right",
                     )
         for c in range(self.view.days):
             vline(cr, m.gutter + c * cw, 0, h, pal.line)
 
         target = self.view.target
-        slot_h = m.hour_h * SNAP_MIN / 60
-        if isinstance(target, datetime) and target.date() in dates:
+        if isinstance(target, datetime) and target.date() in dates and not self.view.selected_keys:
+            # The chosen time: where New Event and Paste put things.
             c = dates.index(target.date())
             y = self._y(target, datetime.combine(target.date(), time()), m)
-            # Neutral, like the month view's selected day: the accent marks today.
-            fill_rect(
-                cr,
-                m.gutter + c * cw + 1,
-                y,
-                cw - 1,
-                slot_h,
-                pal.fg_alpha(0.08 if not pal.high_contrast else 0.16),
-            )
+            slot_h = m.hour_h * KEY_STEP.total_seconds() / 3600
+            stroke_rect(cr, m.gutter + c * cw + 2, y, cw - 6, slot_h, pal.accent_bg, RADIUS, 2)
 
         timed = self.view.timed
         self._ghost = None
@@ -800,6 +821,7 @@ class _Grid(Canvas):
                 timed = timed + [self._ghost]
 
         self._hits.clear()
+        handles = []  # of the selected events, drawn over everything
         min_h = MIN_BLOCK.total_seconds() / 3600 * m.hour_h
         accessible = []
         for c, d in enumerate(dates):
@@ -819,18 +841,28 @@ class _Grid(Canvas):
                 )
             )
             for occ, s, e, col, ncols in layout_columns(segs):
-                sub_w = (cw - 6) / ncols
+                sub_w = cw / ncols
+                x, bw = m.gutter + c * cw + col * sub_w + 2, sub_w - (6 if ncols == 1 else 4)
                 if occ.event.travel_minutes and s == occ.start:
-                    self._draw_travel(
-                        cr, pal, occ, m.gutter + c * cw + 3 + col * sub_w, sub_w - 2, day_start, caption, m
-                    )
+                    self._draw_travel(cr, pal, occ, x, bw, day_start, tiny, m)
                 y0 = self._y(s, day_start, m)
                 y1 = max(self._y(e, day_start, m), y0 + min_h)
-                box = (m.gutter + c * cw + 3 + col * sub_w, y0 + 1, sub_w - 2, y1 - y0 - 2)
-                with faded(cr, self.host.declined(occ.event)):
-                    self._draw_block(cr, *box, occ, caption, bold, m.caption_h)
-                if occ is not self._ghost:
-                    self._hits.add(*box, "occ", (occ, e == occ.end))
+                box = (x, y0 + 1, bw, y1 - y0 - 2)
+                declined = self.host.declined(occ.event)
+                with faded(cr, declined):
+                    self._draw_block(
+                        cr, *box, occ, caption, bold, m.caption_h, declined=declined, alone=ncols == 1
+                    )
+                if occ is self._ghost:
+                    continue
+                self._hits.add(*box, "occ", (occ, s == occ.start, e == occ.end))
+                if occ.key in self.view.selected_keys and not occ.event.readonly:
+                    if s == occ.start:
+                        handles.append((x + bw / 2, box[1]))
+                    if e == occ.end:
+                        handles.append((x + bw / 2, box[1] + box[3]))
+        for hx, hy in handles:
+            handle(cr, hx, hy, pal)
 
         if landing_at:
             for c, d in enumerate(dates):
@@ -840,7 +872,7 @@ class _Grid(Canvas):
                     s, e = max(landing_at.start, day_start), min(landing_at.end, day_end)
                     y0 = self._y(s, day_start, m)
                     y1 = max(self._y(e, day_start, m), y0 + min_h)
-                    landing(cr, m.gutter + c * cw + 3, y0 + 1, cw - 6, y1 - y0 - 2, landing_at.color)
+                    landing(cr, m.gutter + c * cw + 2, y0 + 1, cw - 6, y1 - y0 - 2, landing_at.color)
 
         self.set_accessible_items(accessible)
         if self._create:
@@ -849,13 +881,13 @@ class _Grid(Canvas):
             c = dates.index(a.date())
             day_start = datetime.combine(a.date(), time())
             y0, y1 = self._y(a, day_start, m), self._y(end, day_start, m)
-            fill_rect(cr, m.gutter + c * cw + 3, y0 + 1, cw - 6, y1 - y0 - 2, pal.accent_bg, 6)
+            fill_rect(cr, m.gutter + c * cw + 2, y0 + 1, cw - 6, y1 - y0 - 2, pal.accent_bg, RADIUS)
             text(
                 cr,
                 self,
-                f"{fmt_time(a)} – {fmt_time(end)}",
-                m.gutter + c * cw + 12,
-                y0 + 6,
+                fmt_time_range(a, end),
+                m.gutter + c * cw + 17,
+                y0 + (5 if y1 - y0 >= m.caption_h + 10 else 1),
                 cw - 18,
                 m.caption_h,
                 pal.accent_fg,
@@ -869,7 +901,7 @@ class _Grid(Canvas):
             cr.set_source_rgba(*pal.error)
             cr.rectangle(m.gutter + c * cw, y - 1, cw, 2)
             cr.fill()
-            cr.arc(m.gutter + c * cw, y, 5, 0, 6.2832)
+            cr.arc(m.gutter + c * cw, y, 4, 0, 6.2832)
             cr.fill()
 
         if self.show_focus() and isinstance(target, datetime) and target.date() in dates:
@@ -878,21 +910,18 @@ class _Grid(Canvas):
             focus_ring(cr, m.gutter + c * cw, y, cw, m.hour_h * KEY_STEP.total_seconds() / 3600, pal)
 
     def _draw_travel(self, cr, pal, occ: Occurrence, x, w, day_start, font, m: Metrics) -> None:
-        """A faint block for the travel time before an event, labeled "Travel"."""
+        """A dashed outline for the travel time before an event, with how long it
+        takes where there's room."""
         travel = timedelta(minutes=occ.event.travel_minutes)
         y0 = max(0.0, self._y(occ.start - travel, day_start, m))
-        y1 = self._y(occ.start, day_start, m)
+        y1 = self._y(occ.start, day_start, m) + 1
         if y1 - y0 < 2:
             return
-        color = hex_rgb(occ.color)
-        fill_rect(cr, x, y0 + 1, w, y1 - y0, (*color[:3], 0.18), 6)
-        cr.set_source_rgba(*color[:3], 0.8)
-        cr.set_line_width(1)
-        cr.set_dash([3, 3])
-        cr.move_to(x + 6, y1 - 0.5)
-        cr.line_to(x + w - 6, y1 - 0.5)
-        cr.stroke()
-        cr.set_dash([])
+        cr.save()  # open at the bottom, where the event begins
+        cr.rectangle(x - 1, y0 - 1, w + 2, y1 - y0 + 1)
+        cr.clip()
+        dashed_rect(cr, x, y0, w, y1 - y0 + 2 * RADIUS, pal.edge)
+        cr.restore()
         lh = m.caption_h
         if y1 - y0 >= lh + 2:
             minutes = occ.event.travel_minutes
@@ -901,7 +930,7 @@ class _Grid(Canvas):
                 if minutes < 60
                 else _("Travel · {n} h").format(n=f"{minutes / 60:g}")
             )
-            text(cr, self, label, x + 6, y0 + 1, w - 12, min(y1 - y0, lh + 4), pal.dim, font=font)
+            text(cr, self, label, chip_text_x(x), y0, w - 21, y1 - y0, pal.dim, font=font)
 
     def draw_drag_copy(self, cr, occ, x, y, w, h) -> None:
         m = self.view.metrics()
@@ -918,54 +947,45 @@ class _Grid(Canvas):
             selected=True,
         )  # selected style: a neutral chip would vanish when faded
 
-    def _draw_block(self, cr, x, y, w, h, occ: Occurrence, font, bold, lh, selected=None):
+    def _draw_block(
+        self, cr, x, y, w, h, occ: Occurrence, font, bold, lh, selected=None, declined=False, alone=False
+    ):
+        """alone: nothing beside it, so there's room for the repeat sign."""
         if selected is None:
             selected = occ is self._ghost or occ.key in self.view.selected_keys
-        fg = event_chip(cr, self, x, y, w, h, occ.color, selected)
-        when = f"{fmt_time(occ.start)} – {fmt_time(occ.end)}"
-        if occ.is_instance:
-            when += "  ↻"
+        fg = event_chip(cr, self, x, y, w, h, occ.color, selected, declined)
+        left, right = chip_text_x(x), x + w - 7
+        one_line = h < 2 * lh + 8
+        top = y + 5
         # Its place won't be open: a warning sign at the top right, and why, if there's room.
         badge = 0
         warning = self.host.place_warning(occ)
         if warning:
-            badge = warning_badge(cr, self, x + w - 4, y + (0 if h < 2 * lh + 6 else 3), min(h, lh), fg)
-        if h < 2 * lh + 6:
-            text(
-                cr,
-                self,
-                f"{occ.event.title}, {fmt_time(occ.start)}",
-                x + 9,
-                y,
-                w - 15 - badge,
-                h,
-                fg,
-                font=font,
-            )
+            badge = warning_badge(cr, self, x + w - 4, y if one_line else top, min(h, lh), fg)
+        elif occ.is_instance and alone and not one_line:
+            symbolic_icon(cr, self, "media-playlist-repeat-symbolic", x + w - 18, y + 6, 12, (*fg[:3], 0.7))
+            badge = 14
+        if one_line:
+            title_w = min(text_width(self, occ.event.title, bold), right - left - badge)
+            text(cr, self, occ.event.title, left, y, title_w, h, fg, font=bold, strike=declined)
+            rest = right - badge - left - title_w
+            if rest > 24:
+                text(cr, self, f", {fmt_time(occ.start)}", left + title_w, y, rest, h, fg, font=font)
             return
         # Title, then as many detail lines as fit, each ellipsized on its own.
+        narrow = self.host.narrow and self.view.days > 1  # just when it starts
+        when = fmt_time(occ.start) if narrow else fmt_time_range(occ.start, occ.end)
         lines = [(occ.event.title, bold), (when, font)]
         if occ.event.location:
             lines.append((occ.event.location, font))
         if warning:
             lines.append((warning, bold))
-        ly = y + 3
         for n, (line, line_font) in enumerate(lines):
-            if ly + lh > y + h - 2:
+            if top + lh > y + h - 2:
                 break
-            text(
-                cr,
-                self,
-                line,
-                x + 9,
-                ly,
-                w - 15 - (badge if n == 0 else 0),
-                lh,
-                fg,
-                font=line_font,
-                valign="top",
-            )
-            ly += lh
+            width = right - left - (badge if n == 0 else 0)
+            text(cr, self, line, left, top, width, lh, fg, font=line_font, valign="top", strike=declined)
+            top += lh
 
     # -- keyboard -----------------------------------------------------------
 
@@ -974,13 +994,20 @@ class _Grid(Canvas):
 
     # -- pointer ------------------------------------------------------------
 
-    def _hit(self, x, y) -> tuple[Occurrence | None, bool]:
-        """The event under the pointer, and whether it's on the resize handle."""
+    def _hit(self, x, y) -> tuple[Occurrence | None, str | None]:
+        """The event under the pointer, and which of its edges can be dragged there:
+        "start", "end" or None."""
         _kind, payload, box = self._hits.find(x, y, reverse=True)  # topmost first
         if not payload:
-            return None, False
-        occ, resizable = payload
-        return occ, resizable and y >= box[1] + box[3] - RESIZE_EDGE
+            return None, None
+        occ, starts, ends = payload
+        # A short event keeps its middle for moving it.
+        edge = min(RESIZE_EDGE, box[3] / 4)
+        if ends and y >= box[1] + box[3] - edge:
+            return occ, "end"
+        if starts and y < box[1] + edge:
+            return occ, "start"
+        return occ, None
 
     def on_press(self, x, y):
         if x < self.view.metrics().gutter:
@@ -1025,19 +1052,22 @@ class _Grid(Canvas):
         self._pointer_y = y
         if self._move or self._create:
             return
-        occ, on_edge = self._hit(x, y)
-        self.set_cursor_from_name("ns-resize" if on_edge and not occ.event.readonly else None)
+        occ, edge = self._hit(x, y)
+        self.set_cursor_from_name("ns-resize" if edge and not occ.event.readonly else None)
 
     def on_drag_begin(self, x, y):
         if x < self.view.metrics().gutter:
             return
-        occ, on_edge = self._hit(x, y)
+        occ, edge = self._hit(x, y)
         slot = self._slot_at(x, y)
         if occ:
             if not occ.event.readonly:
                 _kind, _payload, box = self._hits.find(x, y, reverse=True)
                 self._move = DragState(
-                    occ, slot, "resize" if on_edge else "move", grab=(x - box[0], y - box[1], box[2], box[3])
+                    occ,
+                    slot,
+                    f"resize-{edge}" if edge else "move",
+                    grab=(x - box[0], y - box[1], box[2], box[3]),
                 )
         else:
             self._create = [slot, slot]
@@ -1052,9 +1082,12 @@ class _Grid(Canvas):
             return
         snap = timedelta(minutes=SNAP_MIN)
         header = self.view.header
-        if m.mode == "resize":
+        if m.mode == "resize-end":
             end = self._slot_at(x, y, m.anchor.date()) + snap
             m.start, m.end = m.occ.start, max(end, m.occ.start + snap)
+        elif m.mode == "resize-start":
+            start = self._slot_at(x, y, m.anchor.date())
+            m.start, m.end = min(start, m.occ.end - snap), m.occ.end
         else:
             # Above the scrolled grid means over the all-day row: becomes all-day.
             m.crossed = y < self.view.scroller.get_vadjustment().get_value()

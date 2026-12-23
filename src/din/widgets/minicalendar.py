@@ -1,23 +1,23 @@
 # SPDX-FileCopyrightText: 2026 Nave Kuhar
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""The sidebar's month: arrows for the month and the year, week numbers, today
-in the accent circle, a dot under days with events, and the selected week as a
-band. Built from GTK widgets and the theme's named colors (style.css), so it
-follows the accent color and the light and dark styles."""
+"""The sidebar's month: its name with arrows to the previous and next month, week
+numbers, today in the accent circle, a dot under days with events, and the
+selected week as a band. Built from GTK widgets and Taara's named colors
+(style.css), so it follows the light and dark styles."""
 
 from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import date, timedelta
 
-from gi.repository import Gtk
+from gi.repository import Gtk, Pango
 
 from ..i18n import _
 from ..model.dates import fmt_day
-from .draw import is_weekend, row_week_number, week_start
+from .draw import month_weeks, row_week_number, week_start
 
-WEEKS = 6  # rows, so the calendar never changes height
+WEEKS = 6  # rows a month can need; the ones it doesn't are hidden
 
 
 def _add_months(d: date, months: int) -> date:
@@ -28,47 +28,28 @@ def _add_months(d: date, months: int) -> date:
 class MiniCalendar(Gtk.Box):
     def __init__(self, on_pick: Callable[[date], None], marks: Callable[[date, date], set[date]]):
         """on_pick: a day was clicked. marks(first, last): the days with events."""
-        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6, css_classes=["mini-calendar"])
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=0, css_classes=["mini-calendar"])
         self.update_property([Gtk.AccessibleProperty.LABEL], [_("Calendar")])
         self._on_pick, self._marks = on_pick, marks
         self._selected = date.today()
         self._shown = self._selected.replace(day=1)  # the month on display
 
-        header = Gtk.Box(css_classes=["header"])
-        self._month = self._switcher(
-            header, _("Previous Month"), _("Next Month"), lambda step: self._move(step), width=9
+        header = Gtk.Box(margin_start=8)
+        self._month = Gtk.Label(
+            xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END, css_classes=["mini-month"]
         )
-        header.append(Gtk.Box(hexpand=True))
-        self._year = self._switcher(
-            header, _("Previous Year"), _("Next Year"), lambda step: self._move(12 * step), width=4
-        )
+        header.append(self._month)
+        for icon, tooltip, step in (
+            ("go-previous-symbolic", _("Previous Month"), -1),
+            ("go-next-symbolic", _("Next Month"), 1),
+        ):
+            button = Gtk.Button(icon_name=icon, tooltip_text=tooltip, css_classes=["flat", "circular"])
+            button.connect("clicked", lambda _b, s=step: self._move(s))
+            header.append(button)
         self.append(header)
-        self._rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        self._rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self.append(self._rows)
         self.rebuild()
-
-    def _switcher(
-        self, header: Gtk.Box, previous: str, following: str, move: Callable[[int], None], width: int
-    ) -> Gtk.Label:
-        """◂ label ▸, like GTK's own calendar."""
-        for icon, tooltip, step in (
-            ("pan-start-symbolic", previous, -1),
-            (None, None, 0),
-            ("pan-end-symbolic", following, 1),
-        ):
-            if icon is None:
-                label = Gtk.Label(width_chars=width, css_classes=["heading"])
-                header.append(label)
-                continue
-            button = Gtk.Button(
-                icon_name=icon,
-                tooltip_text=tooltip,
-                valign=Gtk.Align.CENTER,
-                css_classes=["flat", "circular"],
-            )
-            button.connect("clicked", lambda _b, s=step: move(s))
-            header.append(button)
-        return label
 
     # -- what the window tells it ------------------------------------------------
 
@@ -84,7 +65,7 @@ class MiniCalendar(Gtk.Box):
         head = Gtk.Box(css_classes=["weekdays"])
         head.append(Gtk.Box(css_classes=["week-number-space"]))
         names = Gtk.Box(homogeneous=True, hexpand=True)
-        self._names = [Gtk.Label(css_classes=["caption-heading", "dim-label"]) for _i in range(7)]
+        self._names = [Gtk.Label(css_classes=[]) for _i in range(7)]
         for label in self._names:
             names.append(label)
         head.append(names)
@@ -124,8 +105,8 @@ class MiniCalendar(Gtk.Box):
         self._state = state
         if not getattr(self, "_weeks", None):
             self._build()
-        self._month.set_label(first.strftime("%B"))
-        self._year.set_label(str(first.year))
+        self._month.set_label(first.strftime("%B %Y"))
+        weeks = month_weeks(first)
         for label, d in zip(
             self._names, days[:7], strict=False
         ):  # one letter each, in the locale's language and order
@@ -133,6 +114,7 @@ class MiniCalendar(Gtk.Box):
             label.update_property([Gtk.AccessibleProperty.LABEL], [d.strftime("%A")])
         for w, (row, number, buttons) in enumerate(self._weeks):
             week = days[7 * w : 7 * w + 7]
+            row.set_visible(w < weeks)
             (row.add_css_class if self._selected in week else row.remove_css_class)("selected")
             n = row_week_number(week[0])
             number.set_label(str(n))
@@ -144,7 +126,7 @@ class MiniCalendar(Gtk.Box):
         button.day = d
         button.number.set_label(str(d.day))
         button.dot.set_opacity(1 if has_events else 0)  # keeps its room, so numbers don't jump
-        muted = d.month != self._shown.month or is_weekend(d)
+        muted = d.month != self._shown.month
         (button.add_css_class if muted else button.remove_css_class)("muted")
         (button.add_css_class if d == today else button.remove_css_class)("today")
         spoken = fmt_day(d)

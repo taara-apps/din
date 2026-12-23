@@ -24,3 +24,16 @@ def test_offset_from_known_pair():
     expected = (ical.to_zone(now, "Asia/Tokyo") - now).total_seconds() / 3600
     assert worldclock.offset_hours("Asia/Tokyo", now) == round(expected * 4) / 4
     assert worldclock.abbreviation("Asia/Tokyo", now) == "JST"
+
+
+def test_ahead(monkeypatch):
+    for hours, text in (
+        (0, "Same time"),
+        (5, "5 h ahead"),
+        (-3, "3 h behind"),
+        (10.5, "10½ h ahead"),
+        (-0.5, "½ h behind"),
+        (5.75, "5¾ h ahead"),
+    ):
+        monkeypatch.setattr(worldclock, "offset_hours", lambda _tz, h=hours: h)
+        assert worldclock.ahead("Asia/Tokyo") == text

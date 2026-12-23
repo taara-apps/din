@@ -5,7 +5,8 @@
 install_subdir('din',
   install_dir: pkgdatadir,
   exclude_directories: ['__pycache__', 'model/__pycache__', 'widgets/__pycache__', '.ruff_cache', 'locale', 'ui', 'icons'],
-  exclude_files: ['data/din.gresource', 'data/gschemas.compiled', 'din.gresource.xml', 'style.css'],
+  exclude_files: ['data/din.gresource', 'data/gschemas.compiled', 'din.gresource.xml',
+    'style.css', 'style-dark.css', 'style-hc.css', 'taara.css', 'taara-dark.css'],
 )
 
 # UI files (compiled from Blueprint), CSS and icons.

@@ -1,0 +1,42 @@
+/* Taara UI dark colours for GTK. Generated from tokens.json by build_code.py: edit that, not this. */
+:root {
+  --accent-bg-color: #deddda;
+  --accent-fg-color: #241f31;
+  --accent-color: #deddda;
+  --window-bg-color: #1c1c1e;
+  --window-fg-color: #ffffff;
+  --view-bg-color: #1c1c1e;
+  --view-fg-color: #ffffff;
+  --headerbar-bg-color: #1c1c1e;
+  --headerbar-fg-color: #ffffff;
+  --headerbar-backdrop-color: #1c1c1e;
+  --sidebar-bg-color: #242426;
+  --sidebar-fg-color: #ffffff;
+  --sidebar-backdrop-color: #242426;
+  --secondary-sidebar-bg-color: #242426;
+  --card-bg-color: #1c1c1e;
+  --card-fg-color: #ffffff;
+  --dialog-bg-color: #1c1c1e;
+  --dialog-fg-color: #ffffff;
+  --popover-bg-color: #1c1c1e;
+  --popover-fg-color: #ffffff;
+  --overview-bg-color: #1c1c1e;
+  --destructive-bg-color: #c01c28;
+  --destructive-color: #ff5c52;
+  --error-color: #ff5c52;
+  --success-color: #30d158;
+  --warning-color: #ffd60a;
+  --taara-fill: #2c2c2e;
+  --taara-text-secondary: #98989f;
+  --taara-separator: #38383a;
+  --taara-control-edge: #76767a;
+  --taara-track: #3a3a3c;
+  --taara-tint: rgba(222,221,218,0.28);
+  --taara-hover: rgba(222,221,218,0.1);
+  --taara-star: #f5c211;
+  --taara-inkline: #2c2c30;
+  --destructive-fg-color: #ffffff;
+  --taara-shadow-1: 0 1px 3px rgba(0,0,0,0.18), 0 6px 18px rgba(0,0,0,0.21), 0 0 0 1px rgba(255,255,255,0.09);
+  --taara-shadow-2: 0 4px 12px rgba(0,0,0,0.24), 0 16px 40px rgba(0,0,0,0.30), 0 0 0 1px rgba(255,255,255,0.09);
+  --taara-shadow-3: 0 8px 20px rgba(0,0,0,0.30), 0 28px 64px rgba(0,0,0,0.48), 0 0 0 1px rgba(255,255,255,0.09);
+}

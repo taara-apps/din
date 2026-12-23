@@ -15,11 +15,24 @@ from ..i18n import N_, _
 from ..model.dates import date_format
 from ..model.models import Occurrence, days_covered
 from .draw import fmt_time_range, uses_12h_clock
-from .style import event_dot
+from .style import color_css_class
 from .tasks import task_row
 
 DAYS = 30
 BUILD_SECONDS = 0.012  # time spent building rows before letting the window draw
+
+
+def day_names(d: date) -> tuple[str, str]:
+    """A day's two lines beside its events: "Today" and "December 23"."""
+    today = date.today()
+    if d == today:
+        name = _("Today")
+    elif d == today + timedelta(days=1):
+        name = _("Tomorrow")
+    else:
+        name = d.strftime("%A")
+    form = date_format(N_("%B %-d")) if d.year == today.year else date_format(N_("%B %-d, %Y"))
+    return name, d.strftime(form)
 
 
 def day_heading(d: date) -> str:
@@ -37,7 +50,7 @@ def when_text(occ: Occurrence, d: date) -> str:
     if occ.is_banner:
         days = list(days_covered(occ.start, occ.end))
         if len(days) > 1:
-            return _("All day · day {n} of {total}").format(n=days.index(d) + 1, total=len(days))
+            return _("All day, {n} of {total}").format(n=days.index(d) + 1, total=len(days))
         return _("All day")
     return fmt_time_range(occ.start, occ.end)
 
@@ -46,18 +59,20 @@ class AgendaView(Gtk.ScrolledWindow):
     def __init__(self, host):
         super().__init__(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
         self.host = host
+        self._stacked = False  # narrow windows: the day above its events, not beside them
         self.anchor = date.today()
-        self._rows: list[Adw.ActionRow] = []
+        self._rows: list[Gtk.ListBoxRow] = []
         # date -> (what the day shows, its section widget, its event rows)
-        self._days: dict[date, tuple[tuple, Gtk.Widget, list[Adw.ActionRow]]] = {}
+        self._days: dict[date, tuple[tuple, Gtk.Widget, list[Gtk.ListBoxRow]]] = {}
+        self._occs: list[Occurrence] = []
         self._generation = 0  # of set_occurrences calls, to stop building for older ones
         self._box = Gtk.Box(
             orientation=Gtk.Orientation.VERTICAL,
-            spacing=12,
-            margin_top=12,
+            spacing=20,
+            margin_top=8,
             margin_bottom=24,
-            margin_start=12,
-            margin_end=12,
+            margin_start=24,
+            margin_end=24,
         )
         self._empty = Adw.StatusPage(
             icon_name=f"{APP_ID}-symbolic",
@@ -67,7 +82,7 @@ class AgendaView(Gtk.ScrolledWindow):
             css_classes=["compact"],
         )
         stack = Gtk.Stack()
-        stack.add_named(Adw.Clamp(child=self._box, maximum_size=720), "list")
+        stack.add_named(Adw.Clamp(child=self._box, maximum_size=908, tightening_threshold=720), "list")
         stack.add_named(self._empty, "empty")
         self._stack = stack
         self.set_child(stack)
@@ -84,6 +99,7 @@ class AgendaView(Gtk.ScrolledWindow):
         pass  # the focused row is the selection; its focus ring shows it
 
     def set_occurrences(self, occs: list[Occurrence]) -> None:
+        self._occs = occs
         by_day: dict[date, list[Occurrence]] = {}
         start, end = self.visible_range()
         for occ in occs:
@@ -97,12 +113,14 @@ class AgendaView(Gtk.ScrolledWindow):
         # Building rows is slow, so a day is only built again when what it shows
         # changed. Changed events and tasks are new objects, so identity tells.
         backend, today, twelve_hour = self.host.backend, date.today(), uses_12h_clock()
+        now, self._stacked = datetime.now(), self.host.narrow
         old, self._days, self._rows = self._days, {}, []
         todo = []
         for d in sorted(set(by_day) | set(tasks_by_day)):
             shown = (
                 today,
                 twelve_hour,
+                self._stacked,
                 tuple(id(t) for t in tasks_by_day.get(d, [])),
                 tuple(
                     (
@@ -112,6 +130,7 @@ class AgendaView(Gtk.ScrolledWindow):
                         o.color,
                         getattr(backend.calendar(o.event.calendar), "name", ""),
                         self.host.place_warning(o),
+                        o.end <= now,
                     )
                     for o in by_day.get(d, [])
                 ),
@@ -173,15 +192,33 @@ class AgendaView(Gtk.ScrolledWindow):
 
     def _section(self, d: date, occs: list[Occurrence], tasks: list) -> tuple[Gtk.Widget, list]:
         """A day's heading and its list of events and tasks."""
-        section = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        section.append(Gtk.Label(label=day_heading(d), xalign=0, margin_top=12, css_classes=["heading"]))
-        listbox = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, css_classes=["boxed-list"])
+        side = Gtk.Orientation.VERTICAL if self._stacked else Gtk.Orientation.HORIZONTAL
+        section = Gtk.Box(orientation=side, spacing=8 if self._stacked else 16)
+        name, day = day_names(d)
+        heading = Gtk.Box(
+            orientation=Gtk.Orientation.HORIZONTAL if self._stacked else Gtk.Orientation.VERTICAL,
+            spacing=8 if self._stacked else 0,
+            valign=Gtk.Align.START,
+            margin_top=0 if self._stacked else 14,
+            width_request=-1 if self._stacked else 128,
+            accessible_role=Gtk.AccessibleRole.HEADING,
+        )
+        heading.update_property([Gtk.AccessibleProperty.LABEL], [day_heading(d)])
+        heading.append(Gtk.Label(label=name, xalign=0, css_classes=["heading"]))
+        heading.append(Gtk.Label(label=day, xalign=0, css_classes=["caption", "dimmed"]))
+        section.append(heading)
+        listbox = Gtk.ListBox(
+            selection_mode=Gtk.SelectionMode.NONE,
+            hexpand=True,
+            valign=Gtk.Align.START,
+            css_classes=["boxed-list", "agenda-list"],
+        )
         listbox.connect("row-activated", self._on_row_activated)
         rows = [self._row(occ, d) for occ in occs]
         for row in rows:
             listbox.append(row)
         for task in tasks:
-            listbox.append(task_row(task, self.host.toggle_task, self.host.edit_task))
+            listbox.append(self._task_row(task))
         section.append(listbox)
         return section, rows
 
@@ -189,31 +226,60 @@ class AgendaView(Gtk.ScrolledWindow):
         if hasattr(row, "occurrence"):
             self.host.show_event(row.occurrence, row, None, Gtk.PositionType.BOTTOM)
 
-    def _row(self, occ: Occurrence, d: date) -> Adw.ActionRow:
-        details = [when_text(occ, d)]
-        if occ.event.location:
-            details.append(occ.event.location)
-        warning = self.host.place_warning(occ)
-        if warning:  # its place won't be open then
-            details.append(warning)
+    def _task_row(self, task) -> Gtk.Widget:
+        """A task: its check box where the events have their color, and its title."""
+        row = task_row(task, self.host.toggle_task, self.host.edit_task, show_due=False)
+        row.add_suffix(Gtk.Label(label=_("Task"), css_classes=["dimmed", "caption"]))
+        return row
+
+    def _row(self, occ: Occurrence, d: date) -> Gtk.ListBoxRow:
+        """An event: its color, when, what and where, and its calendar."""
+        ended = occ.end <= datetime.now()
+        warning = self.host.place_warning(occ)  # its place won't be open then
         cal = self.host.backend.calendar(occ.event.calendar)
-        row = Adw.ActionRow(
-            title=occ.event.title, subtitle=" · ".join(details), use_markup=False, activatable=True
+        when = Gtk.Label(label=when_text(occ, d), xalign=0, css_classes=["dimmed", "numeric"])
+        title = Gtk.Label(
+            label=occ.event.title, xalign=0, ellipsize=Pango.EllipsizeMode.END, css_classes=["agenda-title"]
         )
-        row.add_prefix(event_dot(occ.color))
+        texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, valign=Gtk.Align.CENTER)
+        texts.append(title)
+        if self._stacked:
+            when.add_css_class("caption")
+            texts.append(when)
+        details = " · ".join(part for part in (occ.event.location, warning) if part)
+        if details:
+            texts.append(
+                Gtk.Label(
+                    label=details,
+                    xalign=0,
+                    ellipsize=Pango.EllipsizeMode.END,
+                    css_classes=["caption", "dimmed"],
+                )
+            )
+        content = Gtk.Box(spacing=12, margin_top=8, margin_bottom=8)
+        content.append(
+            Gtk.Box(valign=Gtk.Align.CENTER, css_classes=["event-bar", color_css_class(occ.color)])
+        )
+        if not self._stacked:
+            when.set_size_request(150, -1)
+            content.append(when)
+        content.append(texts)
         if warning:
-            row.add_suffix(
+            content.append(
                 Gtk.Image(icon_name="dialog-warning-symbolic", tooltip_text=warning, css_classes=["warning"])
             )
-        if cal:
-            row.add_suffix(
+        if ended or cal:
+            content.append(
                 Gtk.Label(
-                    label=cal.name,
-                    css_classes=["dim-label", "caption"],
+                    label=_("Ended") if ended else cal.name,
+                    css_classes=["dimmed", "caption"],
                     ellipsize=Pango.EllipsizeMode.END,
                     max_width_chars=18,
                 )
             )
+        row = Gtk.ListBoxRow(child=content, activatable=True)
+        if ended:
+            row.add_css_class("ended")
         row.occurrence = occ
         focus = Gtk.EventControllerFocus()
         focus.connect("enter", lambda *_args: self.host.select(occ, d))
@@ -255,7 +321,7 @@ class AgendaView(Gtk.ScrolledWindow):
         return _("Agenda")
 
     def tick(self) -> None:
-        pass
+        self.set_occurrences(self._occs)  # events end; only the days that changed are built again
 
     def grab_focus(self) -> bool:
         return self._rows[0].grab_focus() if self._rows else super().grab_focus()

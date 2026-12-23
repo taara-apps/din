@@ -38,6 +38,15 @@ def form_dialog(
     return dialog
 
 
+def add_row(title: str, icon: str, on_activated: Callable[[], None]) -> Adw.ActionRow:
+    """ "Add…" in a list: an icon and bold text at the start, in line with the other
+    rows (an Adw.ButtonRow centers them)."""
+    row = Adw.ActionRow(title=title, use_underline=True, activatable=True, css_classes=["add-row"])
+    row.add_prefix(Gtk.Image(icon_name=icon, accessible_role=Gtk.AccessibleRole.PRESENTATION))
+    row.connect("activated", lambda _r: on_activated())
+    return row
+
+
 def rectangle(x: float, y: float, width: float = 1, height: float = 1) -> Gdk.Rectangle:
     rect = Gdk.Rectangle()
     rect.x, rect.y, rect.width, rect.height = int(x), int(y), int(width), int(height)

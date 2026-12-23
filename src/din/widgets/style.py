@@ -44,6 +44,13 @@ def color_css_class(hex_color: str) -> str:
     return f"event-color-{key}"
 
 
+def set_color_class(widget: Gtk.Widget, hex_color: str) -> None:
+    """Paint widget in hex_color instead of the color it had."""
+    for css in [c for c in widget.get_css_classes() if c.startswith("event-color-")]:
+        widget.remove_css_class(css)
+    widget.add_css_class(color_css_class(hex_color))
+
+
 def event_dot(hex_color: str) -> Gtk.Box:
     """The dot in an event's or calendar's color, at the start of its row."""
     return Gtk.Box(valign=Gtk.Align.CENTER, css_classes=["event-dot", color_css_class(hex_color)])
@@ -59,7 +66,8 @@ def check_css_class(hex_color: str) -> str:
 def _rules(c: str) -> str:
     return (
         f".event-color-{c} {{ background: #{c}; color: {_foreground(c)}; }}\n"
-        f"checkbutton.calendar-check-{c} check:checked {{ background-color: #{c}; color: {_foreground(c)}; }}"
+        f"checkbutton.calendar-check-{c} > check:checked "
+        f"{{ background-color: #{c}; color: {_foreground(c)}; }}"
     )
 
 
@@ -72,5 +80,5 @@ def install() -> None:
         _colors.add(hex_color.lstrip("#").lower())
     _reload()
     Gtk.StyleContext.add_provider_for_display(
-        Gdk.Display.get_default(), _provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        Gdk.Display.get_default(), _provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1
     )

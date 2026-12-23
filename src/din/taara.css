@@ -1,0 +1,160 @@
+/* Taara UI for GTK 4.16 and libadwaita 1.6 or newer. Generated from tokens.json by build_code.py: edit that, not this.
+   Load this always; load taara-dark.css on top while the style is dark. */
+:root {
+  --accent-bg-color: #241f31;
+  --accent-fg-color: #ffffff;
+  --accent-color: #241f31;
+  --window-bg-color: #f1f3f5;
+  --window-fg-color: #182431;
+  --view-bg-color: #ffffff;
+  --view-fg-color: #182431;
+  --headerbar-bg-color: #f1f3f5;
+  --headerbar-fg-color: #182431;
+  --headerbar-backdrop-color: #f1f3f5;
+  --sidebar-bg-color: #e9ecef;
+  --sidebar-fg-color: #182431;
+  --sidebar-backdrop-color: #e9ecef;
+  --secondary-sidebar-bg-color: #e9ecef;
+  --card-bg-color: #ffffff;
+  --card-fg-color: #182431;
+  --dialog-bg-color: #ffffff;
+  --dialog-fg-color: #182431;
+  --popover-bg-color: #ffffff;
+  --popover-fg-color: #182431;
+  --overview-bg-color: #f1f3f5;
+  --destructive-bg-color: #e01b24;
+  --destructive-color: #c01c28;
+  --error-color: #c01c28;
+  --success-color: #187649;
+  --warning-color: #886003;
+  --taara-fill: #e5e8eb;
+  --taara-text-secondary: #5b6672;
+  --taara-separator: #e3e6ea;
+  --taara-control-edge: #7b858f;
+  --taara-track: #d6dade;
+  --taara-tint: rgba(36,31,49,0.14);
+  --taara-hover: rgba(36,31,49,0.07);
+  --taara-star: #f5c211;
+  --taara-inkline: #2b2833;
+  --destructive-fg-color: #ffffff;
+  --taara-shadow-1: 0 1px 3px rgba(24,36,49,.06), 0 6px 18px rgba(24,36,49,.07);
+  --taara-shadow-2: 0 4px 12px rgba(24,36,49,.08), 0 16px 40px rgba(24,36,49,.10);
+  --taara-shadow-3: 0 8px 20px rgba(24,36,49,.10), 0 28px 64px rgba(24,36,49,.16);
+}
+
+/* ---------- type ---------- */
+window, popover, tooltip { font-family: "Lexend", sans-serif; font-size: 14px; }
+.title-1 { font-size: 32px; font-weight: 400; }
+.title-2 { font-size: 20px; font-weight: 600; }
+.heading, .title-4 { font-size: 16px; font-weight: 600; }
+.body { font-size: 16px; }
+.caption { font-size: 12px; }
+.numeric { font-feature-settings: "tnum"; }
+.dim-label, .dimmed, row .subtitle, preferencesgroup .description, .description { color: var(--taara-text-secondary); opacity: 1; }
+
+preferencesgroup .description { font-size: 14px; }
+
+/* ---------- controls are pills ---------- */
+button, menubutton > button, splitbutton > button, splitbutton > menubutton > button,
+dropdown > button, entry, passwordentry, spinbutton, toggle-group, toggle-group > toggle {
+  border-radius: 9999px;
+}
+button { min-height: 34px; padding: 0 16px; font-weight: 600; }
+button.image-button, button.circular, menubutton.image-button > button { min-width: 34px; padding: 0; }
+button:not(.flat):not(.suggested-action):not(.destructive-action):not(.opaque):not(.raised) { background-color: var(--taara-fill); }
+headerbar button:not(.flat):not(.suggested-action):not(.destructive-action):not(.opaque):not(.raised), button.flat { background-color: transparent; }
+button.flat:hover, headerbar button:not(.flat):not(.suggested-action):not(.destructive-action):not(.opaque):not(.raised):hover { background-color: var(--taara-hover); }
+button.destructive-action { background-color: var(--destructive-bg-color); color: var(--destructive-fg-color); }
+windowcontrols > button { min-width: 24px; min-height: 24px; padding: 0 4px; }
+windowcontrols > button:hover { background-color: transparent; }
+.linked:not(.vertical) > button { border-radius: 0; }
+.linked:not(.vertical) > button:first-child { border-radius: 9999px 0 0 9999px; }
+.linked:not(.vertical) > button:last-child { border-radius: 0 9999px 9999px 0; }
+entry, passwordentry { min-height: 40px; padding: 0 16px; }
+entry.search, searchbar entry, dropdown > button, spinbutton { min-height: 36px; }
+/* an empty field still shows its edge: 3:1 */
+entry, passwordentry, spinbutton { background-color: var(--view-bg-color); box-shadow: inset 0 0 0 1px var(--taara-control-edge); }
+row.spin spinbutton, row.entry text, row entry { box-shadow: none; background-color: transparent; }
+toggle-group { background-color: var(--taara-fill); padding: 3px; }
+toggle-group > toggle { min-height: calc(36px - 6px); padding: 0 16px; }
+toggle-group > toggle:checked { background-color: var(--accent-bg-color); color: var(--accent-fg-color); box-shadow: none; }
+
+/* 52 x 28. GTK adds I and O marks when the person turns on Status Shapes in Accessibility. */
+switch > slider { min-width: 23px; min-height: 22px; }
+switch:checked > image { color: var(--accent-fg-color); }
+switch:checked > slider { background-color: var(--accent-fg-color); }
+switch:not(:checked), checkbutton > check:not(:checked):not(:indeterminate), checkbutton > radio:not(:checked):not(:indeterminate) { box-shadow: inset 0 0 0 1.5px var(--taara-control-edge); }
+
+/* ---------- corner scale ---------- */
+popover > contents { border-radius: 24px; padding: 6px; box-shadow: var(--taara-shadow-2); }
+popover.menu modelbutton { border-radius: 9999px; min-height: 34px; padding: 0 12px; }
+popover.menu modelbutton:hover { background-color: var(--taara-hover); }
+floating-sheet > sheet { border-radius: 24px; box-shadow: var(--taara-shadow-3); }
+.card, list.boxed-list { border-radius: 16px; box-shadow: var(--taara-shadow-1); }
+list.boxed-list > row:first-child { border-top-left-radius: 16px; border-top-right-radius: 16px; }
+list.boxed-list > row:last-child { border-bottom-left-radius: 16px; border-bottom-right-radius: 16px; }
+list.boxed-list > row { border-bottom-color: var(--taara-separator); }
+textview.taara-area, .taara-code { border-radius: 12px; }
+checkbutton > check { border-radius: 8px; }
+.taara-kbd { border-radius: 4px; padding: 1px 6px; font-family: "JetBrains Mono", monospace; font-size: 12px; background-color: var(--taara-fill); }
+.taara-tile { border-radius: 24px; padding: 24px; background-color: var(--card-bg-color); box-shadow: var(--taara-shadow-1); }
+.taara-chip { border-radius: 9999px; min-height: 24px; padding: 0 10px; font-size: 12px; font-weight: 500; background-color: var(--taara-fill); }
+
+/* ---------- one selection style ---------- */
+row:selected, .navigation-sidebar > row:selected, gridview > child:selected, columnview row:selected {
+  background-color: var(--accent-bg-color); color: var(--accent-fg-color);
+}
+row.activatable:hover:not(:selected), .navigation-sidebar > row:hover:not(:selected) { background-color: var(--taara-hover); }
+.navigation-sidebar > row { border-radius: 8px; min-height: 40px; padding: 0 12px; }
+
+/* ---------- rows ---------- */
+list.boxed-list > row > box.header { min-height: 48px; margin-left: 16px; margin-right: 16px; }
+.taara-page { padding: 24px; border-spacing: 24px; transition: padding 350ms cubic-bezier(0.2, 0, 0, 1), border-spacing 350ms cubic-bezier(0.2, 0, 0, 1); }
+list.boxed-list > row > box.header > .title { margin-top: 12px; margin-bottom: 12px; }   /* 60 px with a caption */
+
+/* ---------- toast and tooltip: inkline pills ---------- */
+toast { border-radius: 9999px; background-color: var(--taara-inkline); color: #ffffff; box-shadow: var(--taara-shadow-2); }
+toast button:not(.circular):not(.suggested-action):not(.destructive-action):not(.opaque):not(.raised) { background-color: alpha(#ffffff, 0.16); color: #ffffff; }
+toast button:not(.circular):not(.suggested-action):not(.destructive-action):not(.opaque):not(.raised):hover { background-color: alpha(#ffffff, 0.26); }
+toast button.circular { color: #ffffff; }
+tooltip.background { border-radius: 9999px; background-color: var(--taara-inkline); color: #ffffff; padding: 2px 8px; }
+
+/* ---------- focus: 2 px ring, 2 px gap ---------- */
+button:focus-visible, toggle:focus-visible, switch:focus-visible, checkbutton:focus-visible, scale:focus-visible {
+  outline: 2px solid var(--accent-bg-color); outline-offset: 2px;
+}
+
+/* ---------- motion: GTK skips all of this when Reduce Animation is on ---------- */
+button, toggle-group > toggle, row, modelbutton, entry {
+  transition: background-color 150ms cubic-bezier(0.2, 0, 0, 1), color 150ms cubic-bezier(0.2, 0, 0, 1), transform 150ms cubic-bezier(0.2, 0, 0, 1), box-shadow 150ms cubic-bezier(0.2, 0, 0, 1), outline-color 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+button:active { transform: scale(0.97); }
+switch, switch > slider, checkbutton > check, checkbutton > radio { transition: all 350ms cubic-bezier(0.2, 0, 0, 1); }
+list, list row > box.header, .taara-tile, .navigation-sidebar > row { transition: min-height 350ms cubic-bezier(0.2, 0, 0, 1), padding 350ms cubic-bezier(0.2, 0, 0, 1), background-color 150ms cubic-bezier(0.2, 0, 0, 1); }
+@keyframes taara-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes taara-pop { from { opacity: 0; transform: scale(0.92); } to { opacity: 1; transform: none; } }
+.taara-appear, .taara-stagger > * { animation: taara-rise 350ms cubic-bezier(0.2, 0, 0, 1) both; }
+.taara-pop { animation: taara-pop 350ms cubic-bezier(0.2, 0, 0, 1) both; }
+.taara-appear.large { animation-duration: 450ms; }
+.taara-stagger > *:nth-child(1) { animation-delay: 0ms; }
+.taara-stagger > *:nth-child(2) { animation-delay: 60ms; }
+.taara-stagger > *:nth-child(3) { animation-delay: 120ms; }
+.taara-stagger > *:nth-child(4) { animation-delay: 180ms; }
+.taara-stagger > *:nth-child(5) { animation-delay: 240ms; }
+.taara-stagger > *:nth-child(6) { animation-delay: 300ms; }
+.taara-stagger > *:nth-child(n+7) { animation-delay: 300ms; }
+
+/* ---------- compact: put .taara-compact on the window ---------- */
+.taara-compact button { min-height: 28px; padding: 0 12px; }
+.taara-compact button.image-button, .taara-compact button.circular { min-width: 28px; padding: 0; }
+.taara-compact entry, .taara-compact passwordentry { min-height: 32px; padding: 0 12px; }
+.taara-compact entry.search, .taara-compact dropdown > button, .taara-compact spinbutton { min-height: 30px; }
+.taara-compact toggle-group { padding: 1px; }
+.taara-compact toggle-group > toggle { min-height: calc(30px - 2px); padding: 0 12px; }
+.taara-compact headerbar { min-height: 40px; }
+.taara-compact .navigation-sidebar > row { min-height: 30px; }
+.taara-compact list.boxed-list > row > box.header { min-height: 34px; margin-left: 12px; margin-right: 12px; }
+.taara-compact .taara-page { padding: 16px; border-spacing: 16px; }
+.taara-compact list.boxed-list > row > box.header > .title { margin-top: 5px; margin-bottom: 5px; }   /* 46 px */
+.taara-compact popover.menu modelbutton { min-height: 28px; }
+.taara-compact .taara-tile { padding: 16px; }

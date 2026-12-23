@@ -64,34 +64,37 @@ class EventPopover(Gtk.Popover):
         details: EventDetails,
         on_edit: Callable[[], None],
         on_delete: Callable[[], None] | None,
+        on_duplicate: Callable[[], None] | None,
+        on_join: Callable[[], None] | None,
         open_link: Callable[[str], None],
     ):
         super().__init__(css_classes=["event-popover"])
         self._open_link = open_link
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, width_request=300)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, width_request=352)
 
         # The calendar's color dot, the title, and when.
-        head = Gtk.Box(spacing=12, margin_top=6, margin_start=6, margin_end=6)
+        head = Gtk.Box(spacing=12)
         head.append(
             Gtk.Box(
                 valign=Gtk.Align.START,
-                margin_top=6,
+                margin_top=9,
+                margin_start=3,
+                margin_end=3,
                 css_classes=["event-dot", color_css_class(details.color)],
             )
         )
-        texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
+        texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         title = Gtk.Label(
-            label=details.title or _("Untitled Event"), xalign=0, wrap=True, css_classes=["title-4"]
+            label=details.title or _("Untitled Event"), xalign=0, wrap=True, css_classes=["title-2"]
         )
         texts.append(title)
-        texts.append(Gtk.Label(label=details.when, xalign=0, wrap=True, css_classes=["dim-label"]))
-        if details.repeats:
-            texts.append(Gtk.Label(label=details.repeats, xalign=0, wrap=True, css_classes=["dim-label"]))
+        texts.append(Gtk.Label(label=details.when, xalign=0, wrap=True, css_classes=["dimmed"]))
         head.append(texts)
         box.append(head)
 
         # Only the details that exist, one per line.
         rows = [
+            ("media-playlist-repeat-symbolic", _("Repeats"), details.repeats, False),
             ("mark-location-symbolic", _("Location"), details.location, True),
             ("alarm-symbolic", _("Reminder"), details.reminder, False),
             ("x-office-calendar-symbolic", _("Calendar"), details.calendar, False),
@@ -99,10 +102,12 @@ class EventPopover(Gtk.Popover):
         ]
         shown = [row for row in rows if row[2]]
         if shown:
-            lines = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_start=6, margin_end=6)
+            lines = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
             for icon, name, text, address in shown:
                 line = Gtk.Box(spacing=12)
-                image = Gtk.Image(icon_name=icon, valign=Gtk.Align.START, css_classes=["dim-label"])
+                image = Gtk.Image(
+                    icon_name=icon, valign=Gtk.Align.START, margin_top=2, css_classes=["dimmed"]
+                )
                 image.update_property([Gtk.AccessibleProperty.LABEL], [name])
                 line.append(image)
                 label = Gtk.Label(
@@ -113,19 +118,27 @@ class EventPopover(Gtk.Popover):
                 lines.append(line)
             box.append(lines)
 
-        box.append(Gtk.Separator())
-        footer = Gtk.Box(spacing=6, margin_bottom=0)
+        footer = Gtk.Box(spacing=4)
         if on_delete is not None:
             trash = Gtk.Button(
                 icon_name="user-trash-symbolic", tooltip_text=_("Delete Event"), css_classes=["flat"]
             )
             trash.connect("clicked", lambda _b: (self.popdown(), on_delete()))
             footer.append(trash)
+        if on_duplicate is not None:
+            duplicate = Gtk.Button(
+                icon_name="edit-copy-symbolic", tooltip_text=_("Duplicate"), css_classes=["flat"]
+            )
+            duplicate.connect("clicked", lambda _b: (self.popdown(), on_duplicate()))
+            footer.append(duplicate)
+        footer.append(Gtk.Box(hexpand=True))
+        if on_join is not None:
+            join = Gtk.Button(label=_("_Join"), use_underline=True, css_classes=["suggested-action"])
+            join.connect("clicked", lambda _b: (self.popdown(), on_join()))
+            footer.append(join)
         edit = Gtk.Button(
             label=_("_Details") if details.readonly else _("_Edit…"),
             use_underline=True,
-            halign=Gtk.Align.END,
-            hexpand=True,
         )
         edit.connect("clicked", lambda _b: (self.popdown(), on_edit()))
         footer.append(edit)

@@ -13,6 +13,8 @@ from .i18n import _, ngettext
 from .model import ical
 from .widgets.draw import fmt_time
 
+QUARTERS = {0.25: "¼", 0.5: "½", 0.75: "¾"}
+
 
 def city_name(tzid: str) -> str:
     """ "America/New_York" → "New York"."""
@@ -50,3 +52,13 @@ def describe(tzid: str, when: datetime | None = None) -> tuple[str, str]:
         amount = f"{'+' if hours > 0 else '−'}{abs(hours):g}"
         diff = ngettext("{amount} hour", "{amount} hours", max(1, round(abs(hours)))).format(amount=amount)
     return fmt_time(there), f"{day} · {diff}"
+
+
+def ahead(tzid: str) -> str:
+    """ "5 h ahead", "3½ h behind"… compared with here, for the sidebar."""
+    hours = offset_hours(tzid)
+    if hours == 0:
+        return _("Same time")
+    whole, part = divmod(abs(hours), 1)
+    amount = f"{int(whole) or ''}{QUARTERS.get(part, '')}"
+    return (_("{n} h ahead") if hours > 0 else _("{n} h behind")).format(n=amount)

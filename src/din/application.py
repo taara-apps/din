@@ -20,7 +20,7 @@ from .i18n import _
 from .model import ical
 from .model.eds import Backend
 from .reminders import ReminderService
-from .resources import RESOURCE_BASE
+from .resources import RESOURCE_BASE, load_font
 from .search_provider import SearchProvider
 from .widgets import style
 from .widgets.calendars import CalendarsPage
@@ -113,6 +113,7 @@ class Application(Adw.Application):
         self.window.search_entry.set_text(text)
 
     def do_startup(self):
+        load_font()  # before anything draws text
         Adw.Application.do_startup(self)
         GLib.set_application_name("Din")
         style.install()

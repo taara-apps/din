@@ -3,8 +3,8 @@ using Adw 1;
 translation-domain "din";
 
 template $DinTaskDialog: Adw.Dialog {
-  content-width: 420;
-  content-height: 560;
+  content-width: 480;
+  content-height: 720;
 
   child: Adw.ToolbarView {
     [top]
@@ -49,6 +49,8 @@ template $DinTaskDialog: Adw.Dialog {
       }
 
       Adw.PreferencesGroup {
+        title: _("When");
+
         Adw.ExpanderRow due_row {
           title: _("D_ue Date");
           use-underline: true;
@@ -68,10 +70,12 @@ template $DinTaskDialog: Adw.Dialog {
           }
         }
 
+      }
+
+      Adw.PreferencesGroup {
         Adw.ComboRow list_row {
           title: _("_List");
           use-underline: true;
-          use-subtitle: true;
         }
       }
 
