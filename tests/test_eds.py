@@ -15,7 +15,7 @@ if not os.environ.get("DIN_EDS_TEST"):
 
 from gi.repository import GLib
 
-from din.model.eds import Backend, LocalCalendar
+from din.model.eds import SHARED_PREFIX, Backend, LocalCalendar
 from din.model.models import Event, Freq, Scope
 
 RANGE = (datetime(2026, 9, 1), datetime(2026, 12, 1))
@@ -562,6 +562,26 @@ def test_evolution_calendars_are_copied_once(backend, tmp_path):
     assert sorted(p.name for p in again.local.paths()) == sorted(p.name for p in fresh.local.paths())
 
 
+def test_shared_calendars_are_never_copied(backend, tmp_path):
+    """The copy from Evolution runs again when one of its calendars couldn't be read. By
+    then Evolution also lists Din's own calendars: copying those would double them."""
+    root = tmp_path / "din"
+    first = Backend(local_root=root, share=True)
+    uid = first.add_local_calendar("Mine", "#3584e4")
+    pump(first, lambda: first.registry and first.registry.ref_source(SHARED_PREFIX + uid))
+    pump(first, lambda: not first.starting and first._pending == 0)
+    first.local.load_state()
+    first.local.state["migration-done"] = False  # one failed
+    first.local.save_state()
+
+    again = Backend(local_root=root, share=True)
+    pump(again, lambda: again.local.state["migration-done"] and not again._migrating)
+    assert [c.name for c in again.calendars.values()].count("Mine") == 1
+    assert not any(p.name.startswith(SHARED_PREFIX) for p in again.local.paths())
+    assert again.registry.ref_source(SHARED_PREFIX + uid).get_enabled()
+    again.set_sharing(False)
+
+
 def test_a_first_calendar_when_there_is_none(tmp_path, monkeypatch):
     """Nothing to add events to (no Evolution, or its calendar can't be read): Din makes
     a calendar, once. After that, removing the last one is respected."""
@@ -573,7 +593,7 @@ def test_a_first_calendar_when_there_is_none(tmp_path, monkeypatch):
     made = [c for c in fresh.calendars.values() if c.name == "My Calendar" and isinstance(c, LocalCalendar)]
     assert len(made) == 1
     pump(fresh, lambda: fresh.calendars[made[0].uid].loaded and fresh.local.state_path.exists())
-    assert '"has-calendar": true' in fresh.local.state_path.read_text()
+    pump(fresh, lambda: '"has-calendar": true' in fresh.local.state_path.read_text())
     n = len(fresh.local.paths())
     again = Backend(local_root=root)
     pump(again, lambda: again.ensure_calendar("My Calendar"))
