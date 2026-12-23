@@ -5,16 +5,39 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import TYPE_CHECKING
 
-from gi.repository import Gdk, GLib, Graphene, Gtk
+from gi.repository import Gdk, GLib, Gtk
 
-from ..model.models import TaskMark
-from .draw import RADIUS, Palette, event_bar, on_task_box, stroke_rect
+from ..layout import DRAG_THRESHOLD, DragState
+from ..model.models import Occurrence, TaskMark
+from .draw import Palette, fill_rect, on_task_box, stroke_rect
 
-MAX_COPY_HEIGHT = 120  # the faded copy under the pointer is at most this tall
-DRAG_THRESHOLD = 6  # pixels the pointer moves before a click counts as a drag
-CONTROL_KEYS = (Gdk.KEY_Control_L, Gdk.KEY_Control_R)
+CONTROL, SHIFT, ALT = (
+    Gdk.ModifierType.CONTROL_MASK,
+    Gdk.ModifierType.SHIFT_MASK,
+    Gdk.ModifierType.ALT_MASK,
+)
+MODIFIER_KEYS = {
+    Gdk.KEY_Control_L: CONTROL,
+    Gdk.KEY_Control_R: CONTROL,
+    Gdk.KEY_Shift_L: SHIFT,
+    Gdk.KEY_Shift_R: SHIFT,
+    Gdk.KEY_Alt_L: ALT,
+    Gdk.KEY_Alt_R: ALT,
+}
+ARROWS = {
+    Gdk.KEY_Left: "left",
+    Gdk.KEY_Right: "right",
+    Gdk.KEY_Up: "up",
+    Gdk.KEY_Down: "down",
+    Gdk.KEY_KP_Left: "left",
+    Gdk.KEY_KP_Right: "right",
+    Gdk.KEY_KP_Up: "up",
+    Gdk.KEY_KP_Down: "down",
+}
+NUDGE_WAIT_MS = 600  # after the last arrow key, events moved with them are saved
 
 if TYPE_CHECKING:
     from ..window import Window
@@ -24,6 +47,10 @@ class Canvas(Gtk.Overlay):
     """A custom-drawn calendar surface.
 
     Routes clicks, double-clicks, context clicks, drags and keys to on_* methods.
+    Dragging events works alike in all of them: the whole selection comes along, Alt
+    (or Ctrl, once it has begun) copies, Shift keeps the day or the time, Alt at an
+    edge moves both ends, and Escape stops it. Ctrl+drag, or Shift+drag from an empty
+    place, selects what's in a box.
     What's drawn is invisible to screen readers, so views also describe it with
     set_accessible_items(): an invisible, non-interactive layer of widgets on
     top that screen readers can read (days as lists, events as list items).
@@ -47,8 +74,15 @@ class Canvas(Gtk.Overlay):
         # How the current click selects: "replace", "extend" (Ctrl/Shift held) or
         # "context" (right-click keeps a selection it lands in).
         self.press_mode = "replace"
-        self.drag_copy = False  # Ctrl held while dragging: copy instead of move
+        self._hits = Hits()
+        self._move: DragState | None = None  # events being moved, copied or resized
         self._drag_offset: tuple[float, float] | None = None  # while dragging
+        self._held = Gdk.ModifierType(0)  # the modifier keys held while dragging
+        self._stopped = False  # this drag was stopped with Escape
+        self._box: tuple[float, float, float, float] | None = None  # selecting in a box
+        self._box_from: list[Occurrence] | None = None  # and what was selected before it
+        self._later: str | None = None  # a click that only selects if it isn't a drag
+        self._nudge = 0  # the timer that saves what the arrow keys moved
 
         click = Gtk.GestureClick(button=0)
         click.connect("pressed", self._on_pressed)
@@ -73,7 +107,7 @@ class Canvas(Gtk.Overlay):
 
         keys = Gtk.EventControllerKey()
         keys.connect("key-pressed", lambda _c, keyval, _code, state: self._on_key(keyval, state))
-        keys.connect("key-released", lambda _c, keyval, _code, _state: self._on_control(keyval, False))
+        keys.connect("key-released", lambda _c, keyval, _code, _state: self._on_modifier(keyval, False))
         self.add_controller(keys)
 
         focus = Gtk.EventControllerFocus()
@@ -136,21 +170,36 @@ class Canvas(Gtk.Overlay):
         root = self.get_root()
         return self.has_focus() and bool(root and root.get_focus_visible())
 
+    # -- the pointer --------------------------------------------------------
+
+    def occurrence_at(self, x: float, y: float) -> Occurrence | None:
+        kind, payload, _box = self._hits.find(x, y, reverse=True)
+        return _occurrence(payload) if kind == "occ" else None
+
     def _on_pressed(self, gesture, n_press, x, y):
+        self.finish_nudge()
         self.grab_focus()
-        state = gesture.get_current_event_state()
-        extend = state & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.SHIFT_MASK)
+        extend = bool(gesture.get_current_event_state() & (CONTROL | SHIFT))
         self.press_mode = "extend" if extend else "replace"
         self._plain_click = n_press == 1 and not extend and gesture.get_current_button() == Gdk.BUTTON_PRIMARY
-        self._dragged = False
+        self._dragged, self._later = False, None
         if gesture.get_current_button() == Gdk.BUTTON_SECONDARY:
             self._context(x, y)
         elif n_press == 2:
             self.on_double(x, y)
         elif n_press == 1:
-            self.on_press(x, y)
+            occ, selected = self.occurrence_at(x, y), self.host.selection
+            if extend or (occ and len(selected) > 1 and any(o.key == occ.key for o in selected)):
+                # It may be the start of a drag of them all, or of a box: decided on release.
+                self._later = self.press_mode
+            else:
+                self.on_press(x, y)
 
     def _on_released(self, _gesture, n_press, x, y):
+        later, self._later = self._later, None
+        if later and not self._dragged:
+            self.press_mode = later
+            self.on_press(x, y)
         if self._plain_click and n_press == 1 and not self._dragged:
             self.on_click(x, y)
         self._plain_click = False
@@ -160,88 +209,211 @@ class Canvas(Gtk.Overlay):
         self.on_press(x, y)
         self.host.show_context_menu(self, x, y)
 
-    def _on_drag_begin(self, _g, x, y):
+    # -- dragging -----------------------------------------------------------
+
+    def _on_drag_begin(self, gesture, x, y):
         self._origin = (x, y)
-        self.on_drag_begin(x, y)
+        self._stopped = False
+        self._read_modifiers(gesture)
+        occ = self.occurrence_at(x, y)
+        if self._held & CONTROL or (self._held & SHIFT and (occ is None or isinstance(occ, TaskMark))):
+            self._box_from = list(self.host.selection)
+        else:
+            self.on_drag_begin(x, y)
 
     def _on_drag_update(self, gesture, dx, dy):
-        self._update_drag_copy(gesture)
+        self._read_modifiers(gesture)
         self._drag_to(dx, dy)
 
     def _drag_to(self, dx, dy):
-        if abs(dx) > DRAG_THRESHOLD or abs(dy) > DRAG_THRESHOLD:
+        if self._stopped:
+            return
+        if abs(dx) + abs(dy) >= DRAG_THRESHOLD:
             self._dragged = True  # a drag, not a click: no popover
         self._drag_offset = (dx, dy)
+        if self._dragged and self.host.selection_bar.get_visible():
+            self.host.update_selection_bar()  # out of the way
         x, y = self._origin[0] + dx, self._origin[1] + dy
+        if self._box_from is not None:
+            if self._dragged:
+                self._select_box(x, y)
+                self.on_dragging()
+            return
+        m = self._move
+        if m:
+            if not m.active:
+                if not m.update_active(dx, dy):
+                    return
+                self._pick_up(m)
+            m.copy = m.mode == "move" and bool(self._held & (ALT | CONTROL))
+            m.both = m.mode != "move" and bool(self._held & ALT)
         self.on_drag_update(x, y, dx, dy)
-        # Duplicating: a faded copy of the event follows the pointer.
-        m = getattr(self, "_move", None)
-        if m and m.active and m.mode == "move" and m.grab and self.drag_copy:
-            gx, gy, w, h = m.grab
-            # With the times it will get, unless it's changing between all-day and timed.
-            copy = m.preview() if m.has_target and not m.crossed else m.occ
-            self.host.drag_layer.show(
-                self, copy, x - gx, y - min(gy, MAX_COPY_HEIGHT / 2), w, min(h, MAX_COPY_HEIGHT)
-            )
-        else:
-            self.host.drag_layer.hide()
+        if self._dragged:
+            self.on_dragging()
+
+    @property
+    def dragging(self) -> bool:
+        """Is something being dragged, or a box?"""
+        return self._dragged and self._drag_offset is not None
+
+    def _pick_up(self, m: DragState) -> None:
+        """The whole selection comes along, if what was grabbed is part of it."""
+        if not any(o.key == m.occ.key for o in self.host.selection):
+            self.host.select(m.occ, None)
+        m.group = list(self.host.selection)
+        if m.mode != "move":  # days for all-day events, times for the others
+            m.group = [o for o in m.group if o.event.all_day == m.occ.event.all_day]
 
     def _on_drag_end(self, gesture, dx, dy):
-        self._update_drag_copy(gesture)
+        if self._stopped:
+            self._stopped = False
+            return
+        self._read_modifiers(gesture)
+        self._drag_to(dx, dy)
         self._drag_offset = None
-        self.host.drag_layer.hide()
+        if self._box_from is not None:
+            boxed = self._box is not None
+            self._box = self._box_from = None
+            self.queue_draw()
+            if boxed:
+                self.host.announce_selection()
+            self.host.update_selection_bar()
+            return
         self.on_drag_end(self._origin[0] + dx, self._origin[1] + dy)
 
-    def _on_control(self, keyval: int, pressed: bool) -> bool:
-        """Pressing or releasing Ctrl mid-drag switches between moving and copying."""
-        if keyval in CONTROL_KEYS and self._drag_offset is not None and self.drag_copy != pressed:
-            self.drag_copy = pressed
+    def drop(self) -> None:
+        """Let go of the events being dragged: they go where they are shown."""
+        m, self._move = self._move, None
+        self.set_cursor_from_name(None)
+        self.show_drag()
+        self.host.update_selection_bar()
+        if m and m.changed:
+            self.host.apply_changes(
+                m.changes(), copy=m.copy, all_day=None if m.crossed is None else not m.occ.is_banner,
+                moved=m.mode == "move",
+            )  # fmt: skip
+
+    def cancel_drag(self) -> bool:
+        """Escape: everything goes back to where it was. Was anything being dragged?"""
+        dragging = self._drag_offset is not None and self._dragged
+        if not dragging and not self._nudge:
+            return False
+        if self._nudge:
+            GLib.source_remove(self._nudge)
+            self._nudge = 0
+        if self._box_from is not None:
+            self.host.select_many(self._box_from)
+        self._stopped = self._drag_offset is not None
+        self._drag_offset = self._move = self._box = self._box_from = None
+        self.set_cursor_from_name(None)
+        self.on_drag_stopped()
+        self.show_drag()
+        self.host.update_selection_bar()
+        return True
+
+    def _select_box(self, x: float, y: float) -> None:
+        x0, y0 = self._origin
+        x, y = max(0, min(x, self.get_width())), max(0, min(y, self.get_height()))
+        self._box = (min(x0, x), min(y0, y), max(x0, x), max(y0, y))
+        left, top, right, bottom = self._box
+        picked = {o.key: o for o in self._box_from}
+        for hx, hy, w, h, kind, payload in self._hits.items:
+            if kind == "occ" and hx < right and hx + w > left and hy < bottom and hy + h > top:
+                occ = _occurrence(payload)
+                if not isinstance(occ, TaskMark):
+                    picked.setdefault(occ.key, occ)
+        if picked.keys() != {o.key for o in self.host.selection}:
+            self.host.select_many(list(picked.values()))
+        self.queue_draw()
+
+    def draw_box(self, cr, pal: Palette) -> None:
+        """What a box being dragged selects. Drawn under the events."""
+        if self._box:
+            x0, y0, x1, y1 = self._box
+            fill_rect(cr, x0, y0, x1 - x0, y1 - y0, pal.accent_alpha(0.14))
+            stroke_rect(cr, x0, y0, x1 - x0, y1 - y0, pal.accent_bg, 0, 1)
+
+    def _read_modifiers(self, gesture) -> None:
+        if gesture is not None:
+            self._held = gesture.get_current_event_state() & (CONTROL | SHIFT | ALT)
+
+    def _on_modifier(self, keyval: int, pressed: bool) -> bool:
+        """Pressing or letting go of Alt, Ctrl or Shift counts at once, mid-drag."""
+        flag = MODIFIER_KEYS.get(keyval)
+        if flag and self._drag_offset is not None:
+            self._held = self._held | flag if pressed else self._held & ~flag
             self._drag_to(*self._drag_offset)
         return False
 
-    def _update_drag_copy(self, gesture) -> None:
-        state = gesture.get_current_event_state()
-        self.drag_copy = bool(state & Gdk.ModifierType.CONTROL_MASK)
-
     def drag_cursor(self) -> str:
-        return "copy" if self.drag_copy else "grabbing"
+        return "copy" if self._move and self._move.copy else "grabbing"
+
+    # -- the keyboard -------------------------------------------------------
 
     def _on_key(self, keyval: int, state: Gdk.ModifierType) -> bool:
-        if keyval in CONTROL_KEYS:
-            return self._on_control(keyval, True)
-        if state & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.ALT_MASK):
+        if keyval in MODIFIER_KEYS:
+            return self._on_modifier(keyval, True)
+        if keyval == Gdk.KEY_Escape:
+            return self.cancel_drag()
+        if keyval in ARROWS and self.host.selection and not state & ALT:
+            # Events are selected: the arrow keys move them, and with Ctrl resize them.
+            return self._nudge_by(ARROWS[keyval], bool(state & CONTROL), bool(state & SHIFT))
+        if state & (CONTROL | ALT):
             return False  # leave Ctrl/Alt shortcuts to the window
-        if keyval == Gdk.KEY_Menu or (keyval == Gdk.KEY_F10 and state & Gdk.ModifierType.SHIFT_MASK):
+        if keyval == Gdk.KEY_Menu or (keyval == Gdk.KEY_F10 and state & SHIFT):
             # The keyboard's way to the context menu: at the selected event, if any.
             x, y = self._menu_point()
             self.press_mode = "context"
             self.host.show_context_menu(self, x, y)
             return True
         if keyval == Gdk.KEY_space:
-            self.host.cycle_selection(-1 if state & Gdk.ModifierType.SHIFT_MASK else 1)
+            self.host.cycle_selection(-1 if state & SHIFT else 1)
             return True
-        moves = {
-            Gdk.KEY_Left: "left",
-            Gdk.KEY_Right: "right",
-            Gdk.KEY_Up: "up",
-            Gdk.KEY_Down: "down",
-            Gdk.KEY_KP_Left: "left",
-            Gdk.KEY_KP_Right: "right",
-            Gdk.KEY_KP_Up: "up",
-            Gdk.KEY_KP_Down: "down",
-        }
-        if keyval in moves:
-            self.on_move(moves[keyval])
+        if keyval in ARROWS:
+            self.on_move(ARROWS[keyval])
             return True
         return False
+
+    def _nudge_by(self, direction: str, resize: bool, more: bool) -> bool:
+        step = self.nudge_step(direction, resize, more)
+        if step is None or self._drag_offset is not None:
+            return False
+        days, shift = step
+        m, mode = self._move, "resize-end" if resize else "move"
+        if m and m.mode != mode:
+            self.finish_nudge()
+            m = None
+        if m is None:
+            occ = self.host.selected
+            least = timedelta(minutes=self.host.config["snap-minutes"])
+            m = DragState(occ, None, mode, list(self.host.selection), active=True, least=least)
+            if not m.lifted:
+                return False  # read-only
+            self._move = m
+        m.days += days
+        m.shift += shift
+        self.show_drag()
+        if shift and hasattr(view := self.host.view(), "reveal"):
+            view.reveal(m.previews()[0].start)
+        if self._nudge:
+            GLib.source_remove(self._nudge)
+        self._nudge = GLib.timeout_add(NUDGE_WAIT_MS, self.finish_nudge)
+        return True
+
+    def finish_nudge(self) -> bool:
+        """Save what the arrow keys moved: once, a moment after the last of them."""
+        if self._nudge:
+            GLib.source_remove(self._nudge)
+            self._nudge = 0
+            self.drop()
+        return GLib.SOURCE_REMOVE
 
     def _menu_point(self) -> tuple[float, float]:
         """Where a menu opened from the keyboard points: the selected event's
         middle, or the middle of the view."""
         selected = {o.key for o in self.host.selection}
-        for x, y, w, h, _kind, payload in getattr(self, "_hits", Hits()).items:
-            occ = payload[0] if isinstance(payload, tuple) else payload
-            if getattr(occ, "key", None) in selected:
+        for x, y, w, h, kind, payload in self._hits.items:
+            if kind == "occ" and _occurrence(payload).key in selected:
                 return x + w / 2, y + h / 2
         return self.get_width() / 2, self.get_height() / 2
 
@@ -260,11 +432,6 @@ class Canvas(Gtk.Overlay):
 
     def draw(self, cr, width, height): ...
 
-    def draw_drag_copy(self, cr, occ, x, y, w, h) -> None:
-        """The event as it looks in this view, for the copy under the pointer."""
-        # In the selected style: a plain neutral chip would vanish once faded.
-        event_bar(cr, self, x, y, w, h, occ.color, occ.event.title, True, self.theme.font("caption-heading"))
-
     def on_press(self, x, y): ...
 
     def on_double(self, x, y): ...
@@ -281,6 +448,25 @@ class Canvas(Gtk.Overlay):
     def on_drag_update(self, x, y, dx, dy): ...
 
     def on_drag_end(self, x, y): ...
+
+    def on_dragging(self) -> None:
+        """After each move of a drag, or of a box."""
+
+    def on_drag_stopped(self) -> None:
+        """Escape: forget anything of the drag that the base class doesn't know."""
+
+    def show_drag(self) -> None:
+        """What's being dragged changed: draw it."""
+        self.queue_draw()
+
+    def nudge_step(self, direction: str, resize: bool, more: bool) -> tuple[int, timedelta] | None:
+        """The days and time an arrow key moves the selected events by. resize: moves
+        their end instead (Ctrl). more: further (Shift). None: the key does nothing."""
+        return None
+
+
+def _occurrence(payload) -> Occurrence:
+    return payload[0] if isinstance(payload, tuple) else payload
 
 
 class Hits:
@@ -301,36 +487,3 @@ class Hits:
             if (kind is None or k == kind) and x <= px < x + w and y <= py < y + h:
                 return k, payload, (x, y, w, h)
         return None, None, None
-
-
-class DragLayer(Gtk.DrawingArea):
-    """The faded copy of an event that follows the pointer while it's being
-    duplicated (Ctrl+drag). It lies over all the views, so the copy can move
-    between the all-day row and the time grid."""
-
-    def __init__(self):
-        super().__init__(can_target=False, can_focus=False)
-        self._copy = None  # (source canvas, occurrence, x, y, w, h), in this widget
-        self.set_draw_func(lambda _a, cr, _w, _h: self._draw(cr))
-
-    def show(self, source: Canvas, occ, x, y, w, h) -> None:
-        ok, point = source.compute_point(self, Graphene.Point().init(x, y))
-        if ok:
-            self._copy = (source, occ, point.x, point.y, w, h)
-            self.queue_draw()
-
-    def hide(self) -> None:
-        if self._copy:
-            self._copy = None
-            self.queue_draw()
-
-    def _draw(self, cr) -> None:
-        if not self._copy:
-            return
-        source, occ, x, y, w, h = self._copy
-        cr.push_group()
-        source.draw_drag_copy(cr, occ, x, y, w, h)
-        # A thin outline in the text color keeps it apart from the events below.
-        stroke_rect(cr, x, y, w, h, source.palette().fg_alpha(0.5), RADIUS, 1)
-        cr.pop_group_to_source()
-        cr.paint_with_alpha(0.75)

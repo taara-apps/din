@@ -15,6 +15,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, GObject, Graphene, Gtk, Pango
 from . import desktop, places, printing, weather, worldclock
 from .config import Config
 from .i18n import N_, _, ngettext, pgettext
+from .layout import Change, align_starts, same_length, space_evenly
 from .model import ical, repeat
 from .model.dates import date_format, fmt_day, month_first
 from .model.eds import Backend, Calendar
@@ -46,7 +47,6 @@ from .widgets.calendars import (
     grouped_calendars,
     new_calendar_dialog,
 )
-from .widgets.canvas import DragLayer
 from .widgets.dialogs import FormDialog, add_row, menu_item, menu_style, popup_at, popup_menu, rectangle
 from .widgets.dock import Dock
 from .widgets.draw import (
@@ -67,6 +67,7 @@ from .widgets.minicalendar import MiniCalendar
 from .widgets.month import MonthView
 from .widgets.print_dialog import PrintDialog
 from .widgets.quickentry import QuickEntry
+from .widgets.selectionbar import ALIGN, SelectionBar
 from .widgets.style import check_css_class, color_css_class, event_dot, set_color_class
 from .widgets.tasks import TaskDialog, task_row
 from .widgets.timegrid import ZOOM_STEP, TimeGridView
@@ -247,7 +248,7 @@ class Window(Adw.ApplicationWindow):
         self.backend = backend
         self.config = config
         self.theme = Theme(self.style_probes)
-        self.drag_layer = DragLayer()  # the copy under the pointer while duplicating
+        self.selection_bar = SelectionBar()  # over the views, while several events are selected
         self.hour_zoom = config["hour-zoom"]  # day and week views; saved a moment after changing
         weather.set_unit(config["temperature-unit"])
         self.weather = WeatherService(config)  # the forecast shown under the days
@@ -256,7 +257,7 @@ class Window(Adw.ApplicationWindow):
         self._forget_event_texts()
         self.place_checker = places.PlaceChecker(config, self.refresh)
         self._zoom_save = 0
-        self.views_overlay.add_overlay(self.drag_layer)
+        self.views_overlay.add_overlay(self.selection_bar)
         self.current = date.today()  # the date the visible period is built around
         self.target: date | datetime = self.current  # focused day/slot, for paste & new
         self.selection: list[Occurrence] = []
@@ -264,6 +265,7 @@ class Window(Adw.ApplicationWindow):
         self.history = History()
         self._visible_range = None
         self._select_after_refresh: set | None = None
+        self._undo_toast: Adw.Toast | None = None  # the one about the last change
         self._drops: list[Drop] = []  # dragged events waiting for the calendar to save them
 
         self.set_default_size(config["width"], config["height"])
@@ -475,7 +477,10 @@ class Window(Adw.ApplicationWindow):
             "duplicate": self.duplicate,
             "delete": self.delete_selection,
             "select-all": self.select_all,
-            "select-none": lambda: self.select(None, None),
+            "select-none": self.select_none,
+            "align-starts": lambda: self._line_up(align_starts, _("{n} events start together")),
+            "same-length": lambda: self._line_up(same_length, _("{n} events made the same length")),
+            "space-evenly": lambda: self._line_up(self._spaced, _("{n} events spaced evenly")),
             "undo": self.undo,
             "redo": self.redo,
             "print": self.print_checklist,
@@ -491,7 +496,7 @@ class Window(Adw.ApplicationWindow):
         }
         for name, fn in simple.items():
             action = Gio.SimpleAction.new(name, None)
-            action.connect("activate", lambda _a, _p, fn=fn: fn())
+            action.connect("activate", lambda _a, _p, fn=fn: self._run_action(fn))
             self.add_action(action)
         move = Gio.SimpleAction.new("move-to-calendar", GLib.VariantType.new("s"))
         move.connect("activate", lambda _a, p: self.move_to_calendar(p.get_string()))
@@ -504,6 +509,15 @@ class Window(Adw.ApplicationWindow):
             action = Gio.SimpleAction.new(f"view-{name}", None)
             action.connect("activate", lambda _a, _p, n=name: self.stack.set_visible_child_name(n))
             self.add_action(action)
+
+    def _run_action(self, fn: Callable[[], None]) -> None:
+        if fn != self.select_none:  # events moved with the arrow keys are saved first
+            self._finish_nudge()
+        fn()
+
+    def _finish_nudge(self) -> None:
+        if hasattr(view := self.view(), "finish_nudge"):
+            view.finish_nudge()
 
     def _zoom(self, factor: float) -> None:
         view = self.view()
@@ -534,6 +548,11 @@ class Window(Adw.ApplicationWindow):
             self.lookup_action(name).set_enabled(has)
         for name in ("cut", "delete"):
             self.lookup_action(name).set_enabled(editable)
+        timed = sum(not o.is_banner and not o.event.readonly for o in self.selection)
+        self.lookup_action("align-starts").set_enabled(timed > 1)
+        self.lookup_action("same-length").set_enabled(timed > 1)
+        self.lookup_action("space-evenly").set_enabled(timed > 2)
+        self.update_selection_bar()
         self.lookup_action("paste").set_enabled(bool(self.clipboard))
         self.lookup_action("undo").set_enabled(bool(self.history.undo))
         self.lookup_action("redo").set_enabled(bool(self.history.redo))
@@ -988,6 +1007,7 @@ class Window(Adw.ApplicationWindow):
         if narrow != self.narrow:
             self.narrow = narrow  # month dots with the day's events underneath; 3-day week
             self._update_view_titles()
+            self.update_selection_bar()
             self.views["month"].queue_draw()
             self.views["week"]._redraw()
             self.refresh()
@@ -1320,8 +1340,8 @@ class Window(Adw.ApplicationWindow):
                 self.selection = [o for o in self.selection if o.key != occ.key]
             else:
                 self.selection = self.selection + [occ]
-        elif mode == "context" and occ is not None and occ.key in keys:
-            pass
+        elif mode == "extend" or (mode == "context" and occ is not None and occ.key in keys):
+            pass  # Ctrl+click on an empty place keeps what's selected
         else:
             self.selection = [occ] if occ else []
         if target is not None:
@@ -1332,22 +1352,34 @@ class Window(Adw.ApplicationWindow):
         self._update_actions()
         self._refresh_day_list()
         if len(self.selection) > 1:
-            self._announce(
-                ngettext("{n} event selected", "{n} events selected", len(self.selection)).format(
-                    n=len(self.selection)
-                )
-            )
+            self.announce_selection()
+
+    def select_none(self) -> None:
+        """Escape: stops a drag, or clears the selection."""
+        if not (hasattr(view := self.view(), "cancel_drag") and view.cancel_drag()):
+            self.select(None, None)
+
+    def select_many(self, occs: list[Occurrence]) -> None:
+        self._select_after_refresh = None
+        self.selection = occs
+        self.view().set_selected({o.key for o in occs})
+        self._update_actions()
+
+    def update_selection_bar(self) -> None:
+        """While several events are selected, but out of the way while they're dragged."""
+        view = self.view()
+        dragging = hasattr(view, "dragging") and view.dragging
+        self.selection_bar.update(0 if dragging else len(self.selection), self.narrow)
+        shown = self.selection_bar.get_visible()
+        (self.toasts.add_css_class if shown else self.toasts.remove_css_class)("above-selection")
+
+    def announce_selection(self) -> None:
+        n = len(self.selection)
+        self._announce(ngettext("{n} event selected", "{n} events selected", n).format(n=n))
 
     def select_all(self) -> None:
-        start, end = self._visible_range
-        self.selection = self.backend.occurrences(start, end)
-        self.view().set_selected({o.key for o in self.selection})
-        self._update_actions()
-        self._announce(
-            ngettext("{n} event selected", "{n} events selected", len(self.selection)).format(
-                n=len(self.selection)
-            )
-        )
+        self.select_many(self.backend.occurrences(*self._visible_range))
+        self.announce_selection()
 
     def show_context_menu(self, widget: Gtk.Widget, x: float, y: float) -> None:
         """Taara's context menu order (design/taara/components/ContextMenu.md): do it
@@ -1381,6 +1413,8 @@ class Window(Adw.ApplicationWindow):
                 (_("_Copy"), "win.copy", "edit-paste-symbolic", None, "<Control>c"),
                 (_("Cu_t"), "win.cut", "edit-cut-symbolic", None, "<Control>x"),
             )
+            if n > 1:
+                section(*((_(label), action, icon) for icon, label, action in ALIGN))
             editable = [o for o in self.selection if not o.event.readonly]
             current = {o.event.calendar for o in editable}
             targets = [c for c in self.backend.writable_calendars() if {c.uid} != current]
@@ -1661,8 +1695,9 @@ class Window(Adw.ApplicationWindow):
         )
         self._edit_new(draft)
 
-    def _add(self, events: list[Event], label: str, drops: list[Drop] = ()) -> None:
-        """Create events; select them once they appear. drops: one per event, if dragged."""
+    def _add(self, events: list[Event], label: str, drops: list[Drop] = (), done: str | None = None) -> None:
+        """Create events; select them once they appear. drops: one per event, if dragged.
+        done: the toast."""
         for ev in events:
             cal = self.backend.calendar(ev.calendar)
             if cal is None or cal.readonly:
@@ -1674,9 +1709,11 @@ class Window(Adw.ApplicationWindow):
             for drop, uid in zip(drops, uids, strict=False):  # so the saved copy replaces the dropped one
                 drop.shown.event.uid = uid
             self._select_after_refresh = {
-                (ev.calendar, uid, None, ev.start) for ev, uid in zip(events, uids, strict=False)
+                (ev.calendar, uid, ev.start) for ev, uid in zip(events, uids, strict=False)
             }
             self.refresh()
+            if done:
+                self.toast(done, undo=True)
 
         self._write(
             ops,
@@ -1771,45 +1808,134 @@ class Window(Adw.ApplicationWindow):
             None if draft.readonly else lambda: self.delete_occurrence(occ),
         )
 
-    def move_occurrence(
-        self, occ: Occurrence, start: datetime, end: datetime, copy: bool = False, all_day: bool | None = None
+    def apply_changes(
+        self,
+        changes: list[Change],
+        copy: bool = False,
+        all_day: bool | None = None,
+        moved: bool = True,
+        done: str | None = None,
     ) -> None:
-        """A drag ended: move the event, or with Ctrl held, copy it there.
+        """Events were moved, copied or resized, with the pointer or the arrow keys.
 
-        all_day: set when the drag crossed between the all-day row and the time grid.
+        all_day: set when a drag crossed between the all-day row and the hours.
+        moved: False if their length changed. done: what the toast says instead.
         """
+        if copy:
+            self._copy_to(changes, all_day)
+            return
+        changes = [c for c in changes if all_day is not None or (c[1], c[2]) != (c[0].start, c[0].end)]
+        if not changes:
+            return
+        n, title = len(changes), changes[0][0].event.title
+        if done is None and n == 1:
+            done = (_("“{title}” moved") if moved else _("“{title}” changed")).format(title=title)
+        elif done is None:
+            done = (
+                ngettext("{n} event moved", "{n} events moved", n)
+                if moved
+                else ngettext("{n} event changed", "{n} events changed", n)
+            ).format(n=n)
+        if n > 1:
+            self._change_many(changes, done, moved)
+            return
+        [(occ, start, end)] = changes
+        change = self._times(start, end, all_day)
+        edited = self._with_series_rule(occ, occ.event.clone(**change))
+        edited.uid, edited.raw = occ.event.uid, occ.event.raw
+        [drop] = self._drop([(occ, self._shown(occ, change))])
+        self._save_occurrence(occ, edited, "move" if moved else "change", drop, done)
+
+    @staticmethod
+    def _times(start: datetime, end: datetime, all_day: bool | None) -> dict:
         change = {"start": start, "end": end}
         if all_day is not None:
             change.update(all_day=all_day, tzid=None)
-        if copy:
-            source = occ.event
-            ev = source.clone(**change)
+        return change
+
+    @staticmethod
+    def _shown(occ: Occurrence, change: dict, **extra) -> Occurrence:
+        event = replace(occ.event, **change, **extra)
+        return Occurrence(event, change["start"], change["end"], rid=occ.rid, color=occ.color)
+
+    def _copy_to(self, changes: list[Change], all_day: bool | None) -> None:
+        """Alt+drag: copies where they were dropped; the originals stay."""
+        events, shown = [], []
+        for occ, start, end in changes:
+            change = self._times(start, end, all_day)
+            ev = occ.event.clone(**change)
             if occ.is_instance:  # copy just this occurrence, not the series
                 one_off(ev)
+            events.append(ev)
             # Read-only until saved: it has no place in the calendar to drag it from yet.
-            drop = self._drop(None, Occurrence(replace(ev, readonly=True), start, end, color=occ.color))
-            self._add([ev], _("Duplicate “{title}”").format(title=source.title), [drop])
-            return
-        moved = self._with_series_rule(occ, occ.event.clone(**change))
-        moved.uid, moved.raw = occ.event.uid, occ.event.raw
-        drop = self._drop(
-            occ, Occurrence(replace(occ.event, **change), start, end, rid=occ.rid, color=occ.color)
+            copied = self._shown(occ, change, readonly=True)
+            copied.rid = None
+            shown.append((None, copied))
+        n, title = len(events), events[0].title
+        if n == 1:
+            label = _("Duplicate “{title}”").format(title=title)
+            done = _("“{title}” duplicated").format(title=title)
+        else:
+            label = ngettext("Duplicate {n} event", "Duplicate {n} events", n).format(n=n)
+            done = ngettext("{n} event duplicated", "{n} events duplicated", n).format(n=n)
+        self._add(events, label, self._drop(shown), done)
+
+    def _change_many(self, changes: list[Change], done: str, moved: bool) -> None:
+        """Several events in one step, undone in one step. Of repeating events, only the
+        ones selected change: asking about each would be one question after another."""
+        ops, snapshots, shown = [], {}, []
+        failure = _("Couldn’t save the events")
+        for occ, start, end in changes:
+            change = self._times(start, end, None)
+            edited = self._with_series_rule(occ, occ.event.clone(**change))
+            edited.uid, edited.raw = occ.event.uid, occ.event.raw
+            where = (occ.event.calendar, occ.event.uid)
+            if where not in snapshots:
+                snapshots[where] = self.backend.snapshot(*where)
+            try:
+                ops.append(self.backend.plan_save(occ, edited, Scope.THIS if occ.is_instance else Scope.ALL))
+            except (KeyError, ValueError, OverflowError):  # a calendar that's gone, or the end of time
+                self.toast(failure)
+                self.refresh()
+                return
+            shown.append((occ, self._shown(occ, change)))
+        n = len(changes)
+        label = (
+            ngettext("Move {n} event", "Move {n} events", n)
+            if moved
+            else ngettext("Change {n} event", "Change {n} events", n)
         )
-        self._save_occurrence(occ, moved, "move", drop)
+        self._write(
+            ops,
+            label.format(n=n),
+            list(snapshots.values()),
+            lambda _results: self.toast(done, undo=True),
+            failure=failure,
+            drops=self._drop(shown),
+            calendars=[calendar for calendar, _uid in snapshots],
+        )
+
+    def _line_up(self, arrange: Callable[[list[Occurrence]], list[Change]], done: str) -> None:
+        occs = [o for o in self.selection if not o.is_banner and not o.event.readonly]
+        if len(occs) > 1:
+            self.apply_changes(arrange(occs), moved=False, done=done.format(n=len(occs)))
+
+    def _spaced(self, occs: list[Occurrence]) -> list[Change]:
+        return space_evenly(occs, self.config["snap-minutes"])
 
     # -- dropped events ---------------------------------------------------------------
     # A drop is written in the background, and the calendar reports the change a
     # moment later. Until then the event is shown where it was dropped, so it doesn't
     # jump back to where it came from.
 
-    def _drop(self, occ: Occurrence | None, shown: Occurrence) -> Drop:
-        """Show shown in place of occ (None for a new copy) until the drop is saved."""
-        drop = Drop(occ.key if occ else None, shown)
-        self._drops.append(drop)
-        if occ and any(o.key == occ.key for o in self.selection):  # it stays selected
-            self.selection = [shown if o.key == occ.key else o for o in self.selection]
+    def _drop(self, shown: list[tuple[Occurrence | None, Occurrence]]) -> list[Drop]:
+        """Show events in place of others (None for a new copy) until they're saved."""
+        drops = [Drop(occ.key if occ else None, new) for occ, new in shown]
+        self._drops += drops
+        new = {d.old_key: d.shown for d in drops if d.old_key}
+        self.selection = [new.get(o.key, o) for o in self.selection]  # they stay selected
         self.refresh()
-        return drop
+        return drops
 
     def _with_drops(self, occs: list[Occurrence], start: datetime, end: datetime) -> list[Occurrence]:
         if not self._drops:
@@ -1852,8 +1978,10 @@ class Window(Adw.ApplicationWindow):
         self.refresh()
         self._refresh_lists()
 
-    def _save_occurrence(self, occ: Occurrence, edited: Event, kind: str, drop: Drop | None = None) -> None:
-        """kind: "change" (from the editor) or "move" (a drag, shown in place as drop)."""
+    def _save_occurrence(
+        self, occ: Occurrence, edited: Event, kind: str, drop: Drop | None = None, done: str | None = None
+    ) -> None:
+        """kind: "change" or "move". drop: a dragged event, shown in place. done: the toast."""
         ev = occ.event
         snapshots = [self.backend.snapshot(ev.calendar, ev.uid)]
         if edited.calendar and edited.calendar != ev.calendar:
@@ -1881,6 +2009,7 @@ class Window(Adw.ApplicationWindow):
                 label,
                 # Undo also removes the event that "this and following" added.
                 lambda results: snapshots + [(ev.calendar, uid, []) for uid in results if uid],
+                (lambda _results: self.toast(done, undo=True)) if done else None,
                 failure=_("Couldn’t save “{title}”").format(title=ev.title),
                 drops=drops,
             )
@@ -2194,6 +2323,7 @@ class Window(Adw.ApplicationWindow):
         """Restore the newest entry of source, saving the current state to target."""
         if not source:
             return
+        self._dismiss_undo()
         label, snapshots = source.pop()
         current = [
             self.backend.snapshot(cal, uid) for cal, uid, _texts in snapshots if self.backend.calendar(cal)
@@ -2334,9 +2464,17 @@ class Window(Adw.ApplicationWindow):
         for plan in self._big_imports:
             plan.stop.set()
 
+    def _dismiss_undo(self) -> None:
+        if self._undo_toast:
+            self._undo_toast.dismiss()
+            self._undo_toast = None
+
     def toast(self, title: str, undo: bool = False) -> None:
         toast = Adw.Toast(title=title, timeout=5, use_markup=False)
         if undo:
+            # Undo is for the last change: the toasts about earlier ones make way.
+            self._dismiss_undo()
+            self._undo_toast = toast
             toast.set_button_label(_("_Undo"))
             toast.set_action_name("win.undo")
         self.toasts.add_toast(toast)

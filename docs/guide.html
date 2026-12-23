@@ -240,11 +240,12 @@
             <table>
               <thead><tr><th scope="col">To</th><th scope="col">Do this</th></tr></thead>
               <tbody>
-                <tr><td>Move</td><td>Drag the event to another time or day, in any view.</td></tr>
-                <tr><td>Change the length</td><td>Drag the bottom edge of the event in the day or week view.</td></tr>
+                <tr><td>Move</td><td>Drag the event to another time or day, in any view. Every selected event comes along. Hold <kbd>Shift</kbd> to keep the day or the time. The arrow keys move the selected events too.</td></tr>
+                <tr><td>Change the length</td><td>Drag the top or bottom edge of the event in the day or week view; hold <kbd>Alt</kbd> to move both ends at once. Or <kbd>Ctrl</kbd> <kbd>↑</kbd> and <kbd>Ctrl</kbd> <kbd>↓</kbd>.</td></tr>
                 <tr><td>Make all-day, or give it a time</td><td>Drag it between the all-day row and the hours.</td></tr>
-                <tr><td>Duplicate</td><td>Hold <kbd>Ctrl</kbd> while dragging, or press <kbd>Ctrl</kbd> <kbd>D</kbd>.</td></tr>
-                <tr><td>Select several</td><td><kbd>Ctrl</kbd> or <kbd>Shift</kbd> and click. <kbd>Ctrl</kbd> <kbd>A</kbd> selects all you can see; <kbd>Esc</kbd> clears.</td></tr>
+                <tr><td>Duplicate</td><td>Hold <kbd>Alt</kbd> while dragging, or press <kbd>Ctrl</kbd> <kbd>D</kbd>.</td></tr>
+                <tr><td>Select several</td><td>Hold <kbd>Ctrl</kbd> and drag a box around them, or <kbd>Ctrl</kbd> or <kbd>Shift</kbd> and click. <kbd>Ctrl</kbd> <kbd>A</kbd> selects all you can see; <kbd>Esc</kbd> clears.</td></tr>
+                <tr><td>Line several up</td><td>With several selected, a bar offers <b>Align Start Times</b>, <b>Make Same Length</b> and <b>Space Evenly</b>.</td></tr>
                 <tr><td>Copy, cut and paste</td><td><kbd>Ctrl</kbd> <kbd>C</kbd> or <kbd>Ctrl</kbd> <kbd>X</kbd>, click a day or a time, then <kbd>Ctrl</kbd> <kbd>V</kbd>. Several events keep their spacing.</td></tr>
                 <tr><td>Delete</td><td><kbd>Delete</kbd>. A message offers <b>Undo</b>.</td></tr>
                 <tr><td>Undo and redo</td><td><kbd>Ctrl</kbd> <kbd>Z</kbd> and <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Z</kbd>: your last 50 changes, even after restarting.</td></tr>
@@ -255,11 +256,11 @@
             <picture>
               <source srcset="images/copydrag-dark.webp" media="(prefers-color-scheme: dark)">
               <img src="images/copydrag-light.webp" width="800" height="360" loading="lazy"
-                   alt="Copying the design review to Tuesday with Ctrl held: the original stays on Monday, a faded copy follows the pointer and a dashed outline shows where it will land.">
+                   alt="Copying the design review to Tuesday with Alt held: the original stays on Monday, faded, and lines across the week show when the copy would begin and end.">
             </picture>
-            <figcaption>Duplicating with <kbd>Ctrl</kbd> held: a faded copy follows the pointer, and the outline shows where it will land.</figcaption>
+            <figcaption>Duplicating with <kbd>Alt</kbd> held: the original stays, faded, and lines show when the copy would begin and end.</figcaption>
           </figure>
-          <p>While dragging, press or let go of <kbd>Ctrl</kbd> to switch between moving and copying.</p>
+          <p>While dragging, press or let go of <kbd>Alt</kbd> to switch between moving and copying. <kbd>Esc</kbd> puts everything back.</p>
         </section>
 
         <section id="repeating">
@@ -469,13 +470,16 @@
                   <tr><td>New event</td><td><kbd>Ctrl</kbd> <kbd>N</kbd></td></tr>
                   <tr><td>Open the selected event, or create one</td><td><kbd>Enter</kbd></td></tr>
                   <tr><td>Select more events</td><td><kbd>Ctrl</kbd> and click</td></tr>
+                  <tr><td>Select in a box</td><td><kbd>Ctrl</kbd> and drag</td></tr>
                   <tr><td>Select all visible events</td><td><kbd>Ctrl</kbd> <kbd>A</kbd></td></tr>
                   <tr><td>Clear the selection</td><td><kbd>Esc</kbd></td></tr>
                   <tr><td>Copy</td><td><kbd>Ctrl</kbd> <kbd>C</kbd></td></tr>
                   <tr><td>Cut</td><td><kbd>Ctrl</kbd> <kbd>X</kbd></td></tr>
                   <tr><td>Paste</td><td><kbd>Ctrl</kbd> <kbd>V</kbd></td></tr>
                   <tr><td>Duplicate</td><td><kbd>Ctrl</kbd> <kbd>D</kbd></td></tr>
-                  <tr><td>Duplicate by dragging</td><td><kbd>Ctrl</kbd> and drag</td></tr>
+                  <tr><td>Duplicate by dragging</td><td><kbd>Alt</kbd> and drag</td></tr>
+                  <tr><td>Move the selected events</td><td>Arrow keys; with <kbd>Shift</kbd>, an hour at a time</td></tr>
+                  <tr><td>Resize the selected events</td><td><kbd>Ctrl</kbd> <kbd>↑</kbd> and <kbd>Ctrl</kbd> <kbd>↓</kbd></td></tr>
                   <tr><td>Delete</td><td><kbd>Delete</kbd></td></tr>
                   <tr><td>Undo</td><td><kbd>Ctrl</kbd> <kbd>Z</kbd></td></tr>
                   <tr><td>Redo</td><td><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Z</kbd></td></tr>

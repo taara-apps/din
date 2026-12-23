@@ -10,11 +10,12 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING
 
-from gi.repository import Adw, Gdk, GObject, Graphene, Gtk, Pango
+from gi.repository import Adw, GObject, Gtk, Pango
 
 from .. import worldclock
 from ..i18n import N_, _, ngettext
 from .draw import fmt_time
+from .reorder import ReorderList
 from .style import color_css_class, set_color_class
 
 if TYPE_CHECKING:
@@ -41,7 +42,6 @@ BUTTONS = {  # icon, tooltip, action
     "print": ("document-print-symbolic", N_("Print"), "win.print"),
 }
 NEXT_EVENT_DAYS = 7  # how far ahead "Next event" looks
-DRAG_ICON_MARGIN = 16  # around a dragged row, for its tilt and shadow (style.css)
 
 
 def shown_items(config) -> list[str]:
@@ -241,11 +241,12 @@ class DockPage(Adw.PreferencesPage):
         self.add(top)
         self._group = Adw.PreferencesGroup(
             title=_("Items"),
-            description=_("What the bar shows, from left to right. Drag the handles to change the order."),
+            description=_("What the bar shows, from left to right. Drag them to change the order."),
         )
         show.bind_property("active", self._group, "sensitive", GObject.BindingFlags.SYNC_CREATE)
         self.add(self._group)
-        self._rows: list[Adw.ActionRow] = []
+        self._list = ReorderList(self._move)
+        self._group.add(self._list)
         self._fill()
 
     def _on_show(self, row, _pspec) -> None:
@@ -254,10 +255,8 @@ class DockPage(Adw.PreferencesPage):
 
     def _fill(self, focus: str | None = None) -> None:
         """Rows for the shown items in their order, then the others. The shown ones
-        are reordered by dragging their handle, or with Alt+↑ and Alt+↓."""
-        for row in self._rows:
-            self._group.remove(row)
-        self._rows = []
+        are reordered by dragging, or with Alt+↑ and Alt+↓."""
+        rows, focused = [], None
         shown = shown_items(self.config)
         names = {item: (name, description) for item, name, description in ITEMS}
         order = shown + [item for item, _n, _d in ITEMS if item not in shown]
@@ -280,99 +279,24 @@ class DockPage(Adw.PreferencesPage):
             if movable:
                 handle.set_tooltip_text(_("Drag to Reorder (Alt+↑ or Alt+↓)"))
                 handle.set_cursor_from_name("grab")
-                self._make_draggable(row, handle)
-                keys = Gtk.ShortcutController()
-                for accel, step in (("<Alt>Up", -1), ("<Alt>Down", 1)):
-                    keys.add_shortcut(
-                        Gtk.Shortcut.new(
-                            Gtk.ShortcutTrigger.parse_string(accel),
-                            Gtk.CallbackAction.new(lambda *_a, it=item, st=step: self._move(it, st) or True),
-                        )
-                    )
-                row.add_controller(keys)
-            self._group.add(row)
-            self._rows.append(row)
+            rows.append(row)
             if focus == item:  # keep the keyboard where it was
-                switch.grab_focus()
+                focused = switch
+        self._list.set_rows(rows, len(shown))
+        if focused:
+            focused.grab_focus()
 
-    # -- dragging ---------------------------------------------------------------------
-
-    def _make_draggable(self, row: Adw.ActionRow, handle: Gtk.Widget) -> None:
-        source = Gtk.DragSource(actions=Gdk.DragAction.MOVE)
-        source.connect("prepare", lambda _s, x, y: self._prepare(row, handle, x, y))
-        source.connect("drag-begin", lambda _s, drag: self._drag_begin(row, drag))
-        source.connect("drag-end", lambda *_args: self._drag_end(row))
-        handle.add_controller(source)
-        target = Gtk.DropTarget.new(GObject.TYPE_STRING, Gdk.DragAction.MOVE)
-        target.connect("motion", lambda _t, _x, y: self._drop_motion(row, y))
-        target.connect("leave", lambda _t: self._drop_mark(row, None))
-        target.connect("drop", lambda _t, value, _x, y: self._drop(row, value, y))
-        row.add_controller(target)
-
-    def _prepare(self, row, handle, x, y) -> Gdk.ContentProvider:
-        ok, point = handle.compute_point(row, Graphene.Point().init(x, y))
-        self._grab = (point.x, point.y) if ok else (x, y)  # where the row was picked up
-        return Gdk.ContentProvider.new_for_value(row.item)
-
-    def _drag_begin(self, row, drag) -> None:
-        """The row floats under the pointer, a little tilted; its place stays dimmed."""
-        copy = Adw.ActionRow(title=row.get_title(), subtitle=row.get_subtitle())
-        copy.add_prefix(Gtk.Image(icon_name="list-drag-handle-symbolic", css_classes=["drag-handle"]))
-        copy.add_suffix(Gtk.Switch(active=True, valign=Gtk.Align.CENTER))
-        frame = Gtk.ListBox(css_classes=["boxed-list", "dragged-row"], selection_mode=Gtk.SelectionMode.NONE)
-        frame.append(copy)
-        frame.set_size_request(row.get_width(), row.get_height())
-        Gtk.DragIcon.get_for_drag(drag).set_child(frame)
-        margin = DRAG_ICON_MARGIN  # room for the tilt and the shadow
-        drag.set_hotspot(int(self._grab[0]) + margin, int(self._grab[1]) + margin)
-        row.add_css_class("dragged-away")
-
-    def _drag_end(self, row) -> None:
-        row.remove_css_class("dragged-away")
-        for other in self._rows:
-            self._drop_mark(other, None)
-
-    def _drop_side(self, row, y) -> str:
-        return "above" if y < row.get_height() / 2 else "below"
-
-    def _drop_mark(self, row, side: str | None) -> None:
-        """A line in the accent color where the dragged row will land."""
-        for name in ("above", "below"):
-            (row.add_css_class if side == name else row.remove_css_class)(f"drop-{name}")
-
-    def _drop_motion(self, row, y) -> Gdk.DragAction:
-        if row.item not in shown_items(self.config):
-            self._drop_mark(row, None)
-            return 0
-        for other in self._rows:
-            if other is not row:
-                self._drop_mark(other, None)
-        self._drop_mark(row, self._drop_side(row, y))
-        return Gdk.DragAction.MOVE
-
-    def _drop(self, row, item: str, y) -> bool:
-        """item was dropped on row: it goes just above or below it."""
-        shown = shown_items(self.config)
-        if item not in shown or row.item not in shown or row.item == item:
-            return False
-        shown.remove(item)
-        index = shown.index(row.item) + (1 if self._drop_side(row, y) == "below" else 0)
-        shown.insert(index, item)
-        self._save(shown, item)
-        return True
-
-    # -- the keyboard, and saving ------------------------------------------------------
+    # -- saving ----------------------------------------------------------------------
 
     def _save(self, shown: list[str], focus: str) -> None:
         self.config["dock"] = shown
         self.window.dock.rebuild()
         self._fill(focus)
 
-    def _move(self, item: str, step: int) -> None:
+    def _move(self, start: int, to: int) -> None:
         shown = shown_items(self.config)
-        i = shown.index(item)
-        j = max(0, min(len(shown) - 1, i + step))
-        shown.insert(j, shown.pop(i))
+        item = shown.pop(start)
+        shown.insert(to, item)
         self._save(shown, item)
 
     def _toggle(self, item: str, on: bool) -> None:

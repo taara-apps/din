@@ -81,6 +81,7 @@ from din.application import Application
 from din.model.models import Event, Freq, Task
 from din.places import PlaceDetails
 from din.weather import Conditions, WeatherService
+from din.widgets.canvas import ALT
 from din.widgets.draw import week_start
 
 # Nothing goes online: every web request fails, and the lookups the screenshots
@@ -245,7 +246,7 @@ def edit(w):
 
 
 def copy_drag(w):
-    """Ctrl+drag "Design review" to the next day: the faded copy and where it lands."""
+    """Alt+drag "Design review" to the next day: the original stays, faded."""
     show_view("week")(w)
     grid = w.views["week"].grid
 
@@ -263,7 +264,7 @@ def copy_drag(w):
             return GLib.SOURCE_CONTINUE
         x, y, bw, bh = hit[:4]
         grid._on_drag_begin(None, x + bw / 2, y + 12)
-        grid.drag_copy = True
+        grid._held = ALT
         grid._drag_to(bw * 0.9, 36)
         return GLib.SOURCE_REMOVE
 
@@ -296,9 +297,7 @@ def reset(w) -> None:
         w.config["show-year-view"] = False
         w.apply_settings()
     w.search_bar.set_search_mode(False)
-    w.drag_layer.hide()
-    grid = w.views["week"].grid
-    grid._move, grid.drag_copy, grid._drag_offset = None, False, None
+    w.views["week"].cancel_drag()
     w.select(None, date.today())
 
 

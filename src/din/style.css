@@ -32,6 +32,7 @@ preferencesgroup > box > box.header .heading { font-size: 10.5pt; }
 .draw-edge { color: var(--taara-control-edge); }
 .draw-view { color: var(--view-bg-color); }
 .draw-off { color: var(--din-off-color); }
+.draw-shade { color: var(--shade-color); }
 
 /* ---------- the window ---------- */
 headerbar { min-height: 52px; }
@@ -53,6 +54,7 @@ dialog headerbar windowcontrols > button.image-button > image { background: none
 dialog windowcontrols > button.image-button:hover { background-color: var(--taara-hover); }
 .content-pane headerbar button.image-button > image, .content-pane headerbar menubutton > button > image { -gtk-icon-size: 20px; }
 .content-pane headerbar windowcontrols > button.image-button > image { -gtk-icon-size: 12px; }
+dialog .content-pane headerbar windowcontrols > button.image-button > image { -gtk-icon-size: 18px; }
 button.circular > image { -gtk-icon-size: 18px; }
 .mini-calendar button.circular > image { -gtk-icon-size: 16px; }
 /* The bars have their own line: no second one, or a shadow, where the content scrolls under. */
@@ -255,6 +257,22 @@ entry.quick { background-color: var(--taara-fill); }
 
 /* Undo and other messages stay clear of the bottom bar. */
 .above-bar toast { margin-bottom: 60px; }
+.above-selection toast { margin-bottom: 66px; }
+.above-bar.above-selection toast { margin-bottom: 118px; }
+
+/* While several events are selected: how many, and what to do with them (selectionbar.py). */
+.selection-bar {
+  margin-bottom: 16px;
+  padding: 5px 8px 5px 18px;
+  border-spacing: 2px;
+  border-radius: 9999px;
+  background-color: var(--popover-bg-color);
+  color: var(--popover-fg-color);
+  box-shadow: var(--taara-shadow-2);
+}
+.selection-bar > box { border-spacing: 2px; }
+.selection-bar separator { margin: 7px 4px; }
+.selection-bar > label { margin-right: 8px; }
 
 /* Check for Updates (updates.py), as in Raag. */
 .update-page { padding: 8px 24px 20px; }
@@ -270,19 +288,24 @@ entry.preferences-search { background-color: var(--taara-fill); box-shadow: none
 .dialog-title { padding: 0 14px; font-size: 15pt; font-weight: 600; }
 .preferences-sidebar > row:selected label { font-weight: 600; }
 
-/* Preferences → Bottom Bar: reordering items by dragging (dock.py). The grip is
-   dim until pointed at; the row being dragged floats tilted under the pointer,
-   its place dims, and a line in the accent color shows where it will land. */
+/* Reordering a list by dragging, as in Raag (reorder.py): the row's place stays, faded,
+   a card of it follows the pointer, and a line with a dot shows where it will land. */
 .drag-handle { opacity: var(--dim-opacity); padding: 6px 2px; }
 .drag-handle:hover { opacity: 1; }
 .drag-handle:disabled { opacity: var(--disabled-opacity); }
-row.dragged-away { opacity: 0.35; transition: opacity 150ms ease-out; }
-row.drop-above { box-shadow: inset 0 2px var(--accent-bg-color); }
-row.drop-below { box-shadow: inset 0 -2px var(--accent-bg-color); }
-.dragged-row {
-  margin: 16px;  /* DRAG_ICON_MARGIN in dock.py: room for the tilt and the shadow */
-  transform: rotate(-2deg);
-  box-shadow: 0 2px 4px var(--shade-color), 0 8px 24px var(--shade-color);
+row.lifted > * { opacity: 0.35; }
+.reorder-card {
+  background-color: var(--popover-bg-color);
+  color: var(--popover-fg-color);
+  border-radius: 16px;
+  box-shadow: var(--taara-shadow-2);
+}
+.drop-line > .line { min-height: 2px; background-color: var(--accent-bg-color); }
+.drop-line > .start {
+  min-width: 8px;
+  min-height: 8px;
+  border-radius: 9999px;
+  background-color: var(--accent-bg-color);
 }
 
 /* DropTarget: .ics files dragged over the window. A dashed outline in the accent

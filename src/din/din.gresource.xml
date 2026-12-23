@@ -19,6 +19,9 @@
     <file preprocess="xml-stripblanks">icons/scalable/actions/din-clock-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/din-bottom-bar-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/din-find-date-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/din-align-starts-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/din-same-length-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/din-space-evenly-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/din-no-results-symbolic.svg</file>
     <!-- The app's symbolic icon, for empty states, found even when not installed. -->
     <file preprocess="xml-stripblanks" alias="icons/scalable/apps/io.github.taara_apps.Din-symbolic.svg">data/icon-symbolic.svg</file>

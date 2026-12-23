@@ -57,6 +57,7 @@ NAMES = {
     "edit-cut": "scissors",
     "edit-find": "search",
     "edit-paste": "clipboard",
+    "edit-undo": "undo-2",
     "emoji-flags": "flag",
     "folder-download": "download",
     "folder-upload": "upload",
@@ -119,11 +120,14 @@ NAMES = {
     "x-office-calendar": "calendar-days",
 }
 OWN_NAMES = {
+    "din-align-starts": "align-start-horizontal",
     "din-bottom-bar": "panel-bottom",
     "din-calendars": "calendars",
     "din-clock": "clock",
     "din-find-date": "calendar-search",
     "din-no-results": "search-x",
+    "din-same-length": "stretch-horizontal",
+    "din-space-evenly": "align-vertical-space-around",
     "din-today": "calendar-check",
 }
 
