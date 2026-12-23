@@ -1,11 +1,12 @@
 # SPDX-FileCopyrightText: 2026 Nave Kuhar
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""The Adw.Application: app-wide actions, dialogs, background mode."""
+"""The Adw.Application: app-wide actions, dialogs, starting and quitting."""
 
 from __future__ import annotations
 
 import sys
+from collections.abc import Callable
 from datetime import date
 from importlib.resources import files
 
@@ -15,7 +16,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, GObject, Gtk
 
-from . import DONATE_URL, HELP_URL, VERSION, desktop, places
+from . import DONATE_URL, HELP_URL, VERSION, desktop, places, waiting
 from .config import Config
 from .i18n import _, ngettext
 from .model import ical
@@ -82,22 +83,26 @@ class Application(Adw.Application):
             resource_base_path=RESOURCE_BASE,
         )
         self.add_main_option(
-            desktop.BACKGROUND_OPTION,
+            waiting.BACKGROUND_OPTION,
             0,
             GLib.OptionFlags.NONE,
             GLib.OptionArg.NONE,
-            _("Start hidden, only showing reminders"),
+            _("Look at the calendars for reminders, without opening a window"),
             None,
         )
         self.window: Window | None = None
         self._start_hidden = False
-        self._held = False
+        self.wait_after = False  # become the reminder helper once this has quit
         self.search_provider = SearchProvider(self)
 
     # -- lifecycle ---------------------------------------------------------------
 
     def do_handle_local_options(self, options: GLib.VariantDict) -> int:
-        self._start_hidden = options.contains(desktop.BACKGROUND_OPTION)
+        self._start_hidden = options.contains(waiting.BACKGROUND_OPTION)
+        if self._start_hidden:
+            self.register(None)
+            if self.get_is_remote():  # it's open already, and looks by itself
+                return 0
         return -1  # continue normal startup
 
     def do_dbus_register(self, connection, object_path) -> bool:
@@ -131,14 +136,18 @@ class Application(Adw.Application):
         self._install_actions()
 
     def do_activate(self):
+        if self._start_hidden:
+            # At login, or for the reminder helper: show what was missed, write down
+            # what's to come, and quit.
+            self._start_hidden = False
+            self.hold()
+            self.reminders.when_ready(self.release)
+            return
         if self.window is None:
             self.window = Window(self, self.backend, self.config)
             self.window.connect("close-request", self._on_close_request)
-            self._apply_background_setting()
+            self.reminders.when_ready(self._ask_background)
             self._daily_check = DailyCheck(self)
-            if self._start_hidden:
-                self._start_hidden = False
-                return
         self.window.present()
 
     def _join(self, url: str) -> None:
@@ -162,42 +171,45 @@ class Application(Adw.Application):
             self.window.save_state()
         if hasattr(self, "reminders"):  # not if starting up failed
             self.reminders.save()
+            self.wait_after = self.reminders.hand_over()
         Gio.Settings.sync()  # settings are written in the background; finish before quitting
         Adw.Application.do_shutdown(self)
 
     def _on_close_request(self, window: Window) -> bool:
         window.save_state()
-        if self.config["run-in-background"] and not self.config["told-background"]:
-            self.config["told-background"] = True
-            note = Gio.Notification.new(_("Din Is Running in the Background"))
-            note.set_body(
-                _(
-                    "Reminders will keep appearing. Open Din again to see your "
-                    "calendar, or press Ctrl+Q in Din to quit."
-                )
-            )
-            self.send_notification("background", note)
-        return False  # hide (background) or close (quit), per hide-on-close
+        if not self.backend.writing:
+            return False
+        window.set_visible(False)
+        self._when_written(window.destroy)
+        return True
 
-    def _apply_background_setting(self) -> None:
-        """Keep the app alive with the window hidden, if the user wants that."""
-        background = self.config["run-in-background"]
-        if self.window:
-            self.window.set_hide_on_close(background)
-        if background and not self._held:
-            self.hold()
-            self._held = True
-            if desktop.IN_FLATPAK:  # so the sandbox lets it run without a window
-                desktop.request_background(desktop.autostart_enabled(self.config))
-        elif not background and self._held:
-            self.release()
-            self._held = False
+    def _quit(self) -> None:
+        self._when_written(self.quit)
+
+    def _when_written(self, then: Callable[[], None]) -> None:
+        """Quit only once every change is in its calendar, and in the undo history."""
+
+        def look() -> bool:
+            if self.backend.writing:
+                return GLib.SOURCE_CONTINUE
+            then()
+            return GLib.SOURCE_REMOVE
+
+        if self.backend.writing:
+            GLib.timeout_add(50, look)
+        else:
+            then()
+
+    def _ask_background(self) -> None:
+        """In a Flatpak: ask to wait for reminders without a window, if that's needed."""
+        if desktop.IN_FLATPAK and self.config["run-in-background"] and not self.reminders.desktop.active:
+            desktop.request_background(desktop.autostart_enabled(self.config))
 
     # -- actions -----------------------------------------------------------------
 
     def _install_actions(self) -> None:
         for name, handler in [
-            ("quit", self.quit),
+            ("quit", self._quit),
             ("about", self._show_about),
             ("preferences", self._show_preferences),
             ("shortcuts", self._show_shortcuts),
@@ -429,6 +441,11 @@ class Application(Adw.Application):
 
         switch("share_with_gnome", "share-with-gnome")
         switch("check_updates", "check-updates", apply=False)
+        if self.reminders.desktop.active:  # the desktop shows them, so there's little left for Din
+            get("closed_group").set_description(
+                _("GNOME shows your reminders, so Din doesn’t have to keep running.")
+            )
+            get("run_in_background").set_subtitle(_("For what GNOME doesn’t show, such as when to leave"))
         background = get("run_in_background")
         background.set_active(config["run-in-background"])
         background.connect("notify::active", self._on_background_toggled)
@@ -448,7 +465,7 @@ class Application(Adw.Application):
 
     def _on_background_toggled(self, row, _pspec) -> None:
         self.config["run-in-background"] = row.get_active()
-        self._apply_background_setting()
+        self._ask_background()
 
     def _show_shortcuts(self) -> None:
         builder = Gtk.Builder.new_from_resource(f"{RESOURCE_BASE}/ui/shortcuts-dialog.ui")
@@ -456,4 +473,8 @@ class Application(Adw.Application):
 
 
 def main() -> int:
-    return Application().run(sys.argv)
+    app = Application()
+    status = app.run(sys.argv)
+    if app.wait_after:
+        waiting.become(waiting.OPTION)
+    return status

@@ -15,8 +15,13 @@ DONATE_URL = "https://ko-fi.com/taaraapps"  # Donate to Taara, in the About dial
 
 def main() -> int:
     import locale
+    import sys
 
     locale.setlocale(locale.LC_ALL, "")
+    if sys.argv[1:] == ["--reminders"]:  # waiting while the app is closed: no GTK
+        from .waiting import main as wait
+
+        return wait()
     from .application import main as run
 
     return run()

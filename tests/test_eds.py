@@ -461,7 +461,7 @@ def test_reminders_fire_and_catch_up(backend, cal, tmp_path, monkeypatch):
     app = FakeApp()
     service = reminders.ReminderService(app, backend, config)
     service._ready = True
-    service.gnome_alarms = False
+    service.desktop._evolution = False
     due = service.check()
     assert sorted(o.event.title for o in due if o.event.calendar == cal.uid) == ["Earlier", "Soon"]
     assert service.check() == []  # nothing fires twice
@@ -653,7 +653,7 @@ def test_gnome_alarms_only_cover_evolution_calendars(backend, cal, kind, tmp_pat
     config = Config()
     config["reminders-checked"] = (now - timedelta(minutes=5)).isoformat()
     service = reminders.ReminderService(FakeApp(), backend, config)
-    service._ready, service.gnome_alarms = True, True
+    service._ready = service.desktop._evolution = True
     fired = [o.event.title for o in service.check() if o.event.calendar == cal.uid]
     assert fired == (["Mine"] if kind == "file" else [])
 

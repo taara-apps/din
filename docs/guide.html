@@ -277,15 +277,15 @@
 
         <section id="reminders">
           <h2>Reminders</h2>
-          <p>Reminders are desktop notifications with <b>Snooze 10 Minutes</b> and <b>Open</b> (or <b>Join</b> for a video meeting). They include reminders set in other apps, such as a calendar on your phone. With <b>Show in GNOME Calendar</b> on (the default), GNOME sends them, even while Din is closed. Otherwise Din sends them while it runs, and ones that came due while it wasn’t running are shown the next time it starts, up to two days back.</p>
+          <p>Reminders are desktop notifications. They include reminders set in other apps, such as a calendar on your phone. Din’s own have <b>Snooze 10 Minutes</b> and <b>Open</b> (or <b>Join</b> for a video meeting). Ones that came due while the computer was off are shown the next time Din starts, up to two days back.</p>
           <p>With <b>travel time</b> set, the time before the event is shaded in the day and week views, and a “Time to Leave” notification tells you when to go. It’s saved the same way Apple Calendar saves it, so it also shows on iPhones and Macs.</p>
-          <h3 id="background">Running in the background</h3>
-          <p>Closing the window (<kbd>Ctrl</kbd> <kbd>W</kbd>) keeps Din running, hidden, so reminders still arrive; opening it again brings the window back. <kbd>Ctrl</kbd> <kbd>Q</kbd> quits. In Preferences:</p>
+          <h3 id="background">While Din is closed</h3>
+          <p>On GNOME, the desktop shows your reminders itself (with <b>Show in GNOME Calendar</b> on, the default), so closing the window (<kbd>Ctrl</kbd> <kbd>W</kbd>) quits Din completely. On other desktops, and for what GNOME can’t show, such as when to leave, a small helper takes over. It sleeps until the next reminder, so it’s easy on the battery. In Preferences, under Notifications:</p>
           <ul>
-            <li><b>Run in background</b>: turn off to make closing the window quit Din.</li>
-            <li><b>Start at login</b>: starts Din hidden when you log in, so reminders come from the start.</li>
+            <li><b>Keep Reminding Me</b>: turn off to have no helper.</li>
+            <li><b>Start at Login</b>: reminders come before you open Din.</li>
           </ul>
-          <p>If GNOME’s own reminder service is running, Din leaves reminders to it, so you don’t get each one twice.</p>
+          <p>Din leaves to GNOME the reminders GNOME shows, so you don’t get each one twice.</p>
         </section>
 
         <section id="places">
@@ -411,7 +411,7 @@
                 <tr><td>Calendar View</td><td>First day of the week; 7, 4 or 3 days in the week view; hiding weekends; week numbers; a second time zone.</td></tr>
                 <tr><td>Weather and Places</td><td>Looking things up online, showing the weather, your place, and °C or °F.</td></tr>
                 <tr><td>Working Hours</td><td>Shade the time outside them in the day and week views, with their start and end.</td></tr>
-                <tr><td>Background</td><td>Run in background and start at login.</td></tr>
+                <tr><td>While Din Is Closed</td><td>Keep reminding, and start at login.</td></tr>
                 <tr><td>Bottom Bar</td><td>Showing the bar, and what’s in it.</td></tr>
                 <tr><td>Calendars</td><td>Everything under <a href="#calendars">Managing Calendars</a>.</td></tr>
               </tbody>

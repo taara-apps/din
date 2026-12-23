@@ -199,19 +199,18 @@ Adw.PreferencesPage notifications {
     }
   }
 
-  Adw.PreferencesGroup {
-    title: _("Background");
-    description: _("Without Show in GNOME Calendar, reminders only appear while Din is running.");
+  Adw.PreferencesGroup closed_group {
+    title: _("While Din Is Closed");
 
     Adw.SwitchRow run_in_background {
-      title: _("R_un in Background");
-      subtitle: _("Keep running after the window is closed. Quit with Ctrl+Q.");
+      title: _("_Keep Reminding Me");
+      subtitle: _("A small helper sleeps until the next reminder");
       use-underline: true;
     }
 
     Adw.SwitchRow autostart {
       title: _("Start at _Login");
-      subtitle: _("Start hidden when you log in");
+      subtitle: _("So reminders come before you open Din");
       use-underline: true;
     }
   }

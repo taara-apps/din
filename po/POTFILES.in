@@ -21,6 +21,7 @@ src/din/model/updates.py
 src/din/online.py
 src/din/places.py
 src/din/printing.py
+src/din/notify.py
 src/din/reminders.py
 src/din/resources.py
 src/din/search_provider.py

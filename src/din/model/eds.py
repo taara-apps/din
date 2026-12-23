@@ -1276,6 +1276,11 @@ class Backend(GObject.Object):
         """Still reading Din's own calendars, or copying Evolution's the first time."""
         return not self._local_ready or not self._registry_settled or bool(self._migrating)
 
+    @property
+    def writing(self) -> bool:
+        """Changes (or files to read) are still waiting for the worker."""
+        return self._pending > 0
+
     @GObject.Property(type=bool, default=False)
     def busy(self) -> bool:
         """Writing, or still loading a calendar."""

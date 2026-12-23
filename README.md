@@ -45,7 +45,7 @@ uv sync
 
 ```sh
 uv run din              # or: .venv/bin/python -m din
-uv run din --background # start hidden (used for start at login)
+uv run din --background # only look for reminders, without a window (used at login)
 ```
 
 To try another language: `LANGUAGE=fr uv run din`.
@@ -173,19 +173,22 @@ Preferences (`Ctrl+,`) apply right away:
 - **Weather and places:** looking things up online (off until you turn it on), showing the weather, and the weather's place.
 - **GNOME:** showing Din's calendars in GNOME Calendar and the top bar (on by default).
 - **Working hours:** shade the time outside them in the day and week views, with their start and end.
-- **Background:** run in background and start at login (see below).
+- **While Din is closed:** reminders from a small helper, and starting at login (see below).
 - **Bottom Bar:** showing the bar, and what's in it (see [Bottom bar](#bottom-bar)).
 - **Calendars:** everything under [Calendars](#calendars).
 
-## Background mode
+## Reminders while Din is closed
 
-Reminders are desktop notifications with **Snooze 10 Minutes** and **Open** (or **Join** for a video meeting). They include reminders set in other apps (such as Google Calendar on your phone). With **Show in GNOME Calendar** on (the default), GNOME's own reminder service sends them, so they come even while Din is closed; otherwise Din sends them while it's running, and ones that came due while it was closed are shown on the next start (up to 2 days back). Either way, none comes twice.
+Reminders are desktop notifications. They include reminders set in other apps (such as Google Calendar on your phone).
 
-By default closing the window (`Ctrl+W`) keeps Din running hidden; opening it again shows the window (only one copy ever runs). Quit with `Ctrl+Q`.
+- **On GNOME**, the desktop shows them itself, with **Show in GNOME Calendar** on (the default). Nothing of Din has to run: closing the window quits it.
+- **On other desktops**, and for what GNOME can't show (such as **Time to Leave**), Din turns into a small helper when you close it. It has no window and sleeps until the next reminder, so it uses no processor time and about a tenth of the app's memory. It ends when you open Din again.
 
-In Preferences (`Ctrl+,`):
-- **Run in Background**: turn off to make closing the window quit Din.
-- **Start at Login**: adds `~/.config/autostart/io.github.taara_apps.Din.desktop`, which starts Din hidden.
+Din's own reminders have **Snooze 10 Minutes** and **Open** (or **Join** for a video meeting). Ones that came due while the computer was off are shown on the next start, up to 2 days back. None comes twice.
+
+In Preferences (`Ctrl+,`), under Notifications:
+- **Keep Reminding Me**: turn off to have no helper.
+- **Start at Login**: adds `~/.config/autostart/io.github.taara_apps.Din.desktop`, so reminders come before you open Din.
 
 ## Large calendars
 
@@ -274,7 +277,9 @@ src/din/
   online.py       small background web requests (only when turned on)
   worldclock.py   world clock helpers
   search_provider.py  GNOME Shell search provider (D-Bus)
-  reminders.py    notification timer
+  reminders.py    which reminders are due, and which the desktop shows itself
+  waiting.py      the small helper that reminds while Din is closed (no GTK)
+  notify.py       the notifications, and the list of the coming ones
   desktop.py      .desktop entry, icon, start at login
   config.py       preferences, in GSettings (schema in data/)
   i18n.py         gettext setup (po/ has the translations)
