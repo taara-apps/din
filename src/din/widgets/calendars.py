@@ -99,7 +99,7 @@ class CalendarsPage(Adw.PreferencesPage):
     other sources (import, subscriptions, holidays) and online accounts."""
 
     def __init__(self, backend: Backend, window: Gtk.Window, toast: Callable[[str], None]):
-        super().__init__(title=_("Calendars"), icon_name="x-office-calendar-symbolic", name="calendars")
+        super().__init__(title=_("Calendars"), icon_name="din-calendars-symbolic", name="calendars")
         self.backend = backend
         self.window = window
         self._toast = toast

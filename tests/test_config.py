@@ -42,6 +42,7 @@ def test_values_round_trip(config):
         "world-clocks": ["Asia/Kolkata"],
         "second-timezone": "",
         "time-format": "24h",
+        "style": "dark",
     }
     for key, value in values.items():
         config[key] = value

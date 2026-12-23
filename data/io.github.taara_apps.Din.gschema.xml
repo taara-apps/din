@@ -37,6 +37,15 @@
       <default>false</default>
       <summary>Show week numbers</summary>
     </key>
+    <key name="style" type="s">
+      <choices>
+        <choice value="auto"/>
+        <choice value="light"/>
+        <choice value="dark"/>
+      </choices>
+      <default>"auto"</default>
+      <summary>Light or dark; auto follows the system’s style</summary>
+    </key>
     <key name="time-format" type="s">
       <choices>
         <choice value="auto"/>
@@ -90,7 +99,7 @@
 
     <!-- Preferences: Working Hours -->
     <key name="shade-work-hours" type="b">
-      <default>true</default>
+      <default>false</default>
       <summary>Shade the time outside working hours</summary>
     </key>
     <key name="work-start" type="i">

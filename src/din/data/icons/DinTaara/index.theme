@@ -1,0 +1,12 @@
+[Icon Theme]
+Name=DinTaara
+Comment=The Taara icons Din uses; Adwaita has the rest
+Inherits=Adwaita,hicolor
+Directories=symbolic
+
+[symbolic]
+Context=Actions
+Size=16
+MinSize=8
+MaxSize=512
+Type=Scalable
