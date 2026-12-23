@@ -19,9 +19,10 @@ from ..i18n import N_, _, ngettext
 from ..model import ical, repeat
 from ..model.dates import date_format
 from ..model.meetings import find_meeting
-from ..model.models import EVENT_COLORS, Attendee, Event, Freq, Reply, Scope
+from ..model.models import EVENT_COLORS, NO_RULE, Attendee, Event, Freq, Reply, Scope
 from ..places import OpeningHours, Place
 from ..resources import RESOURCE_BASE
+from .dialogs import form_dialog
 from .draw import first_weekday, fmt_time
 from .place_search import PlaceSearch
 from .style import color_css_class
@@ -699,9 +700,6 @@ class EventEditor(Adw.Dialog):
         self._show_guests()
 
     def _ask_guest(self) -> None:
-        dialog = Adw.AlertDialog(
-            heading=_("Add Guest"), body=_("They’ll get an invitation from your calendar’s account.")
-        )
         email = Adw.EntryRow(
             title=_("_Email Address"),
             use_underline=True,
@@ -714,29 +712,25 @@ class EventEditor(Adw.Dialog):
             activates_default=True,
             input_purpose=Gtk.InputPurpose.NAME,
         )
-        box = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE)
-        box.append(email)
-        box.append(name)
-        dialog.set_extra_child(box)
-        dialog.add_response("cancel", _("_Cancel"))
-        dialog.add_response("add", _("_Add"))
-        dialog.set_response_appearance("add", Adw.ResponseAppearance.SUGGESTED)
-        dialog.set_default_response("add")
-        dialog.set_close_response("cancel")
 
         def valid() -> bool:
             address = email.get_text().strip()
             return EMAIL.fullmatch(address) is not None and not any(a.is_(address) for a in self._attendees)
 
-        dialog.set_response_enabled("add", False)
-        email.connect("changed", lambda _e: dialog.set_response_enabled("add", valid()))
-
-        def on_response(_d, response):
-            if response == "add" and valid():
+        def add():
+            if valid():
                 self._attendees.append(Attendee(email.get_text().strip(), name.get_text().strip()))
                 self._show_guests()
 
-        dialog.connect("response", on_response)
+        dialog = form_dialog(
+            _("Add Guest"),
+            _("They’ll get an invitation from your calendar’s account."),
+            [email, name],
+            _("_Add"),
+            add,
+        )
+        dialog.set_response_enabled("ok", False)
+        email.connect("changed", lambda _e: dialog.set_response_enabled("ok", valid()))
         dialog.present(self)
         email.grab_focus()
 
@@ -810,28 +804,21 @@ class EventEditor(Adw.Dialog):
         self._update_meeting()
 
     def _ask_link(self) -> None:
-        dialog = Adw.AlertDialog(heading=_("Add Link"), body=_("Add a web page or other link to the event."))
         entry = Adw.EntryRow(title=_("_Link"), use_underline=True, activates_default=True)
-        box = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE)
-        box.append(entry)
-        dialog.set_extra_child(box)
-        dialog.add_response("cancel", _("_Cancel"))
-        dialog.add_response("add", _("_Add"))
-        dialog.set_response_appearance("add", Adw.ResponseAppearance.SUGGESTED)
-        dialog.set_default_response("add")
-        dialog.set_close_response("cancel")
-        dialog.set_response_enabled("add", False)
-        entry.connect(
-            "changed", lambda e: dialog.set_response_enabled("add", normalize_link(e.get_text()) is not None)
-        )
 
-        def on_response(_d, response):
+        def add():
             link = normalize_link(entry.get_text())
-            if response == "add" and link and link not in self._links:
+            if link and link not in self._links:
                 self._links.append(link)
                 self._add_link_row(link)
 
-        dialog.connect("response", on_response)
+        dialog = form_dialog(
+            _("Add Link"), _("Add a web page or other link to the event."), [entry], _("_Add"), add
+        )
+        dialog.set_response_enabled("ok", False)
+        entry.connect(
+            "changed", lambda e: dialog.set_response_enabled("ok", normalize_link(e.get_text()) is not None)
+        )
         dialog.present(self)
         entry.grab_focus()
 
@@ -1174,24 +1161,14 @@ class EventEditor(Adw.Dialog):
             # A custom rule, or one left as it was: keep it verbatim (implicit days,
             # RRULE parts we don't edit), so it still matches the series.
             return ev
-        for name, value in rule.items():
-            setattr(ev, name, value)
-        return ev
+        return ev.set_rule(rule)
 
     def _rule(self) -> dict | None:
         """The repeat rule as chosen in the editor, or None for a kept custom rule."""
         freq = self._freq()
         if freq is None:
             return None
-        rule = {
-            "freq": freq,
-            "interval": 1,
-            "byday": [],
-            "bymonthday": None,
-            "count": None,
-            "until": None,
-            "rrule_extra": "",
-        }
+        rule = NO_RULE | {"freq": freq, "byday": []}
         if freq == Freq.NONE:
             return rule
         rule["interval"] = int(self.interval_row.get_value())

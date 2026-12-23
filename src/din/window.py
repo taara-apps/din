@@ -16,11 +16,11 @@ from . import desktop, places, printing, weather, worldclock
 from .config import Config
 from .i18n import N_, _, ngettext
 from .model import ical, repeat
-from .model.dates import date_format, month_first
+from .model.dates import date_format, fmt_day, month_first
 from .model.eds import Backend
 from .model.history import History
 from .model.meetings import find_meeting
-from .model.models import Event, Freq, Occurrence, Reply, Scope, Task, overlaps, sort_occurrences
+from .model.models import NO_RULE, Event, Freq, Occurrence, Reply, Scope, Task, overlaps, sort_occurrences
 from .model.quickadd import QuickEvent
 from .model.quickadd import parse as quick_parse
 from .resources import RESOURCE_BASE
@@ -35,14 +35,23 @@ from .widgets.calendars import (
     new_calendar_dialog,
 )
 from .widgets.canvas import DragLayer
+from .widgets.dialogs import form_dialog, popup_at, rectangle
 from .widgets.dock import Dock
-from .widgets.draw import Theme, fmt_date_time, fmt_time, on_clock_change, set_first_weekday, spoken_event
+from .widgets.draw import (
+    Theme,
+    fmt_date_time,
+    fmt_time,
+    fmt_time_range,
+    on_clock_change,
+    set_first_weekday,
+    spoken_event,
+)
 from .widgets.editor import CalendarChoice, EventEditor, ask_scope, open_uri, reminder_label
 from .widgets.eventpopover import EventDetails, EventPopover
 from .widgets.minicalendar import MiniCalendar
 from .widgets.month import MonthView
 from .widgets.print_dialog import PrintDialog
-from .widgets.style import check_css_class, color_css_class
+from .widgets.style import check_css_class, event_dot
 from .widgets.tasks import TaskDialog, task_row
 from .widgets.timegrid import ZOOM_STEP, TimeGridView
 from .widgets.year import YearView
@@ -81,12 +90,6 @@ EVENT_SHORTCUTS = [
     ("Page_Up", "win.previous"),
     ("Page_Down", "win.next"),
 ]
-
-
-def _unparent(widget: Gtk.Widget) -> bool:
-    if widget.get_parent() is not None:
-        widget.unparent()
-    return GLib.SOURCE_REMOVE
 
 
 def _toggles(group: Adw.ToggleGroup) -> list[Adw.Toggle]:
@@ -159,9 +162,7 @@ class Drop:
 
 def one_off(ev: Event) -> Event:
     """ev without a repeat rule: a single event (e.g. a copy of one occurrence)."""
-    ev.freq, ev.interval, ev.byday, ev.bymonthday = Freq.NONE, 1, [], None
-    ev.count, ev.until, ev.rrule_extra = None, None, ""
-    return ev
+    return ev.set_rule(NO_RULE)
 
 
 @Gtk.Template(resource_path=f"{RESOURCE_BASE}/ui/window.ui")
@@ -588,7 +589,6 @@ class Window(Adw.ApplicationWindow):
             GLib.DateTime.new_local(self.current.year, self.current.month, self.current.day, 0, 0, 0)
         )
         popover = Gtk.Popover(child=cal)
-        popover.set_parent(self.period_label)
 
         def picked(c):
             dt = c.get_date()
@@ -597,8 +597,7 @@ class Window(Adw.ApplicationWindow):
             self.view().grab_focus()
 
         cal.connect("day-selected", picked)
-        popover.connect("closed", lambda p: GLib.idle_add(p.unparent))
-        popover.popup()
+        popup_at(popover, self.period_label)
         cal.grab_focus()
 
     def move_target(self, target: date | datetime) -> None:
@@ -626,7 +625,7 @@ class Window(Adw.ApplicationWindow):
         start = datetime.combine(day, time())
         occs = self.backend.occurrences(start, start + timedelta(days=1))
         if not occs:
-            self._announce(_("No events on {day}").format(day=day.strftime(date_format(N_("%A, %B %-d")))))
+            self._announce(_("No events on {day}").format(day=fmt_day(day)))
             return
         keys = [o.key for o in occs]
         current = keys.index(self.selected.key) if self.selected and self.selected.key in keys else -1
@@ -649,7 +648,7 @@ class Window(Adw.ApplicationWindow):
         start = datetime.combine(day, time())
         count = len(self.backend.occurrences(start, start + timedelta(days=1)))
         events = count_label(count) if count else _("no events")
-        day = target.strftime(date_format(N_("%A, %B %-d")))
+        day = fmt_day(target)
         if isinstance(target, datetime):
             day = fmt_date_time(day, target)
         return _("{day}, {events}").format(day=day, events=events)
@@ -754,15 +753,7 @@ class Window(Adw.ApplicationWindow):
         # A few at first, so tasks and world clocks stay in view.
         shown = occs if self._show_all_upcoming else occs[:SIDEBAR_ROWS]
         for occ in shown:
-            when = _("All day") if occ.is_banner else f"{fmt_time(occ.start)} – {fmt_time(occ.end)}"
-            row = Adw.ActionRow(
-                title=occ.event.title, subtitle=when, activatable=True, use_markup=False, title_lines=1
-            )
-            row.add_prefix(
-                Gtk.Box(valign=Gtk.Align.CENTER, css_classes=["event-dot", color_css_class(occ.color)])
-            )
-            row.occurrence = occ
-            self.upcoming.append(row)
+            self.upcoming.append(self._occurrence_row(occ, occ.start.date()))
         if len(occs) > SIDEBAR_ROWS:
             self.upcoming.append(self._more_row(len(occs) - len(shown), self._toggle_upcoming))
         self.upcoming.set_visible(bool(occs))
@@ -912,14 +903,9 @@ class Window(Adw.ApplicationWindow):
             last.append_item(item)
             menu.append_section(None, last)
         popover = Gtk.PopoverMenu.new_from_model(menu)
-        popover.set_parent(row)
         popover.set_has_arrow(False)
-        point = Gdk.Rectangle()
-        ok, at = self.calendar_list.compute_point(row, Graphene.Point().init(x, y))
-        point.x, point.y, point.width, point.height = int(at.x), int(at.y), 1, 1
-        popover.set_pointing_to(point)
-        popover.connect("closed", lambda p: GLib.idle_add(_unparent, p))
-        popover.popup()
+        _ok, at = self.calendar_list.compute_point(row, Graphene.Point().init(x, y))
+        popup_at(popover, row, rectangle(at.x, at.y))
 
     def _on_calendar_list_key(self, _controller, keyval, _code, state) -> bool:
         """The Menu key or Shift+F10 on a calendar opens its menu, as a right-click does."""
@@ -1006,7 +992,7 @@ class Window(Adw.ApplicationWindow):
             return
         day = as_date(self.target)
         start = datetime.combine(day, time())
-        self.day_list_title.set_label(day.strftime(date_format(N_("%A, %B %-d"))))
+        self.day_list_title.set_label(fmt_day(day))
         self.day_list.remove_all()
         occs = self.backend.occurrences(start, start + timedelta(days=1))
         for occ in occs:
@@ -1020,15 +1006,13 @@ class Window(Adw.ApplicationWindow):
         if occ.is_banner:
             when = _("All day")
         elif occ.start.date() == day:
-            when = f"{fmt_time(occ.start)} – {fmt_time(occ.end)}"
+            when = fmt_time_range(occ.start, occ.end)
         else:
             when = _("Until {time}").format(time=fmt_time(occ.end))
         row = Adw.ActionRow(
             title=occ.event.title, subtitle=when, activatable=True, use_markup=False, title_lines=1
         )
-        row.add_prefix(
-            Gtk.Box(valign=Gtk.Align.CENTER, css_classes=["event-dot", color_css_class(occ.color)])
-        )
+        row.add_prefix(event_dot(occ.color))
         row.occurrence = occ
         return row
 
@@ -1050,9 +1034,7 @@ class Window(Adw.ApplicationWindow):
             max_content_height=360,
             width_request=280,
         )
-        title = Gtk.Label(
-            label=day.strftime(date_format(N_("%A, %B %-d"))), xalign=0, css_classes=["heading"]
-        )
+        title = Gtk.Label(label=fmt_day(day), xalign=0, css_classes=["heading"])
         content = Gtk.Box(
             orientation=Gtk.Orientation.VERTICAL,
             spacing=12,
@@ -1064,10 +1046,6 @@ class Window(Adw.ApplicationWindow):
         content.append(title)
         content.append(scroller)
         popover = Gtk.Popover(child=content)
-        popover.set_parent(widget)
-        area = Gdk.Rectangle()
-        area.x, area.y, area.width, area.height = (int(v) for v in rect)
-        popover.set_pointing_to(area)
 
         def activated(_list, row):
             popover.popdown()
@@ -1075,8 +1053,7 @@ class Window(Adw.ApplicationWindow):
             self.edit_occurrence(row.occurrence)
 
         listbox.connect("row-activated", activated)
-        popover.connect("closed", lambda p: GLib.idle_add(p.unparent))
-        popover.popup()
+        popup_at(popover, widget, rectangle(*rect))
 
     def place_warning(self, occ: Occurrence) -> str | None:
         """ "Closed at 9:00 PM"… if the event's place won't be open then (as far as known).
@@ -1188,25 +1165,18 @@ class Window(Adw.ApplicationWindow):
             model=Gtk.StringList.new([ical.zone_label(z) for z in zones]),
             expression=Gtk.PropertyExpression.new(Gtk.StringObject, None, "string"),
         )
-        box = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE)
-        box.append(row)
-        dialog = Adw.AlertDialog(
-            heading=_("Add World Clock"), body=_("Search for a city in the time zone you want.")
-        )
-        dialog.set_extra_child(box)
-        dialog.add_response("cancel", _("_Cancel"))
-        dialog.add_response("add", _("_Add"))
-        dialog.set_response_appearance("add", Adw.ResponseAppearance.SUGGESTED)
-        dialog.set_default_response("add")
-        dialog.set_close_response("cancel")
 
-        def on_response(_d, response):
-            if response == "add":
-                self.config["world-clocks"] = self.config["world-clocks"] + [zones[row.get_selected()]]
-                self._refresh_clocks()
+        def add():
+            self.config["world-clocks"] = self.config["world-clocks"] + [zones[row.get_selected()]]
+            self._refresh_clocks()
 
-        dialog.connect("response", on_response)
-        dialog.present(self)
+        form_dialog(
+            _("Add World Clock"),
+            _("Search for a city in the time zone you want."),
+            [row],
+            _("_Add"),
+            add,
+        ).present(self)
 
     # -- search -------------------------------------------------------------------
 
@@ -1229,9 +1199,7 @@ class Window(Adw.ApplicationWindow):
             row = Adw.ActionRow(
                 title=occ.event.title, subtitle=" · ".join(parts), use_markup=False, activatable=True
             )
-            row.add_prefix(
-                Gtk.Box(valign=Gtk.Align.CENTER, css_classes=["event-dot", color_css_class(occ.color)])
-            )
+            row.add_prefix(event_dot(occ.color))
             if occ.end <= datetime.now():
                 row.add_suffix(Gtk.Label(label=_("Past"), css_classes=["dim-label", "caption"]))
             row.occurrence = occ
@@ -1345,14 +1313,9 @@ class Window(Adw.ApplicationWindow):
                 ),
             )
         popover = Gtk.PopoverMenu.new_from_model(menu)
-        popover.set_parent(widget)
         popover.set_has_arrow(False)
-        rect = Gdk.Rectangle()
-        rect.x, rect.y, rect.width, rect.height = int(x), int(y), 1, 1
-        popover.set_pointing_to(rect)
         popover.set_halign(Gtk.Align.START)
-        popover.connect("closed", lambda p: GLib.idle_add(p.unparent))
-        popover.popup()
+        popup_at(popover, widget, rectangle(x, y))
 
     # -- writing ------------------------------------------------------------------
 
@@ -1365,17 +1328,21 @@ class Window(Adw.ApplicationWindow):
         failure: str | None = None,
         drops: list[Drop] = (),
         on_failure=None,
+        calendars: list[str] = (),
     ) -> None:
         """Run backend operations off the UI thread, in order; record undo on success.
 
         label: names the change in the history. snapshots: what to restore on
         undo, or a function of the ops' results. failure: the toast if it fails,
         and on_failure is called then. drops: dragged events shown in place until
-        this write is saved.
+        this write is saved. calendars: the ones changed, when there are several ops,
+        so each file is written once.
         """
+        batch = self.backend.batch(calendars)
 
         def run_all():
-            return [op() for op in ops]
+            with batch:
+                return [op() for op in ops]
 
         def done(results, error):
             if error is not None:
@@ -1521,7 +1488,6 @@ class Window(Adw.ApplicationWindow):
         if calendar is None:
             self.toast(_("There’s no calendar you can add events to"))
             return None
-        reminder = self.config["default-reminder"]
         return Event(
             title=q.title,
             start=q.start,
@@ -1532,7 +1498,19 @@ class Window(Adw.ApplicationWindow):
             interval=q.interval,
             byday=q.byday,
             calendar=calendar,
-            reminders=[] if q.all_day or reminder is None or reminder < 0 else [reminder],
+            reminders=self._default_reminders(q.all_day),
+        )
+
+    def _default_reminders(self, all_day: bool) -> list[int]:
+        reminder = self.config["default-reminder"]
+        return [] if all_day or reminder is None or reminder < 0 else [reminder]
+
+    def _edit_new(self, draft: Event) -> None:
+        self._editor(
+            draft,
+            _("New Event"),
+            lambda ev: self._add([ev], _("Add “{title}”").format(title=ev.title)),
+            new=True,
         )
 
     def _quick_add(self) -> None:
@@ -1547,12 +1525,7 @@ class Window(Adw.ApplicationWindow):
         ev = self._quick_event()
         self.quick_add_popover.popdown()
         if ev:
-            self._editor(
-                ev,
-                _("New Event"),
-                lambda e: self._add([e], _("Add “{title}”").format(title=e.title)),
-                new=True,
-            )
+            self._edit_new(ev)
 
     def create_event(self, start: datetime, end: datetime | None, all_day: bool) -> None:
         """Open the editor on a new event; end=None means the default length."""
@@ -1562,21 +1535,15 @@ class Window(Adw.ApplicationWindow):
             return
         if end is None:
             end = start + self._default_duration()
-        reminder = self.config["default-reminder"]
         draft = Event(
             title="",
             start=start,
             end=end,
             all_day=all_day,
             calendar=calendar,
-            reminders=[] if all_day or reminder is None or reminder < 0 else [reminder],
+            reminders=self._default_reminders(all_day),
         )
-        self._editor(
-            draft,
-            _("New Event"),
-            lambda ev: self._add([ev], _("Add “{title}”").format(title=ev.title)),
-            new=True,
-        )
+        self._edit_new(draft)
 
     def _add(self, events: list[Event], label: str, drops: list[Drop] = ()) -> None:
         """Create events; select them once they appear. drops: one per event, if dragged."""
@@ -1602,6 +1569,7 @@ class Window(Adw.ApplicationWindow):
             created,
             failure=ngettext("Couldn’t add the event", "Couldn’t add the events", len(events)),
             drops=drops,
+            calendars=[ev.calendar for ev in events],
         )  # undo = remove them
 
     def _with_series_rule(self, occ: Occurrence, ev: Event) -> Event:
@@ -1609,9 +1577,7 @@ class Window(Adw.ApplicationWindow):
         occurrence has no rule of its own, and a partial one would look like a
         rule change (which rewrites the whole series)."""
         if occ.is_instance:
-            s = self.backend.series(occ)
-            ev.freq, ev.interval, ev.byday, ev.bymonthday = s.freq, s.interval, list(s.byday), s.bymonthday
-            ev.count, ev.until, ev.rrule_extra = s.count, s.until, s.rrule_extra
+            ev.set_rule(self.backend.series(occ).rule())
         return ev
 
     # -- the event popover ----------------------------------------------------------
@@ -1650,9 +1616,7 @@ class Window(Adw.ApplicationWindow):
         popover.set_parent(widget)
         popover.set_position(position)
         if rect is not None:
-            area = Gdk.Rectangle()
-            area.x, area.y, area.width, area.height = (int(v) for v in rect)
-            popover.set_pointing_to(area)
+            popover.set_pointing_to(rectangle(*rect))
         popover.connect("closed", lambda p: GLib.idle_add(self._release_event_popover, p))
         self._event_popover = popover
         popover.popup()
@@ -1859,7 +1823,14 @@ class Window(Adw.ApplicationWindow):
             ).format(n=n)
             failure = _("Couldn’t delete the events")
         self.selection = []
-        self._write(ops, label, snapshots, lambda _r: self.toast(done, undo=True), failure=failure)
+        self._write(
+            ops,
+            label,
+            snapshots,
+            lambda _r: self.toast(done, undo=True),
+            failure=failure,
+            calendars=[o.event.calendar for o in occs],
+        )
 
     def copy(self, announce: bool = True, occurrences_only: bool = False) -> None:
         """occurrences_only: copy occurrences of recurring events as single events
@@ -2002,7 +1973,7 @@ class Window(Adw.ApplicationWindow):
 
     def _new_task_details(self) -> None:
         """⋮ beside "New task": the full task dialog, filled in from what was typed."""
-        lists = [CalendarChoice(t.uid, t.name, t.color) for t in self.backend.writable_task_lists()]
+        lists = self._task_list_choices()
         if not lists:
             self.toast(_("There’s no task list you can add tasks to"))
             return
@@ -2012,13 +1983,7 @@ class Window(Adw.ApplicationWindow):
         def save(task: Task) -> None:
             list_uid = task.new_list or task.list
             task.list, task.new_list = list_uid, None
-            self._task_entry.set_text("")
-            self._write(
-                [self.backend.plan_create_task(list_uid, task)],
-                _("Add “{title}”").format(title=task.title),
-                lambda uids: [(list_uid, uids[0], [])],
-                failure=_("Couldn’t add “{title}”").format(title=task.title),
-            )
+            self._create_task(list_uid, task)
 
         TaskDialog(draft, lists=lists, on_save=save, new=True).present(self)
 
@@ -2030,7 +1995,12 @@ class Window(Adw.ApplicationWindow):
         if list_uid is None:
             self.toast(_("There’s no task list you can add tasks to"))
             return
-        task = self._parse_task(text)
+        self._create_task(list_uid, self._parse_task(text))
+
+    def _task_list_choices(self) -> list[CalendarChoice]:
+        return [CalendarChoice(t.uid, t.name, t.color) for t in self.backend.writable_task_lists()]
+
+    def _create_task(self, list_uid: str, task: Task) -> None:
         self._task_entry.set_text("")
         self._write(
             [self.backend.plan_create_task(list_uid, task)],
@@ -2058,7 +2028,7 @@ class Window(Adw.ApplicationWindow):
         )
 
     def edit_task(self, task: Task) -> None:
-        lists = [CalendarChoice(t.uid, t.name, t.color) for t in self.backend.writable_task_lists()]
+        lists = self._task_list_choices()
 
         def save(edited: Task):
             snapshots = [self.backend.snapshot(task.list, task.uid)]

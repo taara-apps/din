@@ -14,8 +14,8 @@ from .. import APP_ID
 from ..i18n import N_, _
 from ..model.dates import date_format
 from ..model.models import Occurrence, days_covered
-from .draw import fmt_time, uses_12h_clock
-from .style import color_css_class
+from .draw import fmt_time_range, uses_12h_clock
+from .style import event_dot
 from .tasks import task_row
 
 DAYS = 30
@@ -39,7 +39,7 @@ def when_text(occ: Occurrence, d: date) -> str:
         if len(days) > 1:
             return _("All day · day {n} of {total}").format(n=days.index(d) + 1, total=len(days))
         return _("All day")
-    return f"{fmt_time(occ.start)} – {fmt_time(occ.end)}"
+    return fmt_time_range(occ.start, occ.end)
 
 
 class AgendaView(Gtk.ScrolledWindow):
@@ -200,9 +200,7 @@ class AgendaView(Gtk.ScrolledWindow):
         row = Adw.ActionRow(
             title=occ.event.title, subtitle=" · ".join(details), use_markup=False, activatable=True
         )
-        row.add_prefix(
-            Gtk.Box(valign=Gtk.Align.CENTER, css_classes=["event-dot", color_css_class(occ.color)])
-        )
+        row.add_prefix(event_dot(occ.color))
         if warning:
             row.add_suffix(
                 Gtk.Image(icon_name="dialog-warning-symbolic", tooltip_text=warning, css_classes=["warning"])

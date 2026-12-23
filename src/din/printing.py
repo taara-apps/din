@@ -20,7 +20,7 @@ from gi.repository import GLib, Gtk, Pango, PangoCairo
 
 from .i18n import N_, _, ngettext
 from .layout import layout_columns
-from .model.dates import date_format
+from .model.dates import date_format, fmt_day
 from .model.models import Occurrence, days_covered, sort_occurrences
 from .widgets.draw import fmt_time, hex_rgb, week_start
 
@@ -201,7 +201,7 @@ class Printout:
         for n, i in enumerate(indexes):
             kind, item = self.lines[i]
             if kind == "day":
-                _show(cr, x, y + (4 if n else 0), w, "heading", item.strftime(date_format(N_("%A, %B %-d"))))
+                _show(cr, x, y + (4 if n else 0), w, "heading", fmt_day(item))
             elif kind == "empty":
                 _show(cr, x, y, w, "text", _("No events"), color=DIM)
             else:

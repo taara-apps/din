@@ -15,7 +15,7 @@ from gi.repository import Adw, Gdk, GObject, Graphene, Gtk, Pango
 from .. import worldclock
 from ..i18n import N_, _, ngettext
 from .draw import fmt_time
-from .style import color_css_class
+from .style import color_css_class, event_dot
 
 if TYPE_CHECKING:
     from ..window import Window
@@ -131,7 +131,7 @@ class Dock:
         while child := box.get_first_child():
             box.remove(child)
         for cal in cals:
-            dot = Gtk.Box(valign=Gtk.Align.CENTER, css_classes=["event-dot", color_css_class(cal.color)])
+            dot = event_dot(cal.color)
             label = Gtk.Label(label=cal.name, max_width_chars=16)
             if len(cal.name) > 10:  # short names are never cut; long ones keep a few letters
                 label.set_ellipsize(Pango.EllipsizeMode.END)

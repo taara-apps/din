@@ -15,7 +15,7 @@ from .. import worldclock
 from ..i18n import N_, _, ngettext, pgettext
 from ..layout import MIN_BLOCK, DragState, assign_lanes, layout_columns
 from ..model import ical
-from ..model.dates import date_format
+from ..model.dates import date_format, fmt_day
 from ..model.models import Occurrence, days_covered, overlaps
 from .canvas import Canvas, Hits
 from .draw import (
@@ -148,7 +148,7 @@ class TimeGridView(Gtk.Box):
         dates = self.dates()
         a, b = dates[0], dates[-1]
         if self.kind == "day":
-            return a.strftime(date_format(N_("%A, %B %-d")))
+            return fmt_day(a)
         if a.month == b.month:  # "September 20 – 26"; translations may reorder the parts
             return _("{month} {start} – {end}").format(month=a.strftime("%B"), start=a.day, end=b.day)
         return f"{a.strftime(date_format(N_('%b %-d')))} – {b.strftime(date_format(N_('%b %-d')))}"
