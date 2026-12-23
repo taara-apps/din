@@ -539,6 +539,15 @@ class FileClient:
             self._note(new, [])
             return [c.get_uid() for c in new]
 
+    def _move_detached(self, group: list[I.Component], old: I.Component, new: I.Component):
+        """The series starts at another time now: the occurrences edited on their own keep
+        taking the place of theirs, or both would show."""
+        edited = [comp for comp in group if not comp.get_recurrenceid().is_null_time()]
+        removed = [(comp.get_uid(), ical.rid_string(comp.get_recurrenceid())) for comp in edited]
+        if not ical.move_recurrence_ids(edited, old, new, self._resolve):
+            return [], []
+        return edited, removed
+
     def _modify(self, comp: I.Component, mod: ECal.ObjModType):
         uid = comp.get_uid()
         group = self._group(uid)
@@ -550,7 +559,8 @@ class FileClient:
         if rid.is_null_time():  # the whole series (or a one-off event)
             self._remove_item(master)
             self._add_item(comp)
-            return [comp], []
+            changed, removed = self._move_detached(group, master, comp)
+            return [comp, *changed], removed
         when = self._rid_of(comp)
         if mod == ECal.ObjModType.THIS_AND_FUTURE and master is not None and ical.is_recurring(master):
             # Split the series: it ends before this occurrence, and a new one starts here.
@@ -558,11 +568,7 @@ class FileClient:
             for old in list(self._detached(group, when, True)):
                 self._remove_item(old)
                 removed.append((uid, ical.rid_string(old.get_recurrenceid())))
-            master_start, _tzid = ical.prop_time(master, I.PropertyKind.DTSTART_PROPERTY, self._resolve)
-            future = ECal.util_split_at_instance_ex(comp, when, master_start, self._tz_cb, None)
-            future = future if future is not None else comp
-            future.set_uid(str(uuid.uuid4()))
-            ical.remove_all(future, I.PropertyKind.RECURRENCEID_PROPERTY)
+            future = ical.split_series(comp, when, master, self._resolve)
             ECal.util_remove_instances_ex(master, when, ECal.ObjModType.THIS_AND_FUTURE, self._tz_cb, None)
             self._add_item(future)
             return [master, future], removed

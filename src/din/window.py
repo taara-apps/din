@@ -1785,7 +1785,8 @@ class Window(Adw.ApplicationWindow):
             self._write(
                 [op],
                 label,
-                snapshots,
+                # Undo also removes the event that "this and following" added.
+                lambda results: snapshots + [(ev.calendar, uid, []) for uid in results if uid],
                 failure=_("Couldn’t save “{title}”").format(title=ev.title),
                 drops=drops,
             )
