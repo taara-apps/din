@@ -592,12 +592,16 @@ class Backend(GObject.Object):
             ):
                 del wanted[uid]
 
-    def _start_migration(self) -> None:
-        sources = [
+    def _evolutions_own(self) -> list[E.Source]:
+        """Evolution's calendars on this computer, without the ones Din shares with it."""
+        return [
             s
             for s in self.registry.list_enabled(E.SOURCE_EXTENSION_CALENDAR)
-            if _is_local_source(s) and s.get_uid() not in self.local.state["migrated"]
+            if _is_local_source(s) and not s.get_uid().startswith(SHARED_PREFIX)
         ]
+
+    def _start_migration(self) -> None:
+        sources = [s for s in self._evolutions_own() if s.get_uid() not in self.local.state["migrated"]]
         if not sources:
             self._finish_migration()
             return
@@ -689,11 +693,7 @@ class Backend(GObject.Object):
 
     def _finish_migration(self) -> None:
         """Done when every calendar was copied; failed ones are tried next time Din starts."""
-        uids = [
-            s.get_uid()
-            for s in self.registry.list_enabled(E.SOURCE_EXTENSION_CALENDAR)
-            if _is_local_source(s)
-        ]
+        uids = [s.get_uid() for s in self._evolutions_own()]
 
         def save() -> None:  # on the worker, like every change to the state file
             if all(uid in self.local.state["migrated"] for uid in uids):
