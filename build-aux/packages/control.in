@@ -1,0 +1,14 @@
+Package: din
+Version: @VERSION@
+Architecture: @ARCH@
+Maintainer: Taara <taara-apps@users.noreply.github.com>
+Installed-Size: @SIZE@
+Section: gnome
+Priority: optional
+Homepage: https://taara-apps.github.io/din/
+Depends: python3 (>= 3.13), python3-gi, python3-gi-cairo, python3-lxml, python3-yaml, libc6 (>= 2.17), libgcc-s1, gir1.2-gtk-4.0 (>= 4.18), gir1.2-adw-1 (>= 1.7), gir1.2-ecal-2.0, gir1.2-edataserver-1.2, gir1.2-ical-3.0, gir1.2-soup-3.0, gir1.2-secret-1, gir1.2-gdkpixbuf-2.0, librsvg2-common, gir1.2-pango-1.0, evolution-data-server, dconf-gsettings-backend | gsettings-backend, adwaita-icon-theme, hicolor-icon-theme
+Recommends: xdg-desktop-portal-gnome | xdg-desktop-portal-gtk, gnome-keyring, desktop-file-utils, gtk-update-icon-cache
+Description: calendar for the GNOME desktop
+ Type an event in plain words, drag it when plans change, and keep everything
+ in plain files on your computer. Din has day, week, month, year and agenda
+ views, repeating events, reminders and tasks, and works with online calendars.

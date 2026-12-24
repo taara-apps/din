@@ -10,3 +10,5 @@ build/
 *.flatpak
 # graphify knowledge graph
 graphify-out/
+# packages, from tools/build-packages.sh
+dist/
