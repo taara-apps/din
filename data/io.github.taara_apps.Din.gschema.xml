@@ -128,6 +128,19 @@
     </key>
 
     <!-- Preferences: Weather and Places -->
+    <key name="work-offline" type="b">
+      <default>false</default>
+      <summary>Use nothing online and pause syncing Din’s accounts</summary>
+    </key>
+    <key name="sync-interval" type="i">
+      <range min="0" max="1440"/>
+      <default>15</default>
+      <summary>Minutes between looking for changes in Din’s accounts (0: only when asked)</summary>
+    </key>
+    <key name="sync-metered" type="b">
+      <default>false</default>
+      <summary>Also sync Din’s accounts by itself on a connection that’s charged by use</summary>
+    </key>
     <key name="online" type="b">
       <!-- Off until the person turns it on: nothing goes online unless they choose it. -->
       <default>false</default>

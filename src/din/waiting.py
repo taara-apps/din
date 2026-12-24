@@ -22,7 +22,7 @@ from gi.repository import Gio, GLib
 
 from . import APP_ID, notify
 from .config import Config
-from .model.files import CALENDARS_DIR, data_dir
+from .model.files import ACCOUNTS_DIR, CALENDARS_DIR, data_dir
 
 OPTION = "reminders"  # din --reminders
 BACKGROUND_OPTION = "background"  # din --background: look at the calendars, without a window
@@ -96,10 +96,12 @@ class Waiting(Gio.Application):
             action.connect("activate", self._on_action)
             self.add_action(action)
         self._alarm = Alarm(self._ring)
-        self._monitor = Gio.File.new_for_path(str(data_dir() / CALENDARS_DIR)).monitor_directory(
-            Gio.FileMonitorFlags.NONE, None
-        )
-        self._monitor.connect("changed", self._on_files)
+        self._monitors = [
+            Gio.File.new_for_path(str(data_dir() / name)).monitor_directory(Gio.FileMonitorFlags.NONE, None)
+            for name in (CALENDARS_DIR, ACCOUNTS_DIR)
+        ]
+        for monitor in self._monitors:
+            monitor.connect("changed", self._on_files)
         Gio.bus_watch_name(
             Gio.BusType.SESSION, APP_ID, Gio.BusNameWatcherFlags.NONE, lambda *_args: self._app_opened(), None
         )

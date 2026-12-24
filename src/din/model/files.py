@@ -13,6 +13,7 @@ from pathlib import Path
 from gi.repository import GLib
 
 CALENDARS_DIR = "calendars"
+ACCOUNTS_DIR = "accounts"  # the copies of the calendars on servers
 
 
 def data_dir() -> Path:

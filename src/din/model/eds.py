@@ -42,6 +42,7 @@ from gi.repository import EDataServer as E
 from gi.repository import ICalGLib as I
 
 from . import holidays, ical, trash
+from .accounts import Account, AccountStore, Link
 from .backups import Backups
 from .localstore import HOLIDAYS_PROPERTY, LocalStore, read_calendar, tzids_of
 from .models import DEFAULT_COLOR, Event, Occurrence, Scope, Task, days_covered, overlaps, sort_occurrences
@@ -218,6 +219,25 @@ class LocalCalendar(Calendar):
 
 
 @dataclass
+class AccountCalendar(LocalCalendar):
+    """The copy of a calendar on a server, in an account of Din's own (accounts.py)."""
+
+    _is_account: bool = True
+
+    @property
+    def backend_name(self) -> str:
+        return "caldav"
+
+    @property
+    def removable(self) -> bool:
+        return False  # it's turned off in its account
+
+    @property
+    def account(self) -> str:
+        return self._account_name
+
+
+@dataclass
 class ImportPlan:
     """An import, ready to run (call it; it returns how many events it read),
     with what undoing it needs: the events it adds, and the ones it replaces
@@ -329,6 +349,10 @@ class Backend(GObject.Object):
         # The very first start: the welcome page asks what to begin with.
         self.asking = ask and not self.local.state_path.exists() and not self.local.paths()
         self.backups = Backups(self.local.calendars, self.local.backups)
+        self.account_store = AccountStore(self.local.root)
+        self.accounts: list[Account] = []  # Din's own, on calendar servers (accounts.py)
+        # Called on the worker with an account's ID when one of its copies was written.
+        self.on_account_change: Callable[[str], None] | None = None
         self.calendars: dict[str, Calendar] = {}
         self.task_lists: dict[str, Calendar] = {}
         self._changed_pending = False
@@ -418,7 +442,8 @@ class Backend(GObject.Object):
     def _read_local(self) -> list[LocalCalendar]:
         """On the worker: the state file and every calendar file."""
         self.local.load_state()
-        self.local.calendars.mkdir(parents=True, exist_ok=True)  # so it can be watched
+        for folder in (self.local.calendars, self.account_store.folder):
+            folder.mkdir(parents=True, exist_ok=True)  # so it can be watched
         cals = []
         for path in self.local.paths():
             try:
@@ -426,13 +451,33 @@ class Backend(GObject.Object):
             except Exception:  # a bug: the other calendars still work
                 print(f"Din: couldn't open {path.name}:", file=sys.stderr)
                 traceback.print_exc()
+        self.accounts = self.account_store.load()
+        for account in self.accounts:
+            for link in account.used():
+                try:
+                    cals.append(self._open_link(account, link))
+                except Exception as e:  # the disk is full, say: the other calendars still work
+                    print(f"Din: couldn't open {link.name}: {e}", file=sys.stderr)
         return cals
 
-    def _open_local(self, path: Path) -> LocalCalendar:
+    def _open_link(self, account: Account, link: Link) -> AccountCalendar:
+        """On the worker: the copy of an account's calendar, made if it isn't there."""
+        path = self.account_store.file_of(link.id)
+        if not path.exists():
+            self.local.write_new(path, link.name, link.color or DEFAULT_COLOR, kind=link.kind)
+        cal = AccountCalendar(path=path, email=account.email, _account_name=account.name)
+        cal.account_id = account.id
+        cal.server_readonly = link.readonly
+        return self._open_local(path, cal)
+
+    def _open_local(self, path: Path, cal: LocalCalendar | None = None) -> LocalCalendar:
         """On the worker: one calendar file, ready to be shown."""
-        cal = LocalCalendar(path=path)
+        cal = cal or LocalCalendar(path=path)
+        of_account = isinstance(cal, AccountCalendar)
 
         def changed(added, removed, reset: bool) -> None:  # on the worker
+            if of_account and self.on_account_change:
+                self.on_account_change(cal.account_id)
             parsed = self._parse(cal, _items_of(cal.kind, added))
             GLib.idle_add(self._on_file_change, cal, parsed, removed, reset)
 
@@ -440,6 +485,8 @@ class Backend(GObject.Object):
         if client.file.holidays and not client.error:
             client.locked = True  # made by Din, not by the person
             self._renew_holidays(client)
+        if of_account:
+            client.locked = cal.server_readonly
         cal.kind = client.file.kind
         cal.client = client
         cal.error = client.error
@@ -477,6 +524,70 @@ class Backend(GObject.Object):
         """A read-only calendar with the public holidays of a place ("CA", "CA-QC")."""
         return self.add_local_calendar(name, color, holidays_of=place)
 
+    # What accounts.py needs of the calendars.
+
+    def on_worker(self, op: Callable[[], object]) -> object:
+        """From a sync thread: run op on the worker and wait for it."""
+        return self._worker.submit(op).result()
+
+    def deleted_entry(self, cal: Calendar, comps: list[I.Component]) -> Deleted:
+        return self._deleted(cal, comps, comps[0].get_uid())
+
+    def add_account(self, account: Account) -> None:
+        self.accounts.append(account)
+        for link in account.used():
+            self.open_link(account, link)
+
+    def open_link(self, account: Account, link: Link) -> None:
+        """Show one of an account's calendars, empty until it has synced."""
+
+        def opened(cal: AccountCalendar | None, error: GLib.Error | None) -> None:
+            if error is not None:
+                print(f"Din: couldn't open {link.name}: {error.message}", file=sys.stderr)
+            elif link.id == cal.uid and any(a.id == account.id for a in self.accounts):
+                self._add_local(cal)
+            self.emit("calendars-changed")
+
+        self.run(lambda: self._open_link(account, link), opened)
+
+    def close_link(self, link: Link) -> None:
+        """Stop showing one; its copy goes to backups/removed."""
+        link_id = link.id
+        cal = self.calendar(link_id)
+        if cal is not None:
+            self._known(cal).pop(link_id)
+        self._unshare(link_id)
+        path, state = self.account_store.file_of(link_id), self.account_store.state_of(link_id)
+
+        def remove() -> None:
+            self.local.remove(path)
+            state.unlink(missing_ok=True)
+
+        self.run(remove, self._report("stop using a calendar"))
+        self.emit("calendars-changed")
+        self._queue_changed()
+
+    def update_account(self, account: Account) -> None:
+        """The server gave its calendars other names, or the person other rights."""
+        for link in account.used():
+            cal = self.calendar(link.id)
+            if cal is None or cal.client is None:
+                continue
+            cal.email = account.email
+            if link.name != cal.name:
+                self.rename_calendar(cal, link.name)
+            if link.readonly != cal.client.locked:
+                cal.client.locked = cal.server_readonly = link.readonly
+                # Whether an event can be changed is part of it: read them again.
+                self._store(cal, cal.components())
+                self._share_one(cal)
+        self.emit("calendars-changed")
+
+    def remove_account(self, account: Account) -> None:
+        self.accounts = [a for a in self.accounts if a.id != account.id]
+        for link in account.used():
+            self.close_link(link)
+
     def _add_local(self, cal: LocalCalendar) -> None:
         """Show a calendar file that was just read."""
         known = self._known(cal)
@@ -503,13 +614,16 @@ class Backend(GObject.Object):
     # -- other programs changing Din's files (a sync tool, another calendar app) --------
 
     def _watch_files(self) -> None:
-        try:
-            folder = Gio.File.new_for_path(str(self.local.calendars))
-            self._monitor = folder.monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, None)
-        except GLib.Error as e:
-            print(f"Din: can't watch {self.local.calendars}: {e.message}", file=sys.stderr)
-            return
-        self._monitor.connect("changed", self._on_folder_changed)
+        self._monitors = []
+        for path in (self.local.calendars, self.account_store.folder):
+            try:
+                folder = Gio.File.new_for_path(str(path))
+                monitor = folder.monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, None)
+            except GLib.Error as e:
+                print(f"Din: can't watch {path}: {e.message}", file=sys.stderr)
+                continue
+            monitor.connect("changed", self._on_folder_changed)
+            self._monitors.append(monitor)
 
     def _on_folder_changed(self, _monitor, file, other, _event) -> None:
         for f in (file, other):
@@ -626,7 +740,7 @@ class Backend(GObject.Object):
             source.set_parent("local-stub")
             local = source.get_extension(E.SOURCE_EXTENSION_LOCAL_BACKEND)
             local.set_custom_file(Gio.File.new_for_path(str(cal.path)))
-            local.set_writable(True)
+            local.set_writable(not cal.readonly)
             calendar = source.get_extension(E.SOURCE_EXTENSION_CALENDAR)
             calendar.set_backend_name("local")
             source.set_display_name(cal.name)

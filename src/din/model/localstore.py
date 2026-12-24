@@ -639,7 +639,17 @@ class LocalStore:
         kind: str = "events",
     ) -> Path:
         """A new calendar file, or a task list's. Never replaces an existing one."""
-        path = self.path_for(calendar_id)
+        return self.write_new(self.path_for(calendar_id), name, color, comps, zones, kind)
+
+    def write_new(
+        self,
+        path: Path,
+        name: str,
+        color: str,
+        comps: list[I.Component] = (),
+        zones: list[I.Component] = (),
+        kind: str = "events",
+    ) -> Path:
         if path.exists():
             raise FileExistsError(path)
         file = CalendarFile.create(path, name, color, self.backups)
