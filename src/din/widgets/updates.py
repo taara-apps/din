@@ -245,7 +245,7 @@ class UpdatesDialog(Adw.Dialog):
                 )
             )
         if update.file and desktop.IN_FLATPAK:
-            command = f"flatpak install ./{update.file}"
+            command = desktop.flatpak_install_command(update.file)
             steps = [
                 _("Download {file} from the release page").format(file=update.file),
                 _("Open it with your software app, or use the command below in your Downloads folder"),

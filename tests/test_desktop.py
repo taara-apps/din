@@ -47,3 +47,18 @@ def test_installed_keeps_entries_the_person_changed(home, monkeypatch):
     monkeypatch.setattr(desktop, "COMMAND", "/usr/bin/din")
     desktop.install()
     assert all(p.read_text() == theirs for p in home.iterdir()) and len(list(home.iterdir())) == 3
+
+
+@pytest.mark.parametrize(
+    ("where", "command"),
+    [
+        ("/home/me/.local/share/flatpak/app/x", "flatpak install --user ./din-9.flatpak"),
+        ("/var/lib/flatpak/app/x", "flatpak install ./din-9.flatpak"),
+    ],
+)
+def test_an_update_goes_where_din_is(tmp_path, monkeypatch, where, command):
+    info = tmp_path / "info"
+    info.write_text(f"[Instance]\napp-path={where}\n")
+    load = desktop.GLib.KeyFile.load_from_file
+    monkeypatch.setattr(desktop.GLib.KeyFile, "load_from_file", lambda self, _p, f: load(self, str(info), f))
+    assert desktop.flatpak_install_command("din-9.flatpak") == command
