@@ -11,6 +11,7 @@ requires-python = ">=3.13"
 # Din leaves out what a missing package is for: a second calendar's dates (hijridate,
 # lunardate, pyluach), public holidays, or whether a place is open.
 dependencies = [
+    "caldav>=3.7.0",
     "hijridate>=2.6.0",
     "holidays>=0.111",
     "lunardate>=0.3.1",

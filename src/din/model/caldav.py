@@ -23,8 +23,8 @@ import gi
 
 gi.require_version("Soup", "3.0")
 import caldav as dav
-import requests
 from caldav.lib import error as dav_error
+from caldav.lib.http_sync import requests  # niquests, where that is installed
 from gi.repository import Gio, GLib, Soup
 from lxml import etree
 
