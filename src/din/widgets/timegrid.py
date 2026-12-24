@@ -48,6 +48,7 @@ from .draw import (
     week_number,
     week_start,
 )
+from .motion import glide_to, heading_to
 
 KEY_STEP = timedelta(minutes=30)  # arrow keys move the focused time by this much
 MIN_ZOOM, MAX_ZOOM = 0.5, 4.0  # how short or tall hours can be, times the usual height
@@ -135,6 +136,9 @@ class TimeGridView(Gtk.Box):
     def set_occurrences(self, occs: list[Occurrence]) -> None:
         self.banners = [o for o in occs if o.is_banner]
         self.timed = [o for o in occs if not o.is_banner]
+        page = (*self.dates(), self.host.hour_zoom)
+        self.header.motion.change(page, self.banners)
+        self.grid.motion.change(page, self.timed)
         self._redraw()
 
     def visible_range(self) -> tuple[datetime, datetime]:
@@ -186,10 +190,18 @@ class TimeGridView(Gtk.Box):
         adj = self.scroller.get_vadjustment()
         y0 = (target.hour + target.minute / 60) * m.hour_h
         y1 = y0 + m.hour_h * KEY_STEP.total_seconds() / 3600
-        if y0 < adj.get_value():
-            adj.set_value(y0)
-        elif y1 > adj.get_value() + adj.get_page_size():
-            adj.set_value(y1 - adj.get_page_size())
+        top = heading_to(self, adj)
+        if y0 < top:
+            glide_to(self, adj, y0)
+        elif y1 > top + adj.get_page_size():
+            glide_to(self, adj, y1 - adj.get_page_size())
+
+    def show_now(self) -> None:
+        """Bring the current time into view, a third of the way down."""
+        now, adj, hour_h = datetime.now(), self.scroller.get_vadjustment(), self.metrics().hour_h
+        y = (now.hour + now.minute / 60) * hour_h
+        if not adj.get_value() + hour_h / 2 < y < adj.get_value() + adj.get_page_size() - hour_h:
+            glide_to(self, adj, y - adj.get_page_size() / 3)
 
     def zoom(self, factor: float, focus_y: float | None = None) -> None:
         """Make the hours taller or shorter, keeping the time at focus_y (in the
@@ -566,6 +578,7 @@ class _Header(Canvas):
                 text(cr, self, label, wx + icon + 4, wy, tw + 2, m.caption_h, pal.dim, font=caption)
 
         self._hits.clear()
+        self.motion.begin()
         self.draw_box(cr, pal)
         drag = self.view.drag
         ghosts = {o.key for o in drag.lifted} if drag else set()
@@ -580,15 +593,22 @@ class _Header(Canvas):
             bh = m.lane_h - LANE_GAP
             up = any(occ is o for o in self._lifted)
             ghost = not up and occ.key in ghosts
-            if isinstance(occ, TaskMark):
-                task_bar(cr, self, x0, y, bw, bh, occ.event.title, caption_heading)
+            if not up:
                 self._hits.add(x0, y, bw, bh, "occ", occ)
+                (x0, y, bw, bh), opacity = self.motion.place(occ, (x0, y, bw, bh))
+            else:
+                opacity = 1.0
+                self.motion.lifted(occ, (x0, y, bw, bh))
+            if isinstance(occ, TaskMark):
+                with faded(cr, opacity < 1, opacity):
+                    task_bar(cr, self, x0, y, bw, bh, occ.event.title, caption_heading)
                 continue
             selected = up or (occ.key in self.view.selected_keys and not ghost)
             look = self.host.look(occ)
             if up:
                 lifted_shadow(cr, x0, y, bw, bh, pal)
-            with faded(cr, look == "declined" or ghost, GHOST if ghost else 0.6):
+            opacity *= GHOST if ghost else 0.6 if look == "declined" else 1
+            with faded(cr, opacity < 1, opacity):
                 event_bar(
                     cr,
                     self,
@@ -602,13 +622,18 @@ class _Header(Canvas):
                     caption_heading,
                     look=look,
                 )
-            if not up:
-                self._hits.add(x0, y, bw, bh, "occ", occ)
             if selected and not up and occ.event.all_day and not occ.event.readonly:
                 if days[c0] == occ.start.date():
                     handle(cr, x0, y + bh / 2, pal)
                 if days[c1] == (occ.end - timedelta(days=1)).date():
                     handle(cr, x0 + bw, y + bh / 2, pal)
+
+        for occ, box, opacity in self.motion.leaving():
+            with faded(cr, True, opacity):
+                if isinstance(occ, TaskMark):
+                    task_bar(cr, self, *box, occ.event.title, caption_heading)
+                else:
+                    event_bar(cr, self, *box, occ.color, occ.event.title, False, caption_heading)
 
         banners = [occ for occ, *_rest in self._items if not any(occ is o for o in self._lifted)]
         self.set_accessible_items(
@@ -859,6 +884,7 @@ class _Grid(Canvas):
             self._draw_guides(cr, pal, w, landing, gone, m)
 
         self._hits.clear()
+        self.motion.begin()
         handles = []  # of the selected events, drawn over everything
         min_h = MIN_BLOCK.total_seconds() / 3600 * m.hour_h
         accessible = []
@@ -888,8 +914,11 @@ class _Grid(Canvas):
                 y0 = self._y(s, day_start, m)
                 y1 = max(self._y(e, day_start, m), y0 + min_h)
                 box = (x, y0 + 1, bw, y1 - y0 - 2)
+                target_box = box
+                box, opacity = self.motion.place(occ, box)
                 look = self.host.look(occ)
-                with faded(cr, look == "declined" or ghost, GHOST if ghost else 0.6):
+                opacity *= GHOST if ghost else 0.6 if look == "declined" else 1
+                with faded(cr, opacity < 1, opacity):
                     self._draw_block(
                         cr,
                         *box,
@@ -901,14 +930,14 @@ class _Grid(Canvas):
                         look=look,
                         alone=ncols == 1,
                     )
-                self._hits.add(*box, "occ", (occ, s == occ.start, e == occ.end))
+                self._hits.add(*target_box, "occ", (occ, s == occ.start, e == occ.end))
                 if ghost:
                     continue
                 if occ.key in self.view.selected_keys and not occ.event.readonly:
                     if s == occ.start:
-                        handles.append((x + bw / 2, box[1]))
+                        handles.append((box[0] + box[2] / 2, box[1]))
                     if e == occ.end:
-                        handles.append((x + bw / 2, box[1] + box[3]))
+                        handles.append((box[0] + box[2] / 2, box[1] + box[3]))
         for hx, hy in handles:
             handle(cr, hx, hy, pal)
 
@@ -926,8 +955,12 @@ class _Grid(Canvas):
                 y0 = self._y(s, day_start, m)
                 y1 = max(self._y(e, day_start, m), y0 + min_h)
                 box = (m.gutter + c * cw + col * sub_w + 2, y0 + 1, sub_w - 6, y1 - y0 - 2)
+                self.motion.lifted(occ, box)
                 lifted_shadow(cr, *box, pal)
                 self._draw_block(cr, *box, occ, caption, bold, m.caption_h, selected=True)
+        for occ, box, opacity in self.motion.leaving():
+            with faded(cr, True, opacity):
+                self._draw_block(cr, *box, occ, caption, bold, m.caption_h)
         if self._create and landing.start.date() in dates:
             c = dates.index(landing.start.date())
             day_start = datetime.combine(dates[c], time())

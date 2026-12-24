@@ -590,12 +590,16 @@ template $DinWindow: Adw.ApplicationWindow {
                 }
               }
 
-              Overlay views_overlay {
+              // Slides from one period to the next (motion.py).
+              $DinTurner turner {
                 vexpand: true;
-                // Each view only needs its own height (short windows).
-                child: Adw.ViewStack stack {
-                  vexpand: true;
-                  vhomogeneous: false;
+
+                child: Overlay views_overlay {
+                  // Each view only needs its own height (short windows).
+                  child: Adw.ViewStack stack {
+                    vexpand: true;
+                    vhomogeneous: false;
+                  };
                 };
               }
 

@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Callable
 from datetime import date, datetime, time, timedelta
 
 from ..i18n import N_, _, ngettext
@@ -70,6 +71,7 @@ class MonthView(Canvas):
 
     def set_occurrences(self, occs: list[Occurrence]) -> None:
         self._occs = occs
+        self.motion.change((self._grid_start(), self._anchor.month), occs)
         self.queue_draw()
 
     def visible_range(self) -> tuple[datetime, datetime]:
@@ -137,6 +139,8 @@ class MonthView(Canvas):
         today = date.today()
         by_day = self._bucket(start)
         self._hits.clear()
+        self.motion.begin()
+        self._gliding: list[Callable[[], None]] = []  # drawn over the cells they pass
 
         if not self.host.narrow:
             fill_rect(cr, 0, header_h, w, h - header_h, pal.view)
@@ -210,6 +214,10 @@ class MonthView(Canvas):
             for r in range(rows):
                 hline(cr, 0, w, header_h + r * ch, pal.line)
 
+        for draw in self._gliding:
+            draw()
+        for occ, box, opacity in self.motion.leaving():
+            self._draw_chip_at(cr, pal, *box, occ, occ.start.date(), opacity)
         self.draw_box(cr, pal)
         self.set_accessible_items(accessible)
         if self.show_focus():
@@ -343,15 +351,28 @@ class MonthView(Canvas):
         )
 
     def _draw_chip(self, cr, pal, x, y, w, h, occ: Occurrence, d: date):
+        target, opacity = (x, y, w, h), 1.0
+        if any(occ is o for o in self._lifted):
+            self.motion.lifted(occ, target)
+        else:
+            box, opacity = self.motion.place(occ, target)
+            if self.motion.moving(box, target) or opacity < 1:
+                self._gliding.append(lambda: self._draw_chip_at(cr, pal, *box, occ, d, opacity))
+                return
+        self._draw_chip_at(cr, pal, *target, occ, d, opacity)
+
+    def _draw_chip_at(self, cr, pal, x, y, w, h, occ: Occurrence, d: date, opacity: float):
         if isinstance(occ, TaskMark):
-            task_bar(cr, self, x, y, w, h, occ.event.title, self.theme.font("caption"))
+            with faded(cr, opacity < 1, opacity):
+                task_bar(cr, self, x, y, w, h, occ.event.title, self.theme.font("caption"))
             return
         up = any(occ is o for o in self._lifted)
         ghost = not up and occ.key in self._ghosts
         look = self.host.look(occ)
         if up:
             lifted_shadow(cr, x, y, w, h, pal)
-        with faded(cr, look == "declined" or ghost, GHOST if ghost else 0.6):
+        opacity *= GHOST if ghost else 0.6 if look == "declined" else 1
+        with faded(cr, opacity < 1, opacity):
             self._bar(cr, x, y, w, h, occ, d, up or (occ.key in self._selected_keys and not ghost), look)
 
     # -- keyboard -----------------------------------------------------------

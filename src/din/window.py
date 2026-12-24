@@ -71,6 +71,7 @@ from .widgets.freetimes import free_times_dialog
 from .widgets.gotodate import go_to_date_dialog
 from .widgets.minicalendar import MiniCalendar
 from .widgets.month import MonthView
+from .widgets.motion import Turner, ease_by
 from .widgets.print_dialog import PrintDialog
 from .widgets.quickentry import QuickEntry
 from .widgets.selectionbar import ALIGN, SelectionBar
@@ -256,6 +257,7 @@ class Window(Adw.ApplicationWindow):
     spinner: Adw.Spinner = Gtk.Template.Child()
     stack: Adw.ViewStack = Gtk.Template.Child()
     views_overlay: Gtk.Overlay = Gtk.Template.Child()
+    turner: Turner = Gtk.Template.Child()
     style_probes: Gtk.Box = Gtk.Template.Child()
     day_list_scroller: Gtk.ScrolledWindow = Gtk.Template.Child()
     day_list: Gtk.ListBox = Gtk.Template.Child()
@@ -376,6 +378,7 @@ class Window(Adw.ApplicationWindow):
         # Tasks in the sidebar: a "New task" field, then open tasks.
         self._show_done_tasks = False
         self._show_all_upcoming = False
+        self._page_shown: tuple[Gtk.Widget, datetime] | None = None  # the view and its first day
         self.countdowns = Countdowns(self.config, backend)
         self._show_all_tasks = False
         self._task_entry = Adw.EntryRow(title=_("New Task"), show_apply_button=True, use_underline=False)
@@ -555,7 +558,7 @@ class Window(Adw.ApplicationWindow):
     def _zoom(self, factor: float) -> None:
         view = self.view()
         if isinstance(view, TimeGridView):
-            view.zoom(factor)
+            ease_by(view, factor, view.zoom)
 
     def set_hour_zoom(self, zoom: float) -> None:
         """Both the day and week view follow; the setting is saved once it stops changing."""
@@ -661,6 +664,8 @@ class Window(Adw.ApplicationWindow):
 
     def go_today(self) -> None:
         self.go_to(date.today())
+        if isinstance(view := self.view(), TimeGridView):
+            view.show_now()
 
     def go_to(self, d: date) -> None:
         self.current = d
@@ -785,7 +790,14 @@ class Window(Adw.ApplicationWindow):
         view = self.view()
         view.set_anchor(self.current)
         view.set_target(self.target)
+        before = self._page_shown
         start, end = self._visible_range = view.visible_range()
+        self._page_shown = (view, start)
+        if before is not None and before[0] is not view:
+            self.turner.switch()
+        elif before is not None and before[1] != start and not isinstance(view, AgendaView):
+            still = view.metrics().gutter if isinstance(view, TimeGridView) else 0
+            self.turner.turn(1 if start > before[1] else -1, still)
         if isinstance(view, YearView):  # a year of days with events, not every occurrence in it
             view.set_busy_days(self.backend.busy_days(start.year))
             occs = []
