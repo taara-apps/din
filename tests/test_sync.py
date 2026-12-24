@@ -58,6 +58,7 @@ class World:
                     "type": "htpasswd",
                     "htpasswd_filename": str(folder / "users"),
                     "htpasswd_encryption": "plain",
+                    "delay": "0",
                     "failed_auth_delay_min": "0",
                     "failed_auth_delay_max": "0",
                 },
