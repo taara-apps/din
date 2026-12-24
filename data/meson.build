@@ -71,3 +71,6 @@ if appstreamcli.found()
     'out=$("$1" validate --no-net --explain "$2" 2>&1); echo "$out"; ! echo "$out" | grep -q "^E:"',
     'validate', appstreamcli, metainfo_file])
 endif
+
+# Licences of bundled Python packages that leave theirs out.
+install_data('licenses/pyluach.txt', install_dir: pkgdatadir / 'licenses')
