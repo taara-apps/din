@@ -29,7 +29,16 @@ flatpak install --user flathub org.flatpak.Builder org.gnome.Sdk//51
 tools/build-flatpak.sh
 ```
 
-In the Flatpak, searching from the Activities overview works without further setup. Distributions can package Din with its Meson build (`meson setup build && meson install -C build`).
+To build a package of each kind, without installing anything, run these. They need `podman`, and put everything in `dist/`:
+
+```sh
+tools/build-packages.sh   # an RPM, a deb and a Flatpak
+tools/test-packages.sh    # installs and uses each on clean systems, in containers
+```
+
+The RPM is for Fedora 43 and later, the deb for Ubuntu 26.04, Debian 13 and later, on 64-bit Intel and AMD computers. `build-aux/packages/DEPENDENCIES.md` lists what Din needs and where each package gets it.
+
+In the Flatpak, RPM and deb, searching from the Activities overview works without further setup. Distributions can package Din with its Meson build (`meson setup build && meson install -C build`).
 
 ## Setup
 
@@ -343,10 +352,11 @@ src/din/
 po/               translations (din.pot template, fr.po)
 tests/            unit tests, and calendar-service tests run by run-eds-tests.sh
 tools/            build-resources.sh, update-translations.sh, install-search-provider.sh,
-                  build-flatpak.sh, take-screenshots.py, benchmark.py
+                  build-flatpak.sh, build-packages.sh, test-packages.sh, take-screenshots.py, benchmark.py
 data/             desktop entry, app metadata, settings schema and D-Bus service for installed builds
 design/taara/     the Taara brand book: principles, layout, components, logos and icons
-build-aux/        the Flatpak manifests (release, and Devel for development builds)
+build-aux/        the Flatpak manifests (release, and Devel for development builds), and what the RPM and
+                  deb are made from (packages/)
 ```
 
 ## Google accounts
