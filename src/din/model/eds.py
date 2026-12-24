@@ -342,6 +342,7 @@ class Backend(GObject.Object):
         very first start, wait for begin() before copying calendars from Evolution."""
         super().__init__()
         self._share = share
+        self._being_shared: set[str] = set()  # being registered with Evolution right now
         # Evolution's list of calendars, connected in the background (see _on_registry).
         self.registry: E.SourceRegistry | None = None
         self._registry_settled = False  # connected, or failed (then only Din's own calendars)
@@ -751,6 +752,9 @@ class Backend(GObject.Object):
         uid = SHARED_PREFIX + cal.uid
         source = self.registry.ref_source(uid)
         if source is None:  # not registered yet
+            if uid in self._being_shared:
+                return  # what changed meanwhile follows once it is
+            self._being_shared.add(uid)
             source = E.Source.new_with_uid(uid, None)
             source.set_parent("local-stub")
             local = source.get_extension(E.SOURCE_EXTENSION_LOCAL_BACKEND)
@@ -760,7 +764,13 @@ class Backend(GObject.Object):
             calendar.set_backend_name("local")
             source.set_display_name(cal.name)
             calendar.set_color(cal.color)
-            self._commit(source)
+
+            def registered() -> None:
+                self._being_shared.discard(uid)
+                if self.registry.ref_source(uid) is not None:
+                    self._share_one(cal)
+
+            self._commit(source, registered)
             return
         calendar = source.get_extension(E.SOURCE_EXTENSION_CALENDAR)
         if source.get_display_name() != cal.name or calendar.get_color() != cal.color:
@@ -1206,8 +1216,9 @@ class Backend(GObject.Object):
         self._commit(source)
         return source.get_uid()
 
-    def _commit(self, source: E.Source) -> None:
-        """Save a new Evolution source without waiting for the service."""
+    def _commit(self, source: E.Source, then: Callable[[], None] | None = None) -> None:
+        """Save a new Evolution source without waiting for the service. then: called
+        once it answered."""
         if self.registry is None:
             if not self._registry_settled:
                 self._waiting_sources.append(source)  # saved once the registry is there
@@ -1218,6 +1229,8 @@ class Backend(GObject.Object):
                 registry.commit_source_finish(result)
             except GLib.Error as e:
                 print(f"Din: couldn't add {source.get_display_name()}: {e.message}", file=sys.stderr)
+            if then:
+                then()
 
         self.registry.commit_source(source, None, done)
 
