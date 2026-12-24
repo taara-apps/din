@@ -233,7 +233,7 @@ class UpdatesDialog(Adw.Dialog):
         if update.released:
             day = update.released.strftime(date_format("%B %-d, %Y"))
             about.append(_("Released {date}").format(date=day))
-        if update.size:
+        if update.size and desktop.IN_FLATPAK:  # the Flatpak's
             about.append(GLib.format_size(update.size))
         body = []
         if update.new:
