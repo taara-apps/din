@@ -41,10 +41,10 @@ Everyday things:
 
 Tasks:
 
-- [ ] Steps inside a task
-- [ ] Priority
-- [ ] Repeating tasks
-- [ ] Task reminders
+- [x] Steps inside a task
+- [x] Priority
+- [x] Repeating tasks
+- [x] Task reminders
 
 Reminders and preferences:
 

@@ -282,6 +282,7 @@ def event_from_component(
 
 
 TRAVEL_PROPERTY = "X-APPLE-TRAVEL-DURATION"  # Apple's name, so travel time syncs with iPhones
+ORDER_PROPERTY = "X-APPLE-SORT-ORDER"  # of the steps of a task
 PLACE_PROPERTY = "X-DIN-PLACE"  # the location's OpenStreetMap id, for its opening hours
 
 
@@ -1043,7 +1044,90 @@ def task_from_component(
         uid=comp.get_uid(),
         readonly=readonly,
         raw=comp,
+        priority=_priority(comp),
+        rrule=_rrule_text(comp) if due is not None else "",
+        reminder=next((m for m in map(_due_alarm_minutes, _alarms(comp)) if m is not None), None),
+        parent=_parent(comp),
+        order=_order(comp),
     )
+
+
+def _priority(comp: I.Component) -> int:
+    prop = comp.get_first_property(I.PropertyKind.PRIORITY_PROPERTY)
+    return min(max(prop.get_priority(), 0), 9) if prop else 0
+
+
+def _rrule_text(comp: I.Component) -> str:
+    prop = comp.get_first_property(I.PropertyKind.RRULE_PROPERTY)
+    return prop.get_value_as_string() if prop else ""
+
+
+def _parent_prop(comp: I.Component) -> I.Property | None:
+    for prop in properties(comp, I.PropertyKind.RELATEDTO_PROPERTY):
+        param = prop.get_first_parameter(I.ParameterKind.RELTYPE_PARAMETER)
+        if param is None or param.get_reltype() == I.ParameterReltype.PARENT:
+            return prop
+    return None
+
+
+def _parent(comp: I.Component) -> str | None:
+    prop = _parent_prop(comp)
+    return (prop.get_relatedto() or None) if prop else None
+
+
+def _order(comp: I.Component) -> int:
+    prop = x_property(comp, ORDER_PROPERTY)
+    try:
+        return int(prop.get_value_as_string()) if prop else 0
+    except ValueError:
+        return 0
+
+
+def _due_alarm_minutes(alarm: I.Component) -> int | None:
+    """How long before the task is due; None for an alarm at another kind of time.
+    Some apps count from the start, which for them is when it's due."""
+    prop = alarm.get_first_property(I.PropertyKind.TRIGGER_PROPERTY)
+    trigger = prop.get_trigger() if prop else None
+    if trigger is None or trigger.is_bad_trigger() or not trigger.get_time().is_null_time():
+        return None
+    return -trigger.get_duration().as_int() // 60
+
+
+def _set_due_alarm(comp: I.Component, minutes: int | None, title: str) -> None:
+    for alarm in _alarms(comp):
+        if _due_alarm_minutes(alarm) is not None:
+            comp.remove_component(alarm)
+    if minutes is None:
+        return
+    _add_alarm(comp, minutes, title)
+    trigger = _alarms(comp)[-1].get_first_property(I.PropertyKind.TRIGGER_PROPERTY)
+    trigger.add_parameter(I.Parameter.new_related(I.ParameterRelated.END))
+
+
+def _set_repeat(comp: I.Component, task: Task, before: Task | None) -> None:
+    """Repeating tasks have a start as well, the same as when they're due, or some apps
+    don't repeat them. A start of its own moves along."""
+    if before is not None and (task.rrule, task.due) == (before.rrule, before.due):
+        return
+    if before is None or task.rrule != before.rrule:
+        remove_all(comp, I.PropertyKind.RRULE_PROPERTY)
+        if task.rrule and task.due is not None:
+            comp.add_property(I.Property.new_rrule(I.Recurrence.new_from_string(task.rrule)))
+    start, _tzid = prop_time(comp, I.PropertyKind.DTSTART_PROPERTY, builtin_zone)
+    if task.due is None or (start is None and not task.rrule):
+        return
+    was = None if start is None else (to_local(start).date() if start.is_date() else to_local(start))
+    remove_all(comp, I.PropertyKind.DTSTART_PROPERTY)
+    if not task.rrule and before is not None and was == before.due:
+        return  # it was only there for the rule
+    new = task.due
+    if was is not None and before is not None and type(was) is type(before.due) is type(new):
+        new = task.due - (before.due - was)
+    if isinstance(new, datetime):
+        tzid = local_tzid()
+        comp.add_property(_zoned(I.Property.new_dtstart, make_time(new, builtin_zone(tzid)), tzid))
+    else:
+        comp.add_property(I.Property.new_dtstart(make_date(new)))
 
 
 def component_from_task(task: Task, base: I.Component | None = None) -> I.Component:
@@ -1058,7 +1142,26 @@ def component_from_task(task: Task, base: I.Component | None = None) -> I.Compon
         comp.add_property(_zoned(I.Property.new_due, make_time(task.due, builtin_zone(tzid)), tzid))
     elif task.due is not None:
         comp.add_property(I.Property.new_due(make_date(task.due)))
-    was_done = task_from_component(base, lambda _t: None).done if base is not None else False
+    before = task_from_component(base, builtin_zone) if base is not None else None
+    _set_repeat(comp, task, before)
+    if task.priority != (before.priority if before else 0):
+        remove_all(comp, I.PropertyKind.PRIORITY_PROPERTY)
+        if task.priority:
+            comp.add_property(I.Property.new_priority(task.priority))
+    if task.reminder != (before.reminder if before else None):
+        _set_due_alarm(comp, task.reminder, task.title)
+    if task.parent != (before.parent if before else None):
+        if old := _parent_prop(comp):
+            comp.remove_property(old)
+        if task.parent:
+            comp.add_property(I.Property.new_relatedto(task.parent))
+    if task.order != (before.order if before else 0):
+        if old := x_property(comp, ORDER_PROPERTY):
+            comp.remove_property(old)
+        prop = I.Property.new_x(str(task.order))
+        prop.set_x_name(ORDER_PROPERTY)
+        comp.add_property(prop)
+    was_done = before.done if before else False
     if task.done != was_done or base is None:
         for kind in (
             I.PropertyKind.STATUS_PROPERTY,

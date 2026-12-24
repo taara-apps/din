@@ -128,6 +128,12 @@ class CalendarsPage(Adw.PreferencesPage):
             _("_New Calendar…"), "list-add-symbolic", lambda: new_calendar_dialog(backend, self)
         )
         self.add(self.calendars)
+        self.lists = Adw.PreferencesGroup(title=_("Task Lists"))
+        self._list_rows: list[Gtk.Widget] = []
+        self.new_list_row = add_row(
+            _("New _Task List…"), "list-add-symbolic", lambda: new_calendar_dialog(backend, self, "tasks")
+        )
+        self.add(self.lists)
 
         sources = Adw.PreferencesGroup(title=_("Other Sources"))
         sources.set_description(_("Exporting all calendars makes a backup you can import later."))
@@ -187,6 +193,13 @@ class CalendarsPage(Adw.PreferencesPage):
         self._rows.append(self.new_row)
         for row in self._rows:
             self.calendars.add(row)
+        for row in self._list_rows:
+            self.lists.remove(row)
+        lists = sorted(self.backend.task_lists.values(), key=lambda t: (t.account, t.name.casefold()))
+        self._list_rows = [self._row(calendar_group(tl)[1], tl) for tl in lists]
+        self._list_rows.append(self.new_list_row)
+        for row in self._list_rows:
+            self.lists.add(row)
         # The open subpage's calendar was removed (here, or elsewhere): go back.
         if self._subpage and self.backend.calendar(self._subpage[0].uid) is None:
             dialog = self.get_ancestor(PreferencesDialog)
@@ -200,7 +213,11 @@ class CalendarsPage(Adw.PreferencesPage):
         elif not cal.loaded:
             status = _("Loading…")
         else:
-            status = ngettext("{n} event", "{n} events", cal.events).format(n=cal.events)
+            if cal.kind == "tasks":
+                n = len(cal.with_steps())
+                status = ngettext("{n} task", "{n} tasks", n).format(n=n)
+            else:
+                status = ngettext("{n} event", "{n} events", cal.events).format(n=cal.events)
             if cal.readonly:
                 status = _("{events}, read-only").format(events=status)
         row = Adw.ActionRow(
@@ -237,7 +254,10 @@ class CalendarsPage(Adw.PreferencesPage):
             lambda r: r.get_text().strip() and self.backend.rename_calendar(cal, r.get_text().strip()),
         )
         details.add(name)
-        shown = Adw.SwitchRow(title=_("_Show Events"), use_underline=True, active=cal.visible)
+        tasks = cal.kind == "tasks"
+        shown = Adw.SwitchRow(
+            title=_("_Show Tasks") if tasks else _("_Show Events"), use_underline=True, active=cal.visible
+        )
         shown.connect("notify::active", lambda r, _p: self.backend.set_visible(cal, r.get_active()))
         details.add(shown)
         page.add(details)
@@ -257,7 +277,9 @@ class CalendarsPage(Adw.PreferencesPage):
         )
         page.add(actions)
         if can_remove(cal):  # on its own, at the bottom
-            remove = Adw.ButtonRow(title=_("_Remove Calendar"), use_underline=True)
+            remove = Adw.ButtonRow(
+                title=_("_Remove Task List") if tasks else _("_Remove Calendar"), use_underline=True
+            )
             remove.add_css_class("destructive-action")  # added, not set: the row has classes of its own
             remove.connect("activated", lambda _r: confirm_remove(self.backend, self, cal, self._toast))
             danger = Adw.PreferencesGroup()
@@ -287,20 +309,22 @@ def _named(row: Adw.EntryRow, dialog: FormDialog, *others: Adw.EntryRow) -> None
     validate()
 
 
-def new_calendar_dialog(backend: Backend, parent: Gtk.Widget) -> None:
+def new_calendar_dialog(backend: Backend, parent: Gtk.Widget, kind: str = "events") -> None:
     name = Adw.EntryRow(title=_("_Name"), use_underline=True)
     colors = ColorRow(next_color(backend))
 
     def create() -> str | None:
         try:
-            backend.add_local_calendar(name.get_text().strip(), colors.color)
+            backend.add_local_calendar(name.get_text().strip(), colors.color, kind)
         except GLib.Error as e:
             return e.message
         return None
 
     dialog = FormDialog(
-        _("New Calendar"),
-        _("The calendar is stored on this computer."),
+        _("New Task List") if kind == "tasks" else _("New Calendar"),
+        _("The list is stored on this computer.")
+        if kind == "tasks"
+        else _("The calendar is stored on this computer."),
         [name, colors],
         _("C_reate"),
         create,
@@ -548,11 +572,14 @@ def confirm_remove(
     """Removing a calendar can't be undone, so it asks first, and offers to export
     the calendar instead."""
     local = cal.backend_name == "local"
+    tasks = cal.kind == "tasks"
     dialog = Adw.AlertDialog(
-        heading=_("Remove Calendar?"),
+        heading=_("Remove Task List?") if tasks else _("Remove Calendar?"),
         prefer_wide_layout=True,
         body=(
-            _("“{name}” and all its events will be removed from Din. You can export them first.")
+            _("“{name}” and all its tasks will be removed from Din. You can export them first.")
+            if tasks
+            else _("“{name}” and all its events will be removed from Din. You can export them first.")
             if local
             else _("You will no longer be subscribed to “{name}”.")
         ).format(name=cal.name),

@@ -68,13 +68,31 @@ template $DinTaskDialog: Adw.Dialog {
           Adw.ActionRow time_row {
             title: _("Time");
           }
-        }
 
+          Adw.ComboRow repeat_row {
+            title: _("_Repeat");
+            use-underline: true;
+          }
+
+          Adw.ComboRow reminder_row {
+            title: _("Re_minder");
+            use-underline: true;
+          }
+        }
+      }
+
+      Adw.PreferencesGroup steps_group {
+        title: _("Steps");
       }
 
       Adw.PreferencesGroup {
         Adw.ComboRow list_row {
           title: _("_List");
+          use-underline: true;
+        }
+
+        Adw.ComboRow priority_row {
+          title: _("_Priority");
           use-underline: true;
         }
       }

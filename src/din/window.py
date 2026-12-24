@@ -36,6 +36,7 @@ from .model.models import (
 )
 from .model.quickadd import QuickEvent
 from .model.quickadd import parse as quick_parse
+from .model.tasks import finish
 from .model.templates import Template, Templates, starts_like, understand, with_name
 from .model.trash import TASK, Deleted, Trash
 from .resources import RESOURCE_BASE
@@ -2534,18 +2535,18 @@ class Window(Adw.ApplicationWindow):
     def toggle_task(self, task: Task, done: bool) -> None:
         if done == task.done:
             return
-        snapshot = self.backend.snapshot(task.list, task.uid)
-        changed = replace(task, done=done)
+        changed = finish(task, date.today()) if done else replace(task, done=False)
         label = _("Finish “{title}”") if done else _("Reopen “{title}”")
+        text = _("“{title}” done")
+        if done and not changed.done:  # it repeats
+            text = _("“{title}” done, due again {day}")
+        text = text.format(title=task.title, day=relative_day(changed.due_date) if changed.due else "")
         # The Undo toast only once the change is in the history, or it would undo another one.
-        on_success = (
-            (lambda _r: self.toast(_("“{title}” done").format(title=task.title), undo=True)) if done else None
-        )
         self._write(
             [self.backend.plan_save_task(changed)],
             label.format(title=task.title),
-            [snapshot],
-            on_success,
+            self.backend.task_snapshots(changed),
+            (lambda _r: self.toast(text, undo=True)) if done else None,
             failure=_("Couldn’t save “{title}”").format(title=task.title),
         )
 
@@ -2553,13 +2554,12 @@ class Window(Adw.ApplicationWindow):
         lists = self._task_list_choices()
 
         def save(edited: Task):
-            snapshots = [self.backend.snapshot(task.list, task.uid)]
-            if edited.new_list:
-                snapshots.append((edited.new_list, task.uid, []))
+            if edited.done and not task.done:
+                edited = finish(edited, date.today())
             self._write(
                 [self.backend.plan_save_task(edited)],
                 _("Change “{title}”").format(title=task.title),
-                snapshots,
+                self.backend.task_snapshots(edited),
                 failure=_("Couldn’t save “{title}”").format(title=task.title),
             )
 

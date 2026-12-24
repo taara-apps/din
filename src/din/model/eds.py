@@ -45,6 +45,7 @@ from . import ical, trash
 from .backups import Backups
 from .localstore import LocalStore, read_calendar, tzids_of
 from .models import DEFAULT_COLOR, Event, Occurrence, Scope, Task, days_covered, overlaps, sort_occurrences
+from .tasks import numbered, with_steps
 from .templates import starts_like
 from .trash import Deleted
 
@@ -85,6 +86,7 @@ class Calendar:
     # Repeating events' instances, a year at a time: uid -> {year -> Expansion}
     expansions: dict = field(default_factory=dict)
     index: TimeIndex | None = None  # built when needed, dropped when items change
+    tasks: list[Task] | None = None  # a task list's, with their steps: the same
     zones: dict = field(default_factory=dict)
     email: str = ""  # your address in this calendar's account (for invitations), if it has one
     # The Year view's busy days, by year: {date: [colors]}. Kept until the calendar changes.
@@ -155,8 +157,14 @@ class Calendar:
     def items_changed(self) -> None:
         """Forget what was worked out from all the items together. (Expansions are kept
         by event: whoever changes an event drops its own.)"""
-        self.index = None
+        self.index = self.tasks = None
         self.busy.clear()
+
+    def with_steps(self) -> list[Task]:
+        """The same objects until something changes: the agenda builds only what's new."""
+        if self.tasks is None:
+            self.tasks = with_steps([group[None][1] for group in self.items.values() if None in group])
+        return self.tasks
 
     def resolve_zone(self, tzid: str) -> I.Timezone | None:
         if tzid in self.zones:
@@ -425,10 +433,11 @@ class Backend(GObject.Object):
         cal = LocalCalendar(path=path)
 
         def changed(added, removed, reset: bool) -> None:  # on the worker
-            parsed = self._parse(cal, _events_of(added))
+            parsed = self._parse(cal, _items_of(cal.kind, added))
             GLib.idle_add(self._on_file_change, cal, parsed, removed, reset)
 
         client = self.local.open(path, changed)
+        cal.kind = client.file.kind
         cal.client = client
         cal.error = client.error
         cal.details = {
@@ -437,18 +446,22 @@ class Backend(GObject.Object):
             "visible": path.stem not in self.local.state["hidden"],
         }
         # Copies: the file's own components change on the worker.
-        cal._first = self._parse(cal, [c.clone() for c in _events_of(client.file.items())])
+        cal._first = self._parse(cal, [c.clone() for c in _items_of(cal.kind, client.file.items())])
         return cal
 
     def _add_local(self, cal: LocalCalendar) -> None:
         """Show a calendar file that was just read."""
-        old = self.calendars.get(cal.uid)
+        known = self._known(cal)
+        old = known.get(cal.uid)
         if old is not None and old.view:  # Evolution's copy, now replaced by Din's own
             old.view.stop()
-        self.calendars[cal.uid] = cal
+        known[cal.uid] = cal
         self._merge(cal, cal.__dict__.pop("_first"))
         cal.loaded = True
         self._share_one(cal)
+
+    def _known(self, cal: Calendar) -> dict[str, Calendar]:
+        return self.task_lists if cal.kind == "tasks" else self.calendars
 
     def _on_local_read(self, cals: list[LocalCalendar] | None, error: GLib.Error | None) -> None:
         if error is not None:
@@ -485,7 +498,7 @@ class Backend(GObject.Object):
         for name in names:
             path = self.local.calendars / name
             uid = path.stem
-            cal = self.calendars.get(uid)
+            cal = self.calendar(uid)
             if uid in self._migrating:
                 continue  # being copied from Evolution: shown when that's done
             if isinstance(cal, LocalCalendar):
@@ -494,7 +507,7 @@ class Backend(GObject.Object):
                     self.run(lambda c=client: c.sync_from_disk(), self._report("read a changed calendar"))
             elif cal is None:
                 self.run(lambda p=path: self._open_if_there(p), self._on_disk_calendar)
-        for cal in list(self.calendars.values()):
+        for cal in (*self.calendars.values(), *self.task_lists.values()):
             if isinstance(cal, LocalCalendar) and cal.path.name in names and cal.client is not None:
                 self.run(lambda c=cal: c.path.exists(), lambda there, _e, c=cal: there or self._gone(c))
         return GLib.SOURCE_REMOVE
@@ -520,20 +533,20 @@ class Backend(GObject.Object):
         return self._open_local(path) if path.exists() else None
 
     def _on_disk_calendar(self, cal: LocalCalendar | None, error: GLib.Error | None) -> None:
-        if cal is not None and error is None and cal.uid not in self.calendars:
+        if cal is not None and error is None and self.calendar(cal.uid) is None:
             self._add_local(cal)
             self.emit("calendars-changed")
 
     def _gone(self, cal: LocalCalendar) -> None:
-        if self.calendars.get(cal.uid) is cal:
-            self.calendars.pop(cal.uid)
+        if self.calendar(cal.uid) is cal:
+            self._known(cal).pop(cal.uid)
             self._unshare(cal.uid)
             self.emit("calendars-changed")
             self._queue_changed()
 
     def _on_file_change(self, cal: LocalCalendar, added: Parsed, removed, reset: bool) -> bool:
         """A calendar file changed: Din wrote it, or (reset) another program did."""
-        if self.calendars.get(cal.uid) is not cal:
+        if self.calendar(cal.uid) is not cal:
             return GLib.SOURCE_REMOVE  # removed meanwhile
         if reset:
             cal.items.clear()
@@ -575,6 +588,8 @@ class Backend(GObject.Object):
         """Register (or update) a calendar file with Evolution. One GNOME turned off
         stays off; renames and colors follow Din's."""
         if not self._share or self.registry is None or cal.client is None or cal.error:
+            return
+        if cal.kind != "events":  # GNOME has no place that shows them
             return
         uid = SHARED_PREFIX + cal.uid
         source = self.registry.ref_source(uid)
@@ -939,23 +954,23 @@ class Backend(GObject.Object):
         self.emit("calendars-changed")
 
     def add_local_calendar(self, name: str, color: str, kind: str = "events") -> str:
-        """A new calendar stored on this computer, as one of Din's own files
-        (task lists are kept by Evolution)."""
-        if kind != "events":
-            return self.add_eds_calendar(name, color, kind)
+        """A new calendar or task list stored on this computer, as one of Din's own files."""
         calendar_id = str(uuid.uuid4())
         placeholder = LocalCalendar(
-            path=self.local.path_for(calendar_id), details={"name": name, "color": color, "visible": True}
+            kind=kind,
+            path=self.local.path_for(calendar_id),
+            details={"name": name, "color": color, "visible": True},
         )
-        self.calendars[calendar_id] = placeholder
+        known = self._known(placeholder)
+        known[calendar_id] = placeholder
 
         def create() -> LocalCalendar:
-            return self._open_local(self.local.create(calendar_id, name, color))
+            return self._open_local(self.local.create(calendar_id, name, color, kind=kind))
 
         def created(cal: LocalCalendar | None, error: GLib.Error | None) -> None:
             if error is not None:
                 placeholder.error = error.message
-            elif self.calendars.get(calendar_id) is placeholder:
+            elif known.get(calendar_id) is placeholder:
                 self._add_local(cal)
             self.notify("busy")
             self.emit("calendars-changed")
@@ -980,6 +995,18 @@ class Backend(GObject.Object):
         if not self.writable_calendars():
             self.add_local_calendar(name, color)
         self.run(self.local.save_state, self._report("remember the first calendar"))
+        return True
+
+    def ensure_task_list(self, name: str) -> bool:
+        """The same for tasks: a list to add them to, once."""
+        if self.local.state["has-task-list"]:
+            return True
+        if self.starting or any(not (t.client or t.error) for t in self.task_lists.values()):
+            return False
+        self.local.state["has-task-list"] = True
+        if not self.writable_task_lists():
+            self.add_local_calendar(name, DEFAULT_COLOR, "tasks")
+        self.run(self.local.save_state, self._report("remember the first task list"))
         return True
 
     def add_eds_calendar(self, name: str, color: str, kind: str = "events") -> str:
@@ -1038,7 +1065,7 @@ class Backend(GObject.Object):
         """Din's own calendars go to backups/removed (never deleted); Evolution's are
         removed from Evolution."""
         if isinstance(cal, LocalCalendar):
-            self.calendars.pop(cal.uid, None)
+            self._known(cal).pop(cal.uid, None)
             self._unshare(cal.uid)
             path = cal.path
             self.run(lambda: self.local.remove(path), self._report("remove a calendar"))
@@ -1606,7 +1633,7 @@ class Backend(GObject.Object):
 
     def plan_keep_task(self, task: Task) -> Callable[[], Deleted]:
         cal = self.task_lists[task.list]
-        stored = [c.clone() for c in cal.components(task.uid)]
+        stored = [c.clone() for uid in self.task_uids(task) for c in cal.components(uid)]
         return lambda: self._deleted(cal, stored, task.uid)
 
     @staticmethod
@@ -1659,13 +1686,14 @@ class Backend(GObject.Object):
                         pass
                 self._put(client, comps)
 
-        return op, [snapshot]
+        steps = {comp.get_uid() for comp in comps} - {snapshot[1]}
+        return op, [snapshot, *((calendar_uid, uid, []) for uid in steps)]
 
     @staticmethod
     def _put(client, comps: list[I.Component]) -> None:
-        """Store an event with its changed occurrences, the series first."""
-        for i, comp in enumerate(comps):
-            if i == 0 and comp.get_recurrenceid().is_null_time():
+        """Store an event with its changed occurrences, the series first (or a task and its steps)."""
+        for comp in comps:
+            if comp.get_recurrenceid().is_null_time():
                 client.create_object_sync(comp, FLAGS, None)
             else:
                 client.modify_object_sync(comp, ECal.ObjModType.THIS, FLAGS, None)
@@ -1683,14 +1711,7 @@ class Backend(GObject.Object):
 
     def tasks(self) -> list[Task]:
         """Tasks from visible task lists: open ones by due date, then finished ones."""
-        out = [
-            item
-            for tl in self.task_lists.values()
-            if tl.visible
-            for group in tl.items.values()
-            for key, (_c, item) in group.items()
-            if key is None
-        ]
+        out = [task for tl in self.task_lists.values() if tl.visible for task in tl.with_steps()]
         far = datetime.max
 
         def due_key(t: Task):
@@ -1698,7 +1719,7 @@ class Backend(GObject.Object):
                 return far
             return t.due if isinstance(t.due, datetime) else datetime.combine(t.due, datetime.min.time())
 
-        out.sort(key=lambda t: (t.done, due_key(t), t.title.casefold()))
+        out.sort(key=lambda t: (t.done, due_key(t), t.priority or 10, t.title.casefold()))
         return out
 
     def writable_task_lists(self) -> list[Calendar]:
@@ -1710,24 +1731,66 @@ class Backend(GObject.Object):
     def plan_create_task(self, list_uid: str, task: Task) -> Callable[[], str]:
         client = self.task_lists[list_uid].client
         comp = ical.component_from_task(task)
-        return lambda: client.create_object_sync(comp, FLAGS, None)[1]
+        uid = comp.get_uid()
+        steps = [ical.component_from_task(step) for step in numbered(task.steps, uid)]
+
+        def op() -> str:
+            with self.batch([list_uid]):
+                stored = client.create_object_sync(comp, FLAGS, None)[1]
+                for step in steps:
+                    client.create_object_sync(step, FLAGS, None)
+            return stored or uid
+
+        return op
 
     def plan_save_task(self, task: Task) -> Callable[[], None]:
         old = self.task_lists[task.list]
         target = self.task_lists.get(task.new_list or task.list, old)
-        comp = ical.component_from_task(task, task.raw)
-        if target is old:
-            return lambda: old.client.modify_object_sync(comp, ECal.ObjModType.ALL, FLAGS, None)
+        comps = [
+            ical.component_from_task(t, t.raw) for t in (task, *numbered(task.steps, task.uid)) if t.title
+        ]
+        there = {uid for uid in self.task_uids(task) if uid in old.items}
+        batch = self.batch([old.uid, target.uid])
 
-        def move():  # to another task list
-            target.client.create_object_sync(comp, FLAGS, None)
-            old.client.remove_object_sync(task.uid, None, ECal.ObjModType.ALL, FLAGS, None)
+        def op() -> None:
+            with batch:
+                kept = {comp.get_uid() for comp in comps}
+                for comp in comps:
+                    if target is old and comp.get_uid() in there:
+                        if comp.get_uid() == task.uid or comp.as_ical_string() != before[comp.get_uid()]:
+                            old.client.modify_object_sync(comp, ECal.ObjModType.ALL, FLAGS, None)
+                    else:
+                        target.client.create_object_sync(comp, FLAGS, None)
+                for uid in there if target is not old else there - kept:
+                    old.client.remove_object_sync(uid, None, ECal.ObjModType.ALL, FLAGS, None)
 
-        return move
+        before = {uid: old.items[uid][None][0].as_ical_string() for uid in there if None in old.items[uid]}
+        return op
+
+    def task_uids(self, task: Task) -> list[str]:
+        """The stored task and its steps, as they are now, and the steps task has."""
+        now = next((t for t in self.task_lists[task.list].with_steps() if t.uid == task.uid), task)
+        return list(dict.fromkeys([task.uid, *(s.uid for s in (*now.steps, *task.steps))]))
+
+    def task_snapshots(self, task: Task) -> list[tuple[str, str, list[str]]]:
+        """What undoing a change to a task and its steps needs."""
+        uids = self.task_uids(task)
+        snaps = [self.snapshot(task.list, uid) for uid in uids]
+        if task.new_list:
+            snaps += [(task.new_list, uid, []) for uid in uids]
+        return snaps
 
     def plan_remove_task(self, task: Task) -> Callable[[], None]:
-        client = self.task_lists[task.list].client
-        return lambda: client.remove_object_sync(task.uid, None, ECal.ObjModType.ALL, FLAGS, None)
+        old = self.task_lists[task.list]
+        uids = [uid for uid in self.task_uids(task) if uid in old.items]
+        batch = self.batch([old.uid])
+
+        def op() -> None:
+            with batch:
+                for uid in uids:
+                    old.client.remove_object_sync(uid, None, ECal.ObjModType.ALL, FLAGS, None)
+
+        return op
 
     # -- undo snapshots ----------------------------------------------------------
 
@@ -1903,9 +1966,10 @@ def _report_source(what: str, finish: str):
     return done
 
 
-def _events_of(comps) -> list[I.Component]:
-    """Only the events: a calendar file can hold other apps' tasks and notes too."""
-    return [c for c in comps if c.isa() == I.ComponentKind.VEVENT_COMPONENT]
+def _items_of(kind: str, comps) -> list[I.Component]:
+    """Only the events (or tasks): a calendar file can hold other apps' tasks and notes too."""
+    wanted = I.ComponentKind.VTODO_COMPONENT if kind == "tasks" else I.ComponentKind.VEVENT_COMPONENT
+    return [c for c in comps if c.isa() == wanted]
 
 
 def _is_local_source(source: E.Source) -> bool:

@@ -33,7 +33,7 @@ class Backend:
 
 
 class Desktop:
-    active = False
+    active = evolution = False
 
 
 def service(monkeypatch, backend, **settings):
@@ -68,6 +68,9 @@ def test_tasks_at_their_time_or_at_nine(monkeypatch):
         ("task", 9, "Slides"),
     ]
     assert found[0][3].startswith("Task due today at 5") and found[1][3] == "Task due today"
+    tasks[0].reminder, tasks[1].reminder = 1440, 15 * 60  # the day before: at the same time, at 9
+    [early, nine] = notices(s, DAY - timedelta(days=1), DAY)
+    assert (early[1].hour, nine[1].hour) == (17, 9) and nine[3] == "Task due tomorrow"
     s.config["task-reminders"] = False
     assert notices(s) == []
 
