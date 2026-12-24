@@ -61,6 +61,9 @@ flatpak_bundle() {
     rm -rf .flatpak/build .flatpak/repo-dist  # on the same disk as state
     nice flatpak-builder --user --force-clean --disable-rofiles-fuse --state-dir=.flatpak/state --repo=.flatpak/repo-dist \
         .flatpak/build "$work/src/build-aux/flatpak/$app.json" >"$work/log" 2>&1 || { tail -30 "$work/log"; exit 1; }
+    # Pictures whose address doesn't work yet are left out of the store page: push the tag first.
+    zcat ".flatpak/build/files/share/app-info/xmls/$app.xml.gz" | grep -q "<image" ||
+        echo "WARNING: the Flatpak's store page has no pictures. Push the tag v$VERSION, then build it again." >&2
     flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo .flatpak/repo-dist "dist/din-$FULL.flatpak" "$app"
 }
 
