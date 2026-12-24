@@ -18,12 +18,14 @@ dbus-run-session -- bash -c "
   sleep 3
   export WAYLAND_DISPLAY=wl GDK_BACKEND=wayland GSK_RENDERER=cairo GSETTINGS_BACKEND=keyfile
   dbus-update-activation-environment --all 2>/dev/null
-  python3 /aux/try-inside.py session $START" 2>/tmp/session.log || { failed=1; tail -n 15 /tmp/session.log /tmp/din.log; }
+  $PYTHON /aux/try-inside.py widgets; bad=\$?
+  python3 /aux/try-inside.py session $START && exit \$bad" 2>/tmp/session.log || { failed=1; tail -n 15 /tmp/session.log /tmp/din.log; }
 '
 inside='
 log() { "$@" >/tmp/log 2>&1 || { tail -25 /tmp/log; echo "  FAIL $*"; exit 1; }; }
 if command -v dnf >/dev/null; then
   add() { log dnf install -y --setopt=install_weak_deps=False "$@"; }
+  again() { log dnf reinstall -y "$pkg"; }
   remove() { log dnf remove -y din; }
   rm -f /etc/rpm/macros.image-language-conf  # leaves out translations
   echo keepcache=True >>/etc/dnf/dnf.conf
@@ -31,6 +33,7 @@ if command -v dnf >/dev/null; then
 else
   export DEBIAN_FRONTEND=noninteractive; rm -f /etc/apt/apt.conf.d/docker-clean /etc/dpkg/dpkg.cfg.d/excludes  # leaves out translations
   add() { log apt-get install -y --no-install-recommends "$@"; }
+  again() { log apt-get install -y --reinstall "$pkg"; }
   remove() { log apt-get purge -y din; }
   pkg=$(ls -t /dist/din_*.deb | head -1); extra="weston dbus-daemon procps"
   log apt-get update
@@ -38,9 +41,10 @@ fi
 add "$pkg"; echo "  ok   installs"
 grep -iE "warn|error|fail" /tmp/log | grep -viE "liberror|debconf|apt-utils|policy-rc|invoke-rc" | head -5
 export LC_ALL=C.UTF-8 PYTHONDONTWRITEBYTECODE=1
+again; echo "  ok   installs again over itself"
 python3 /aux/try-inside.py files || failed=1
 add $extra
-START=din'"$session"'
+START=din PYTHON=python3'"$session"'
 remove
 left=$(find /usr /etc /var/lib -ipath "*taara_apps.din*" -o -path "/usr/share/din*" -o -path "/usr/lib/din*" 2>/dev/null | grep -v "^/var/lib/\(dnf\|rpm\|apt\)" | head)
 [ -z "$left" ] && echo "  ok   uninstalls without a trace" || { echo "  FAIL left behind: $left"; failed=1; }
@@ -58,7 +62,7 @@ flatpak uninstall -y $app >/dev/null 2>&1
 log flatpak install -y --noninteractive "$(ls -t /dist/din-*.flatpak | head -1)"; echo "  ok   installs"
 export LC_ALL=C.UTF-8 PYTHONDONTWRITEBYTECODE=1 XDG_DATA_DIRS=/var/lib/flatpak/exports/share:/usr/share
 flatpak run --filesystem=/aux --command=python3 $app /aux/try-inside.py files || failed=1
-START="flatpak run $app"'"$session"'
+START="flatpak run $app" PYTHON="flatpak run --filesystem=/aux --command=python3 $app"'"$session"'
 log flatpak uninstall -y $app
 [ -z "$(find /var/lib/flatpak/exports /var/lib/flatpak/app -name "*$app*" 2>/dev/null)" ] && echo "  ok   uninstalls without a trace" || { echo "  FAIL left behind"; failed=1; }
 exit ${failed:-0}' 2>&1
