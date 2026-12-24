@@ -97,12 +97,15 @@ def calendar_choices(cals: list[Calendar]) -> Gtk.Widget:
     return box
 
 
+OWN = ("local", "webcal", "holidays")  # added in Din, so they're renamed and removed in Din
+
+
 def can_rename(cal: Calendar) -> bool:
-    return cal.backend_name in ("local", "webcal")
+    return cal.backend_name in OWN
 
 
 def can_remove(cal: Calendar) -> bool:
-    return cal.removable and cal.backend_name in ("local", "webcal")
+    return cal.removable and cal.backend_name in OWN
 
 
 class CalendarsPage(Adw.PreferencesPage):
@@ -362,22 +365,49 @@ def subscribe_dialog(backend: Backend, parent: Gtk.Widget) -> None:
     dialog.present(parent)
 
 
-def holidays_dialog(backend: Backend, parent: Gtk.Widget) -> None:
-    from ..model.holidays import HOLIDAYS, calendar_name, default_index, feed_url
-
-    row = Adw.ComboRow(
-        title=_("C_ountry or Region"),
+def _names_row(title: str, names: list[str]) -> Adw.ComboRow:
+    return Adw.ComboRow(
+        title=title,
         use_underline=True,
         enable_search=True,
-        model=Gtk.StringList.new([_(name) for name, _id, _codes in HOLIDAYS]),
+        search_match_mode=Gtk.StringFilterMatchMode.SUBSTRING,
+        model=Gtk.StringList.new(names),
         expression=Gtk.PropertyExpression.new(Gtk.StringObject, None, "string"),
     )
-    row.set_selected(default_index())
+
+
+def holidays_dialog(backend: Backend, parent: Gtk.Widget) -> None:
+    from ..model import holidays
+
+    places = holidays.countries() if holidays.available() else []
+    country = _names_row(
+        _("C_ountry or Religion"), [*(n for _code, n in places), *(_(n) for n, _id in holidays.FEEDS)]
+    )
+    region = _names_row(_("_Region"), [])
+    regions: list[tuple[str, str]] = []
+
+    def on_country(*_args) -> None:
+        n = country.get_selected()
+        regions[:] = holidays.regions(places[n][0]) if n < len(places) else []
+        region.set_model(Gtk.StringList.new([_("Whole Country"), *(name for _code, name in regions)]))
+        region.set_visible(bool(regions))
+
+    country.connect("notify::selected", on_country)
+    codes = [code for code, _name in places]
+    country.set_selected(codes.index(holidays.default_country()) if codes else 0)
+    on_country()
 
     def add() -> str | None:
-        name, calendar_id, _codes = HOLIDAYS[row.get_selected()]
+        n, color = country.get_selected(), next_color(backend)
+        if n < len(places):
+            place = places[n][0]
+            if regions and region.get_selected():
+                place += f"-{regions[region.get_selected() - 1][0]}"
+            backend.add_holidays(place, holidays.calendar_name(place), color)
+            return None
+        name, calendar_id = holidays.FEEDS[n - len(places)]
         try:
-            backend.subscribe(feed_url(calendar_id), calendar_name(name), next_color(backend))
+            backend.subscribe(holidays.feed_url(calendar_id), _(name), color)
         except GLib.Error as e:
             return e.message
         return None
@@ -385,10 +415,10 @@ def holidays_dialog(backend: Backend, parent: Gtk.Widget) -> None:
     FormDialog(
         _("Add Public Holidays"),
         _(
-            "Holidays are added as a read-only calendar, using Google’s public holiday "
-            "feed. No account is needed."
+            "Holidays are added as a read-only calendar. A country’s are worked out on your "
+            "computer; religious ones come from Google’s public feed. No account is needed."
         ),
-        [row],
+        [country, region],
         _("_Add"),
         add,
     ).present(parent)

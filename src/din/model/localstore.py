@@ -47,6 +47,7 @@ PRODID = "-//Taara//Din//EN"
 NAME_PROPERTY = "X-WR-CALNAME"  # the name most calendar apps read and write
 COLOR_PROPERTY = "X-APPLE-CALENDAR-COLOR"  # a hex color, understood widely
 KIND_PROPERTY = "X-DIN-KIND"  # TASKS for a task list; not there for a calendar
+HOLIDAYS_PROPERTY = "X-DIN-HOLIDAYS"  # the place they are of, and when they were made (holidays.py)
 BACKUPS_DIR = "backups"
 REMOVED_DIR = "removed"
 STATE_FILE = "state.json"
@@ -177,6 +178,10 @@ class CalendarFile:
     def kind(self) -> str:
         return "tasks" if (_x_value(self.root, KIND_PROPERTY) or "").upper() == "TASKS" else "events"
 
+    @property
+    def holidays(self) -> str:
+        return _x_value(self.root, HOLIDAYS_PROPERTY) or ""
+
     def items(self) -> list[I.Component]:
         return _items(self.root)
 
@@ -211,6 +216,7 @@ class FileClient:
         self.file = file
         self.listener = listener
         self.error = error  # set when the file couldn't be read: never write to it then
+        self.locked = False  # holidays, or a server's calendar that only others may change
         self._zones: dict[str, I.Timezone] = {}
         self._depth = 0  # nested batch() calls
         self._added: list[I.Component] = []
@@ -225,7 +231,7 @@ class FileClient:
     # What the backend asks of every client.
 
     def is_readonly(self) -> bool:
-        return self.error is not None
+        return self.error is not None or self.locked
 
     def check_refresh_supported(self) -> bool:
         return False
@@ -309,6 +315,33 @@ class FileClient:
         the backend (nothing happens if it's as Din last wrote it)."""
         if self.error is None and self._depth == 0:
             self._begin()
+
+    # For the copy of a calendar on a server (sync.py).
+
+    def uids(self) -> list[str]:
+        return list(self._by_uid)
+
+    def zone(self, tzid: str) -> I.Timezone | None:
+        return self._resolve(tzid)
+
+    def set_mark(self, name: str, value: str) -> None:
+        with self.batch():
+            _set_x_value(self.file.root, name, value)
+            self._changed = True
+
+    def replace(self, uid: str, comps: list[I.Component], zones: list[I.Component] = ()) -> None:
+        """Put these in place of everything stored for an event (nothing: remove it)."""
+        with self.batch():
+            for vtz in zones:
+                zone = I.Timezone.new()
+                if zone.set_component(vtz.clone()):
+                    self.add_timezone_sync(zone)
+            old = self._group(uid)
+            for comp in old:
+                self._remove_item(comp)
+            for comp in comps:
+                self._add_item(comp)
+            self._note(comps, [(uid, None)] if old else [])
 
     # Calendar details, stored in the file itself.
 

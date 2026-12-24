@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Din\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 11:02-0500\n"
+"POT-Creation-Date: 2026-12-23 19:30-0500\n"
 "PO-Revision-Date: 2026-09-26 12:00-0400\n"
 "Last-Translator: Din contributors\n"
 "Language-Team: French\n"
@@ -211,235 +211,19 @@ msgstr "Din affiche les rappels même quand sa fenêtre est fermée"
 msgid "%A, %B %-d"
 msgstr "%A %-d %B"
 
-#: src/din/model/holidays.py:16
-msgid "Argentina"
-msgstr "Argentine"
-
-#: src/din/model/holidays.py:17
-msgid "Australia"
-msgstr "Australie"
-
-#: src/din/model/holidays.py:18
-msgid "Austria"
-msgstr "Autriche"
-
-#: src/din/model/holidays.py:19
-msgid "Belgium"
-msgstr "Belgique"
-
-#: src/din/model/holidays.py:20
-msgid "Brazil"
-msgstr "Brésil"
-
-#: src/din/model/holidays.py:21
-msgid "Bulgaria"
-msgstr "Bulgarie"
-
-#: src/din/model/holidays.py:22
-msgid "Canada"
-msgstr "Canada"
-
-#: src/din/model/holidays.py:23
-msgid "Chile"
-msgstr "Chili"
-
-#: src/din/model/holidays.py:24
-msgid "China"
-msgstr "Chine"
-
-#: src/din/model/holidays.py:25
-msgid "Colombia"
-msgstr "Colombie"
-
-#: src/din/model/holidays.py:26
-msgid "Croatia"
-msgstr "Croatie"
-
 #: src/din/model/holidays.py:27
-msgid "Czechia"
-msgstr "Tchéquie"
-
-#: src/din/model/holidays.py:28
-msgid "Denmark"
-msgstr "Danemark"
-
-#: src/din/model/holidays.py:29
-msgid "Egypt"
-msgstr "Égypte"
-
-#: src/din/model/holidays.py:30
-msgid "Finland"
-msgstr "Finlande"
-
-#: src/din/model/holidays.py:31
-msgid "France"
-msgstr "France"
-
-#: src/din/model/holidays.py:32
-msgid "Germany"
-msgstr "Allemagne"
-
-#: src/din/model/holidays.py:33
-msgid "Greece"
-msgstr "Grèce"
-
-#: src/din/model/holidays.py:34
-msgid "Hong Kong"
-msgstr "Hong Kong"
-
-#: src/din/model/holidays.py:35
-msgid "Hungary"
-msgstr "Hongrie"
-
-#: src/din/model/holidays.py:36
-msgid "India"
-msgstr "Inde"
-
-#: src/din/model/holidays.py:37
-msgid "Indonesia"
-msgstr "Indonésie"
-
-#: src/din/model/holidays.py:38
-msgid "Ireland"
-msgstr "Irlande"
-
-#: src/din/model/holidays.py:39
-msgid "Italy"
-msgstr "Italie"
-
-#: src/din/model/holidays.py:40
-msgid "Japan"
-msgstr "Japon"
-
-#: src/din/model/holidays.py:41
-msgid "Kenya"
-msgstr "Kenya"
-
-#: src/din/model/holidays.py:42
-msgid "Malaysia"
-msgstr "Malaisie"
-
-#: src/din/model/holidays.py:43
-msgid "Mexico"
-msgstr "Mexique"
-
-#: src/din/model/holidays.py:44
-msgid "Netherlands"
-msgstr "Pays-Bas"
-
-#: src/din/model/holidays.py:45
-msgid "New Zealand"
-msgstr "Nouvelle-Zélande"
-
-#: src/din/model/holidays.py:46
-msgid "Nigeria"
-msgstr "Nigeria"
-
-#: src/din/model/holidays.py:47
-msgid "Norway"
-msgstr "Norvège"
-
-#: src/din/model/holidays.py:48
-msgid "Peru"
-msgstr "Pérou"
-
-#: src/din/model/holidays.py:49
-msgid "Philippines"
-msgstr "Philippines"
-
-#: src/din/model/holidays.py:50
-msgid "Poland"
-msgstr "Pologne"
-
-#: src/din/model/holidays.py:51
-msgid "Portugal"
-msgstr "Portugal"
-
-#: src/din/model/holidays.py:52
-msgid "Romania"
-msgstr "Roumanie"
-
-#: src/din/model/holidays.py:53
-msgid "Russia"
-msgstr "Russie"
-
-#: src/din/model/holidays.py:54
-msgid "Saudi Arabia"
-msgstr "Arabie saoudite"
-
-#: src/din/model/holidays.py:55
-msgid "Singapore"
-msgstr "Singapour"
-
-#: src/din/model/holidays.py:56
-msgid "Slovakia"
-msgstr "Slovaquie"
-
-#: src/din/model/holidays.py:57
-msgid "South Africa"
-msgstr "Afrique du Sud"
-
-#: src/din/model/holidays.py:58
-msgid "South Korea"
-msgstr "Corée du Sud"
-
-#: src/din/model/holidays.py:59
-msgid "Spain"
-msgstr "Espagne"
-
-#: src/din/model/holidays.py:60
-msgid "Sweden"
-msgstr "Suède"
-
-#: src/din/model/holidays.py:61
-msgid "Switzerland"
-msgstr "Suisse"
-
-#: src/din/model/holidays.py:62
-msgid "Taiwan"
-msgstr "Taïwan"
-
-#: src/din/model/holidays.py:63
-msgid "Thailand"
-msgstr "Thaïlande"
-
-#: src/din/model/holidays.py:64
-msgid "Turkey"
-msgstr "Turquie"
-
-#: src/din/model/holidays.py:65
-msgid "Ukraine"
-msgstr "Ukraine"
-
-#: src/din/model/holidays.py:66
-msgid "United Arab Emirates"
-msgstr "Émirats arabes unis"
-
-#: src/din/model/holidays.py:67
-msgid "United Kingdom"
-msgstr "Royaume-Uni"
-
-#: src/din/model/holidays.py:68
-msgid "United States"
-msgstr "États-Unis"
-
-#: src/din/model/holidays.py:69
-msgid "Vietnam"
-msgstr "Viêt Nam"
-
-#: src/din/model/holidays.py:71
 msgid "Christian holidays"
 msgstr "Fêtes chrétiennes"
 
-#: src/din/model/holidays.py:72
+#: src/din/model/holidays.py:28
 msgid "Islamic holidays"
 msgstr "Fêtes musulmanes"
 
-#: src/din/model/holidays.py:73
+#: src/din/model/holidays.py:29
 msgid "Jewish holidays"
 msgstr "Fêtes juives"
 
-#: src/din/model/holidays.py:88
+#: src/din/model/holidays.py:130
 #, python-brace-format
 msgid "Holidays in {country}"
 msgstr "Jours fériés – {country}"
@@ -880,22 +664,31 @@ msgstr "Santé"
 msgid "Club"
 msgstr "Club"
 
-#: src/din/places.py:558
+#: src/din/places.py:533 src/din/places.py:541
+#, fuzzy
+msgid "Opening hours vary"
+msgstr "Horaires non indiqués"
+
+#: src/din/places.py:537
+msgid "Always open"
+msgstr ""
+
+#: src/din/places.py:539
 #, python-brace-format
 msgid "Open until {time}"
 msgstr "Ouvert jusqu’à {time}"
 
-#: src/din/places.py:559
+#: src/din/places.py:542
 #, python-brace-format
 msgid "Closes at {time}, before the event ends"
 msgstr "Ferme à {time}, avant la fin de l’évènement"
 
-#: src/din/places.py:562
+#: src/din/places.py:544
 #, python-brace-format
 msgid "Closed at {time}, opens at {opens}"
 msgstr "Fermé à {time}, ouvre à {opens}"
 
-#: src/din/places.py:565
+#: src/din/places.py:547
 #, python-brace-format
 msgid "Closed at {time}"
 msgstr "Fermé à {time}"
@@ -1201,65 +994,65 @@ msgstr "Supprimer l’agenda"
 msgid "Move to “{calendar}”"
 msgstr "Supprimer l’agenda"
 
-#: src/din/widgets/calendars.py:114 src/din/widgets/calendars.py:126
+#: src/din/widgets/calendars.py:117 src/din/widgets/calendars.py:129
 #: src/din/widgets/dock.py:26 src/din/widgets/dock.py:95
 #: src/din/ui/window.blp:246
 msgid "Calendars"
 msgstr "Agendas"
 
-#: src/din/widgets/calendars.py:128 src/din/ui/window.blp:267
+#: src/din/widgets/calendars.py:131 src/din/ui/window.blp:267
 msgid "_New Calendar…"
 msgstr "_Nouvel agenda…"
 
-#: src/din/widgets/calendars.py:131
+#: src/din/widgets/calendars.py:134
 #, fuzzy
 msgid "Task Lists"
 msgstr "Tâches"
 
-#: src/din/widgets/calendars.py:134
+#: src/din/widgets/calendars.py:137
 #, fuzzy
 msgid "New _Task List…"
 msgstr "Nouvelle tâche"
 
-#: src/din/widgets/calendars.py:138
+#: src/din/widgets/calendars.py:141
 msgid "Other Sources"
 msgstr ""
 
-#: src/din/widgets/calendars.py:139
+#: src/din/widgets/calendars.py:142
 msgid "Exporting all calendars makes a backup you can import later."
 msgstr ""
 "Exporter tous les agendas crée une sauvegarde que vous pourrez importer plus "
 "tard."
 
-#: src/din/widgets/calendars.py:142
+#: src/din/widgets/calendars.py:145
 #, fuzzy
 msgid "_Import From File…"
 msgstr "_Importer des évènements…"
 
-#: src/din/widgets/calendars.py:147
+#: src/din/widgets/calendars.py:150
 #, fuzzy
 msgid "_Bring Calendars Over…"
 msgstr "_Nouvel agenda…"
 
-#: src/din/widgets/calendars.py:152
+#: src/din/widgets/calendars.py:155
 msgid "_Export Events…"
 msgstr "_Exporter des évènements…"
 
-#: src/din/widgets/calendars.py:157
+#: src/din/widgets/calendars.py:160
 #, fuzzy
 msgid "_Subscribe to Calendar…"
 msgstr "S’abonner à un agenda"
 
-#: src/din/widgets/calendars.py:162
+#: src/din/widgets/calendars.py:165
 msgid "Add Public _Holidays…"
 msgstr "Ajouter les jours _fériés…"
 
-#: src/din/widgets/calendars.py:170
+#: src/din/widgets/calendars.py:173
 #, fuzzy
 msgid "Online Accounts"
 msgstr "_Comptes en ligne…"
 
-#: src/din/widgets/calendars.py:173
+#: src/din/widgets/calendars.py:176
 #, fuzzy
 msgid ""
 "Google, Microsoft 365, Exchange, Nextcloud and iCloud or other CalDAV "
@@ -1270,22 +1063,22 @@ msgstr ""
 "serveurs CalDAV s’ajoutent dans Comptes en ligne et apparaissent ici "
 "automatiquement."
 
-#: src/din/widgets/calendars.py:177
+#: src/din/widgets/calendars.py:180
 msgid "_Online Accounts"
 msgstr "_Comptes en ligne"
 
-#: src/din/widgets/calendars.py:214
+#: src/din/widgets/calendars.py:217
 msgid "Loading…"
 msgstr "Chargement…"
 
-#: src/din/widgets/calendars.py:218
+#: src/din/widgets/calendars.py:221
 #, fuzzy, python-brace-format
 msgid "{n} task"
 msgid_plural "{n} tasks"
 msgstr[0] "{n} jour"
 msgstr[1] "{n} jours"
 
-#: src/din/widgets/calendars.py:220 src/din/widgets/draw.py:647
+#: src/din/widgets/calendars.py:223 src/din/widgets/draw.py:647
 #: src/din/widgets/timegrid.py:1026 src/din/window.py:189
 #, python-brace-format
 msgid "{n} event"
@@ -1293,96 +1086,96 @@ msgid_plural "{n} events"
 msgstr[0] "{n} évènement"
 msgstr[1] "{n} évènements"
 
-#: src/din/widgets/calendars.py:222
+#: src/din/widgets/calendars.py:225
 #, python-brace-format
 msgid "{events}, read-only"
 msgstr ""
 
-#: src/din/widgets/calendars.py:225
+#: src/din/widgets/calendars.py:228
 #, python-brace-format
 msgid "{place} · {status}"
 msgstr ""
 
-#: src/din/widgets/calendars.py:246 src/din/widgets/calendars.py:313
-#: src/din/widgets/calendars.py:338 src/din/widgets/calendars.py:554
+#: src/din/widgets/calendars.py:249 src/din/widgets/calendars.py:316
+#: src/din/widgets/calendars.py:341 src/din/widgets/calendars.py:584
 #: src/din/widgets/templates.py:71
 msgid "_Name"
 msgstr "_Nom"
 
-#: src/din/widgets/calendars.py:259
+#: src/din/widgets/calendars.py:262
 #, fuzzy
 msgid "_Show Tasks"
 msgstr "Afficher les tâches"
 
-#: src/din/widgets/calendars.py:259
+#: src/din/widgets/calendars.py:262
 #, fuzzy
 msgid "_Show Events"
 msgstr "Aucun évènement"
 
-#: src/din/widgets/calendars.py:264 src/din/widgets/colorrow.py:27
+#: src/din/widgets/calendars.py:267 src/din/widgets/colorrow.py:27
 #: src/din/ui/editor.blp:239 src/din/ui/editor.blp:251
 msgid "Color"
 msgstr "Couleur"
 
-#: src/din/widgets/calendars.py:273 src/din/widgets/calendars.py:589
-#: src/din/widgets/calendars.py:646
+#: src/din/widgets/calendars.py:276 src/din/widgets/calendars.py:619
+#: src/din/widgets/calendars.py:676
 msgid "_Export…"
 msgstr "_Exporter…"
 
-#: src/din/widgets/calendars.py:281
+#: src/din/widgets/calendars.py:284
 #, fuzzy
 msgid "_Remove Task List"
 msgstr "Supprimer le lien"
 
-#: src/din/widgets/calendars.py:281
+#: src/din/widgets/calendars.py:284
 #, fuzzy
 msgid "_Remove Calendar"
 msgstr "Supprimer l’agenda"
 
-#: src/din/widgets/calendars.py:295
+#: src/din/widgets/calendars.py:298
 msgid "Something Went Wrong"
 msgstr "Un problème est survenu"
 
-#: src/din/widgets/calendars.py:296 src/din/widgets/updates.py:202
+#: src/din/widgets/calendars.py:299 src/din/widgets/updates.py:202
 msgid "_Close"
 msgstr "_Fermer"
 
-#: src/din/widgets/calendars.py:324
+#: src/din/widgets/calendars.py:327
 #, fuzzy
 msgid "New Task List"
 msgstr "Nouvelle tâche"
 
-#: src/din/widgets/calendars.py:324
+#: src/din/widgets/calendars.py:327
 msgid "New Calendar"
 msgstr "Nouvel agenda"
 
-#: src/din/widgets/calendars.py:325
+#: src/din/widgets/calendars.py:328
 #, fuzzy
 msgid "The list is stored on this computer."
 msgstr "L’agenda est enregistré sur cet ordinateur."
 
-#: src/din/widgets/calendars.py:327
+#: src/din/widgets/calendars.py:330
 msgid "The calendar is stored on this computer."
 msgstr "L’agenda est enregistré sur cet ordinateur."
 
-#: src/din/widgets/calendars.py:329
+#: src/din/widgets/calendars.py:332
 #, fuzzy
 msgid "C_reate"
 msgstr "_Créer"
 
-#: src/din/widgets/calendars.py:337 src/din/widgets/editor.py:863
+#: src/din/widgets/calendars.py:340 src/din/widgets/editor.py:863
 msgid "_Link"
 msgstr "_Lien"
 
-#: src/din/widgets/calendars.py:344
+#: src/din/widgets/calendars.py:347
 msgid "Calendar links start with https:// or webcal://"
 msgstr "Les liens d’agenda commencent par https:// ou webcal://"
 
-#: src/din/widgets/calendars.py:352
+#: src/din/widgets/calendars.py:355
 msgid "Subscribe to Calendar"
 msgstr "S’abonner à un agenda"
 
-#: src/din/widgets/calendars.py:354
+#: src/din/widgets/calendars.py:357
 #, fuzzy
 msgid ""
 "Add a read-only calendar from a link, such as public holidays or a sports "
@@ -1391,28 +1184,38 @@ msgstr ""
 "Ajoutez un agenda en lecture seule à partir d’un lien, comme des jours "
 "fériés ou un calendrier sportif. Il est actualisé toutes les heures."
 
-#: src/din/widgets/calendars.py:358
+#: src/din/widgets/calendars.py:361
 msgid "_Subscribe"
 msgstr "_S’abonner"
 
-#: src/din/widgets/calendars.py:369
+#: src/din/widgets/calendars.py:384
 #, fuzzy
-msgid "C_ountry or Region"
+msgid "C_ountry or Religion"
 msgstr "_Pays ou région"
 
 #: src/din/widgets/calendars.py:386
+msgid "_Region"
+msgstr ""
+
+#: src/din/widgets/calendars.py:392
+msgid "Whole Country"
+msgstr ""
+
+#: src/din/widgets/calendars.py:416
 msgid "Add Public Holidays"
 msgstr "Ajouter les jours fériés"
 
-#: src/din/widgets/calendars.py:388
+#: src/din/widgets/calendars.py:418
+#, fuzzy
 msgid ""
-"Holidays are added as a read-only calendar, using Google’s public holiday "
-"feed. No account is needed."
+"Holidays are added as a read-only calendar. A country’s are worked out on "
+"your computer; religious ones come from Google’s public feed. No account is "
+"needed."
 msgstr ""
 "Les jours fériés sont ajoutés comme agenda en lecture seule, à partir du "
 "flux public de Google. Aucun compte n’est nécessaire."
 
-#: src/din/widgets/calendars.py:392 src/din/widgets/calendars.py:530
+#: src/din/widgets/calendars.py:422 src/din/widgets/calendars.py:560
 #: src/din/widgets/editor.py:151 src/din/widgets/editor.py:348
 #: src/din/widgets/editor.py:785 src/din/widgets/editor.py:872
 #: src/din/widgets/tasks.py:213 src/din/window.py:1403
@@ -1420,117 +1223,117 @@ msgstr ""
 msgid "_Add"
 msgstr "_Ajouter"
 
-#: src/din/widgets/calendars.py:399 src/din/widgets/templates.py:90
+#: src/din/widgets/calendars.py:429 src/din/widgets/templates.py:90
 #: src/din/ui/editor.blp:207
 msgid "Ca_lendar"
 msgstr "A_genda"
 
-#: src/din/widgets/calendars.py:413
+#: src/din/widgets/calendars.py:443
 msgid "Calendar Files"
 msgstr "Fichiers d’agenda"
 
-#: src/din/widgets/calendars.py:417
+#: src/din/widgets/calendars.py:447
 msgid "Import Events"
 msgstr "Importer des évènements"
 
-#: src/din/widgets/calendars.py:467
+#: src/din/widgets/calendars.py:497
 msgid "Couldn’t Open File"
 msgstr "Impossible d’ouvrir le fichier"
 
-#: src/din/widgets/calendars.py:480
+#: src/din/widgets/calendars.py:510
 #, fuzzy, python-brace-format
 msgid "“{file}” is too big to import."
 msgstr "« {file} » ne contient aucun évènement."
 
-#: src/din/widgets/calendars.py:481 src/din/widgets/calendars.py:506
-#: src/din/widgets/calendars.py:543
+#: src/din/widgets/calendars.py:511 src/din/widgets/calendars.py:536
+#: src/din/widgets/calendars.py:573
 msgid "Couldn’t Import Events"
 msgstr "Impossible d’importer les évènements"
 
-#: src/din/widgets/calendars.py:505
+#: src/din/widgets/calendars.py:535
 #, python-brace-format
 msgid "“{file}” has no events in it."
 msgstr "« {file} » ne contient aucun évènement."
 
-#: src/din/widgets/calendars.py:512
+#: src/din/widgets/calendars.py:542
 msgid "There’s no calendar you can add events to. Create one first."
 msgstr "Aucun agenda ne permet d’ajouter des évènements. Créez-en un d’abord."
 
-#: src/din/widgets/calendars.py:528
+#: src/din/widgets/calendars.py:558
 #, python-brace-format
 msgid "Add “{title}”?"
 msgstr "Ajouter « {title} » ?"
 
-#: src/din/widgets/calendars.py:528 src/din/widgets/editor.py:1200
+#: src/din/widgets/calendars.py:558 src/din/widgets/editor.py:1200
 #: src/din/widgets/eventpopover.py:88
 msgid "Untitled Event"
 msgstr "Évènement sans titre"
 
-#: src/din/widgets/calendars.py:529
+#: src/din/widgets/calendars.py:559
 #, python-brace-format
 msgid "{when}. Choose a calendar for it."
 msgstr "{when}. Choisissez un agenda pour l’ajouter."
 
-#: src/din/widgets/calendars.py:532
+#: src/din/widgets/calendars.py:562
 #, python-brace-format
 msgid "Import {n} Event?"
 msgid_plural "Import {n} Events?"
 msgstr[0] "Importer {n} évènement ?"
 msgstr[1] "Importer {n} évènements ?"
 
-#: src/din/widgets/calendars.py:533
+#: src/din/widgets/calendars.py:563
 #, python-brace-format
 msgid "Choose a calendar for the events in “{file}”."
 msgstr "Choisissez un agenda pour les évènements de « {file} »."
 
-#: src/din/widgets/calendars.py:534
+#: src/din/widgets/calendars.py:564
 msgid "_Import"
 msgstr "_Importer"
 
-#: src/din/widgets/calendars.py:542
+#: src/din/widgets/calendars.py:572
 #, python-brace-format
 msgid "“{file}” isn’t a calendar file."
 msgstr "« {file} » n’est pas un fichier d’agenda."
 
-#: src/din/widgets/calendars.py:564
+#: src/din/widgets/calendars.py:594
 #, fuzzy
 msgid "Edit Calendar"
 msgstr "Ajouter des agendas"
 
-#: src/din/widgets/calendars.py:564 src/din/widgets/pickers.py:106
+#: src/din/widgets/calendars.py:594 src/din/widgets/pickers.py:106
 #: src/din/widgets/updates.py:228
 msgid "_Done"
 msgstr "_Terminée"
 
-#: src/din/widgets/calendars.py:577
+#: src/din/widgets/calendars.py:607
 #, fuzzy
 msgid "Remove Task List?"
 msgstr "Supprimer le lien"
 
-#: src/din/widgets/calendars.py:577
+#: src/din/widgets/calendars.py:607
 msgid "Remove Calendar?"
 msgstr "Supprimer l’agenda ?"
 
-#: src/din/widgets/calendars.py:580
+#: src/din/widgets/calendars.py:610
 #, fuzzy, python-brace-format
 msgid ""
 "“{name}” and all its tasks will be removed from Din. You can export them "
 "first."
 msgstr "« {name} » et tous ses évènements seront définitivement supprimés."
 
-#: src/din/widgets/calendars.py:582
+#: src/din/widgets/calendars.py:612
 #, fuzzy, python-brace-format
 msgid ""
 "“{name}” and all its events will be removed from Din. You can export them "
 "first."
 msgstr "« {name} » et tous ses évènements seront définitivement supprimés."
 
-#: src/din/widgets/calendars.py:584
+#: src/din/widgets/calendars.py:614
 #, python-brace-format
 msgid "You will no longer be subscribed to “{name}”."
 msgstr "Vous ne serez plus abonné à « {name} »."
 
-#: src/din/widgets/calendars.py:587 src/din/widgets/dialogs.py:31
+#: src/din/widgets/calendars.py:617 src/din/widgets/dialogs.py:31
 #: src/din/widgets/dialogs.py:56 src/din/widgets/editor.py:211
 #: src/din/widgets/editor.py:1328 src/din/widgets/updates.py:171
 #: src/din/widgets/updates.py:181 src/din/window.py:2704
@@ -1539,36 +1342,36 @@ msgstr "Vous ne serez plus abonné à « {name} »."
 msgid "_Cancel"
 msgstr "_Annuler"
 
-#: src/din/widgets/calendars.py:590
+#: src/din/widgets/calendars.py:620
 msgid "_Remove"
 msgstr "_Supprimer"
 
-#: src/din/widgets/calendars.py:609
+#: src/din/widgets/calendars.py:639
 msgid "Export Events"
 msgstr "Exporter des évènements"
 
-#: src/din/widgets/calendars.py:622
+#: src/din/widgets/calendars.py:652
 msgid "Couldn’t Save File"
 msgstr "Impossible d’enregistrer le fichier"
 
-#: src/din/widgets/calendars.py:624
+#: src/din/widgets/calendars.py:654
 #, python-brace-format
 msgid "Exported to “{file}”"
 msgstr "Exporté dans « {file} »"
 
-#: src/din/widgets/calendars.py:635
+#: src/din/widgets/calendars.py:665
 msgid "All calendars (backup)"
 msgstr "Tous les agendas (sauvegarde)"
 
-#: src/din/widgets/calendars.py:640
+#: src/din/widgets/calendars.py:670
 msgid "Din Backup"
 msgstr "Sauvegarde Din"
 
-#: src/din/widgets/calendars.py:643
+#: src/din/widgets/calendars.py:673
 msgid "Export Events?"
 msgstr "Exporter des évènements ?"
 
-#: src/din/widgets/calendars.py:644
+#: src/din/widgets/calendars.py:674
 msgid "Events are saved as an .ics file that other calendar apps can open."
 msgstr ""
 "Les évènements sont enregistrés dans un fichier .ics que les autres "
@@ -5120,6 +4923,168 @@ msgstr ""
 #: data/io.github.taara_apps.Din.metainfo.xml.in:72
 msgid "The first release of Din, part of the Taara family of apps."
 msgstr "La première version de Din, dans la famille d’applications Taara."
+
+#~ msgid "Argentina"
+#~ msgstr "Argentine"
+
+#~ msgid "Australia"
+#~ msgstr "Australie"
+
+#~ msgid "Austria"
+#~ msgstr "Autriche"
+
+#~ msgid "Belgium"
+#~ msgstr "Belgique"
+
+#~ msgid "Brazil"
+#~ msgstr "Brésil"
+
+#~ msgid "Bulgaria"
+#~ msgstr "Bulgarie"
+
+#~ msgid "Canada"
+#~ msgstr "Canada"
+
+#~ msgid "Chile"
+#~ msgstr "Chili"
+
+#~ msgid "China"
+#~ msgstr "Chine"
+
+#~ msgid "Colombia"
+#~ msgstr "Colombie"
+
+#~ msgid "Croatia"
+#~ msgstr "Croatie"
+
+#~ msgid "Czechia"
+#~ msgstr "Tchéquie"
+
+#~ msgid "Denmark"
+#~ msgstr "Danemark"
+
+#~ msgid "Egypt"
+#~ msgstr "Égypte"
+
+#~ msgid "Finland"
+#~ msgstr "Finlande"
+
+#~ msgid "France"
+#~ msgstr "France"
+
+#~ msgid "Germany"
+#~ msgstr "Allemagne"
+
+#~ msgid "Greece"
+#~ msgstr "Grèce"
+
+#~ msgid "Hong Kong"
+#~ msgstr "Hong Kong"
+
+#~ msgid "Hungary"
+#~ msgstr "Hongrie"
+
+#~ msgid "India"
+#~ msgstr "Inde"
+
+#~ msgid "Indonesia"
+#~ msgstr "Indonésie"
+
+#~ msgid "Ireland"
+#~ msgstr "Irlande"
+
+#~ msgid "Italy"
+#~ msgstr "Italie"
+
+#~ msgid "Japan"
+#~ msgstr "Japon"
+
+#~ msgid "Kenya"
+#~ msgstr "Kenya"
+
+#~ msgid "Malaysia"
+#~ msgstr "Malaisie"
+
+#~ msgid "Mexico"
+#~ msgstr "Mexique"
+
+#~ msgid "Netherlands"
+#~ msgstr "Pays-Bas"
+
+#~ msgid "New Zealand"
+#~ msgstr "Nouvelle-Zélande"
+
+#~ msgid "Nigeria"
+#~ msgstr "Nigeria"
+
+#~ msgid "Norway"
+#~ msgstr "Norvège"
+
+#~ msgid "Peru"
+#~ msgstr "Pérou"
+
+#~ msgid "Philippines"
+#~ msgstr "Philippines"
+
+#~ msgid "Poland"
+#~ msgstr "Pologne"
+
+#~ msgid "Portugal"
+#~ msgstr "Portugal"
+
+#~ msgid "Romania"
+#~ msgstr "Roumanie"
+
+#~ msgid "Russia"
+#~ msgstr "Russie"
+
+#~ msgid "Saudi Arabia"
+#~ msgstr "Arabie saoudite"
+
+#~ msgid "Singapore"
+#~ msgstr "Singapour"
+
+#~ msgid "Slovakia"
+#~ msgstr "Slovaquie"
+
+#~ msgid "South Africa"
+#~ msgstr "Afrique du Sud"
+
+#~ msgid "South Korea"
+#~ msgstr "Corée du Sud"
+
+#~ msgid "Spain"
+#~ msgstr "Espagne"
+
+#~ msgid "Sweden"
+#~ msgstr "Suède"
+
+#~ msgid "Switzerland"
+#~ msgstr "Suisse"
+
+#~ msgid "Taiwan"
+#~ msgstr "Taïwan"
+
+#~ msgid "Thailand"
+#~ msgstr "Thaïlande"
+
+#~ msgid "Turkey"
+#~ msgstr "Turquie"
+
+#~ msgid "Ukraine"
+#~ msgstr "Ukraine"
+
+#~ msgid "United Arab Emirates"
+#~ msgstr "Émirats arabes unis"
+
+#~ msgid "United Kingdom"
+#~ msgstr "Royaume-Uni"
+
+#~ msgid "United States"
+#~ msgstr "États-Unis"
+
+#~ msgid "Vietnam"
+#~ msgstr "Viêt Nam"
 
 #~ msgid "Start hidden, only showing reminders"
 #~ msgstr "Démarrer masqué, en affichant seulement les rappels"

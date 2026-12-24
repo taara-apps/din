@@ -8,10 +8,13 @@ authors = [{ name = "Nave Kuhar" }]
 requires-python = ">=3.13"
 # GTK 4, libadwaita and PyGObject come from the system (e.g. Fedora's
 # python3-gobject, gtk4, libadwaita), so the venv needs system site packages.
-# These three work out second calendar dates; Din leaves out a calendar whose package is missing.
+# Din leaves out what a missing package is for: a second calendar's dates (hijridate,
+# lunardate, pyluach), public holidays, or whether a place is open.
 dependencies = [
     "hijridate>=2.6.0",
+    "holidays>=0.111",
     "lunardate>=0.3.1",
+    "opening-hours-py>=2.1.6",
     "pyluach>=2.3.0",
 ]
 
@@ -39,11 +42,15 @@ line-length = 110
 target-version = "py313"
 
 [tool.ruff.lint]
-# pyflakes, pycodestyle, import order, pyupgrade, bugbear, unused noqa comments
-select = ["F", "E", "W", "I", "UP", "B", "RUF100"]
+# pyflakes, pycodestyle, import order, pyupgrade, bugbear, unused noqa comments, security (bandit)
+select = ["F", "E", "W", "I", "UP", "B", "RUF100", "S"]
 ignore = [
     "E402",   # gi.require_version() must come before importing from gi.repository
 ]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S"]  # asserts, made-up passwords, random numbers
+"tools/**" = ["S"]  # run by the developer only
 
 [tool.ruff.lint.isort]
 known-first-party = ["din"]

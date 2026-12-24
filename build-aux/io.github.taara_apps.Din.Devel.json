@@ -123,6 +123,62 @@
       ]
     },
     {
+      "name": "python3-holidays-and-hours",
+      "buildsystem": "simple",
+      "build-commands": [
+        "pip3 install --no-index --no-deps --no-build-isolation --prefix=${FLATPAK_DEST} *.whl"
+      ],
+      "sources": [
+        {
+          "type": "file",
+          "url": "https://files.pythonhosted.org/packages/4a/64/629403e1a1916d0ecb5e65ee54c60c7f585618d07148143255fe85598aaf/holidays-0.111-py3-none-any.whl",
+          "sha256": "5c3efd8f343c786df333e65b38d98661d584207349ebaaa75426131067ebb504"
+        },
+        {
+          "type": "file",
+          "url": "https://files.pythonhosted.org/packages/2f/a9/52b89563d154433d79b51ed1eb4842bf7334cb2696891a7fe135618853d7/python_dateutil-4.0.0-py3-none-any.whl",
+          "sha256": "a5e246f79eb80475e691bf93862cead98decd8a498cf53ba0516fcdc0f50dc1c"
+        },
+        {
+          "type": "file",
+          "url": "https://files.pythonhosted.org/packages/b7/ce/149a00dd41f10bc29e5921b496af8b574d8413afcd5e30dfa0ed46c2cc5e/six-1.17.0-py2.py3-none-any.whl",
+          "sha256": "4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274"
+        },
+        {
+          "type": "file",
+          "only-arches": [
+            "aarch64"
+          ],
+          "url": "https://files.pythonhosted.org/packages/4b/89/f60d56fce6643391fa825f9e0a26471adc9b8e9fc2ad83ec814e22ae0a96/opening_hours_py-2.1.6-cp310-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl",
+          "sha256": "a435e33e22828105eea730add7d668c93cda6a1eb0ff94cd8177a862ec8ae490"
+        },
+        {
+          "type": "file",
+          "only-arches": [
+            "x86_64"
+          ],
+          "url": "https://files.pythonhosted.org/packages/5c/cd/61039986f421934b39b24599b8c108759f65cd784e46077e058028f6aebe/opening_hours_py-2.1.6-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+          "sha256": "be80b0eca6e0ef36eaeb026ee2a108c1cfd500f8276778e24ce8f385337b0c26"
+        },
+        {
+          "type": "file",
+          "only-arches": [
+            "aarch64"
+          ],
+          "url": "https://files.pythonhosted.org/packages/86/f8/74a3bb3895ef3d92cb18edc96e43347800afd75e19a94dbd41f2514c82d8/opening_hours_py-2.1.6-cp314-cp314t-manylinux2014_aarch64.manylinux_2_17_aarch64.whl",
+          "sha256": "b0c9586625503c9c02b8bfaa340aaa5c7fcee608256cb3c8d5de0e3d97289ae6"
+        },
+        {
+          "type": "file",
+          "only-arches": [
+            "x86_64"
+          ],
+          "url": "https://files.pythonhosted.org/packages/dc/1f/8bd6316f8ab98d83a105db44d51228125cc1f0a209b5ffc958b16558f3f8/opening_hours_py-2.1.6-cp314-cp314t-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+          "sha256": "86e30a019334c4b7507bec394b887dd290c96add67fd800c186aa55771f2ca35"
+        }
+      ]
+    },
+    {
       "name": "din",
       "buildsystem": "meson",
       "sources": [

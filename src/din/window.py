@@ -98,7 +98,7 @@ MENU_CALENDARS = 8  # shown in an event's own menu; more of them go in a submenu
 PROGRESS_FROM = 200  # imports bigger than this show a progress row
 RECENT_SEARCHES = 5
 SIDEBAR_ROWS = 3  # upcoming events and open tasks shown before "Show More"
-LOCAL_BACKENDS = ("local", "contacts", "weather")
+LOCAL_BACKENDS = ("local", "holidays", "contacts", "weather")
 DROP_WAIT_MS = 5000  # longest to show a saved drop the calendar hasn’t reported yet
 
 # Event shortcuts that would clash with text editing (copy, paste, delete,

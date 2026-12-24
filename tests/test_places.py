@@ -74,11 +74,29 @@ def test_past_midnight_and_always_open():
     assert bar.status(at(2, 1), at(2, 1, 30)) == (True, "Open until 02:00")  # Wednesday night
     assert bar.status(at(0, 1), at(0, 2))[0] is False  # nothing from Sunday
     always = OpeningHours.parse("24/7")
-    assert always.status(at(0, 23), at(1, 3)) == (True, "Open until 00:00")  # open for days on
+    assert always.status(at(0, 23), at(1, 3)) == (True, "Always open")
+
+
+def test_a_late_night_isnt_cut_short_by_the_next_days_hours():
+    pub = OpeningHours.parse("Mo-Th 11:00-23:00; Fr-Sa 11:00-01:00; Su 12:00-22:00")
+    assert pub.status(at(5, 22), at(6, 0, 45)) == (True, "Open until 01:00")
+    assert pub.status(at(6, 11), at(6, 13)) == (False, "Closed at 11:00, opens at 12:00")
+
+
+def test_months_holidays_and_exceptions():
+    season = OpeningHours.parse("Apr-Oct: Mo-Su 09:00-18:00; Nov-Mar: Mo-Su 10:00-16:00")
+    assert season.status(at(0, 17), at(0, 17, 30))[0] is True  # September
+    assert season.status(at(60, 17), at(60, 17, 30))[0] is False  # November
+    shop = OpeningHours.parse("Mo-Su 09:00-20:00; Dec 25 off")
+    christmas = datetime(2026, 12, 25, 10) - MON
+    assert shop.status(MON + christmas, MON + christmas + timedelta(hours=1))[0] is False
+    first = OpeningHours.parse("Mo-Fr 09:00-17:00; Sa[1] 10:00-14:00")
+    assert first.status(at(5, 11), at(5, 12))[0] is True  # October 3
+    assert first.status(at(12, 11), at(12, 12))[0] is False
 
 
 def test_unknown_formats_give_up():
-    for text in ("Jan-Mar Mo-Fr 09:00-17:00", "sunrise-sunset", "Mo-Fr 09:00+", "by appointment"):
+    for text in ("sunrise-sunset", "Mo-Fr 09:00+", "by appointment", "", "x" * 5000):
         assert OpeningHours.parse(text) is None, text
     assert OpeningHours.parse("09:00-17:00").status(at(6, 10), at(6, 11))[0]  # every day
 

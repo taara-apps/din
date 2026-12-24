@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 11:02-0500\n"
+"POT-Creation-Date: 2026-12-23 19:30-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -211,235 +211,19 @@ msgstr ""
 msgid "%A, %B %-d"
 msgstr ""
 
-#: src/din/model/holidays.py:16
-msgid "Argentina"
-msgstr ""
-
-#: src/din/model/holidays.py:17
-msgid "Australia"
-msgstr ""
-
-#: src/din/model/holidays.py:18
-msgid "Austria"
-msgstr ""
-
-#: src/din/model/holidays.py:19
-msgid "Belgium"
-msgstr ""
-
-#: src/din/model/holidays.py:20
-msgid "Brazil"
-msgstr ""
-
-#: src/din/model/holidays.py:21
-msgid "Bulgaria"
-msgstr ""
-
-#: src/din/model/holidays.py:22
-msgid "Canada"
-msgstr ""
-
-#: src/din/model/holidays.py:23
-msgid "Chile"
-msgstr ""
-
-#: src/din/model/holidays.py:24
-msgid "China"
-msgstr ""
-
-#: src/din/model/holidays.py:25
-msgid "Colombia"
-msgstr ""
-
-#: src/din/model/holidays.py:26
-msgid "Croatia"
-msgstr ""
-
 #: src/din/model/holidays.py:27
-msgid "Czechia"
-msgstr ""
-
-#: src/din/model/holidays.py:28
-msgid "Denmark"
-msgstr ""
-
-#: src/din/model/holidays.py:29
-msgid "Egypt"
-msgstr ""
-
-#: src/din/model/holidays.py:30
-msgid "Finland"
-msgstr ""
-
-#: src/din/model/holidays.py:31
-msgid "France"
-msgstr ""
-
-#: src/din/model/holidays.py:32
-msgid "Germany"
-msgstr ""
-
-#: src/din/model/holidays.py:33
-msgid "Greece"
-msgstr ""
-
-#: src/din/model/holidays.py:34
-msgid "Hong Kong"
-msgstr ""
-
-#: src/din/model/holidays.py:35
-msgid "Hungary"
-msgstr ""
-
-#: src/din/model/holidays.py:36
-msgid "India"
-msgstr ""
-
-#: src/din/model/holidays.py:37
-msgid "Indonesia"
-msgstr ""
-
-#: src/din/model/holidays.py:38
-msgid "Ireland"
-msgstr ""
-
-#: src/din/model/holidays.py:39
-msgid "Italy"
-msgstr ""
-
-#: src/din/model/holidays.py:40
-msgid "Japan"
-msgstr ""
-
-#: src/din/model/holidays.py:41
-msgid "Kenya"
-msgstr ""
-
-#: src/din/model/holidays.py:42
-msgid "Malaysia"
-msgstr ""
-
-#: src/din/model/holidays.py:43
-msgid "Mexico"
-msgstr ""
-
-#: src/din/model/holidays.py:44
-msgid "Netherlands"
-msgstr ""
-
-#: src/din/model/holidays.py:45
-msgid "New Zealand"
-msgstr ""
-
-#: src/din/model/holidays.py:46
-msgid "Nigeria"
-msgstr ""
-
-#: src/din/model/holidays.py:47
-msgid "Norway"
-msgstr ""
-
-#: src/din/model/holidays.py:48
-msgid "Peru"
-msgstr ""
-
-#: src/din/model/holidays.py:49
-msgid "Philippines"
-msgstr ""
-
-#: src/din/model/holidays.py:50
-msgid "Poland"
-msgstr ""
-
-#: src/din/model/holidays.py:51
-msgid "Portugal"
-msgstr ""
-
-#: src/din/model/holidays.py:52
-msgid "Romania"
-msgstr ""
-
-#: src/din/model/holidays.py:53
-msgid "Russia"
-msgstr ""
-
-#: src/din/model/holidays.py:54
-msgid "Saudi Arabia"
-msgstr ""
-
-#: src/din/model/holidays.py:55
-msgid "Singapore"
-msgstr ""
-
-#: src/din/model/holidays.py:56
-msgid "Slovakia"
-msgstr ""
-
-#: src/din/model/holidays.py:57
-msgid "South Africa"
-msgstr ""
-
-#: src/din/model/holidays.py:58
-msgid "South Korea"
-msgstr ""
-
-#: src/din/model/holidays.py:59
-msgid "Spain"
-msgstr ""
-
-#: src/din/model/holidays.py:60
-msgid "Sweden"
-msgstr ""
-
-#: src/din/model/holidays.py:61
-msgid "Switzerland"
-msgstr ""
-
-#: src/din/model/holidays.py:62
-msgid "Taiwan"
-msgstr ""
-
-#: src/din/model/holidays.py:63
-msgid "Thailand"
-msgstr ""
-
-#: src/din/model/holidays.py:64
-msgid "Turkey"
-msgstr ""
-
-#: src/din/model/holidays.py:65
-msgid "Ukraine"
-msgstr ""
-
-#: src/din/model/holidays.py:66
-msgid "United Arab Emirates"
-msgstr ""
-
-#: src/din/model/holidays.py:67
-msgid "United Kingdom"
-msgstr ""
-
-#: src/din/model/holidays.py:68
-msgid "United States"
-msgstr ""
-
-#: src/din/model/holidays.py:69
-msgid "Vietnam"
-msgstr ""
-
-#: src/din/model/holidays.py:71
 msgid "Christian holidays"
 msgstr ""
 
-#: src/din/model/holidays.py:72
+#: src/din/model/holidays.py:28
 msgid "Islamic holidays"
 msgstr ""
 
-#: src/din/model/holidays.py:73
+#: src/din/model/holidays.py:29
 msgid "Jewish holidays"
 msgstr ""
 
-#: src/din/model/holidays.py:88
+#: src/din/model/holidays.py:130
 #, python-brace-format
 msgid "Holidays in {country}"
 msgstr ""
@@ -875,22 +659,30 @@ msgstr ""
 msgid "Club"
 msgstr ""
 
-#: src/din/places.py:558
+#: src/din/places.py:533 src/din/places.py:541
+msgid "Opening hours vary"
+msgstr ""
+
+#: src/din/places.py:537
+msgid "Always open"
+msgstr ""
+
+#: src/din/places.py:539
 #, python-brace-format
 msgid "Open until {time}"
 msgstr ""
 
-#: src/din/places.py:559
+#: src/din/places.py:542
 #, python-brace-format
 msgid "Closes at {time}, before the event ends"
 msgstr ""
 
-#: src/din/places.py:562
+#: src/din/places.py:544
 #, python-brace-format
 msgid "Closed at {time}, opens at {opens}"
 msgstr ""
 
-#: src/din/places.py:565
+#: src/din/places.py:547
 #, python-brace-format
 msgid "Closed at {time}"
 msgstr ""
@@ -1187,79 +979,79 @@ msgstr ""
 msgid "Move to “{calendar}”"
 msgstr ""
 
-#: src/din/widgets/calendars.py:114 src/din/widgets/calendars.py:126
+#: src/din/widgets/calendars.py:117 src/din/widgets/calendars.py:129
 #: src/din/widgets/dock.py:26 src/din/widgets/dock.py:95
 #: src/din/ui/window.blp:246
 msgid "Calendars"
 msgstr ""
 
-#: src/din/widgets/calendars.py:128 src/din/ui/window.blp:267
+#: src/din/widgets/calendars.py:131 src/din/ui/window.blp:267
 msgid "_New Calendar…"
 msgstr ""
 
-#: src/din/widgets/calendars.py:131
+#: src/din/widgets/calendars.py:134
 msgid "Task Lists"
 msgstr ""
 
-#: src/din/widgets/calendars.py:134
+#: src/din/widgets/calendars.py:137
 msgid "New _Task List…"
 msgstr ""
 
-#: src/din/widgets/calendars.py:138
+#: src/din/widgets/calendars.py:141
 msgid "Other Sources"
 msgstr ""
 
-#: src/din/widgets/calendars.py:139
+#: src/din/widgets/calendars.py:142
 msgid "Exporting all calendars makes a backup you can import later."
 msgstr ""
 
-#: src/din/widgets/calendars.py:142
+#: src/din/widgets/calendars.py:145
 msgid "_Import From File…"
 msgstr ""
 
-#: src/din/widgets/calendars.py:147
+#: src/din/widgets/calendars.py:150
 msgid "_Bring Calendars Over…"
 msgstr ""
 
-#: src/din/widgets/calendars.py:152
+#: src/din/widgets/calendars.py:155
 msgid "_Export Events…"
 msgstr ""
 
-#: src/din/widgets/calendars.py:157
+#: src/din/widgets/calendars.py:160
 msgid "_Subscribe to Calendar…"
 msgstr ""
 
-#: src/din/widgets/calendars.py:162
+#: src/din/widgets/calendars.py:165
 msgid "Add Public _Holidays…"
 msgstr ""
 
-#: src/din/widgets/calendars.py:170
+#: src/din/widgets/calendars.py:173
 msgid "Online Accounts"
 msgstr ""
 
-#: src/din/widgets/calendars.py:173
+#: src/din/widgets/calendars.py:176
 msgid ""
 "Google, Microsoft 365, Exchange, Nextcloud and iCloud or other CalDAV "
 "servers are added in GNOME Settings and appear here automatically. Din never "
 "asks for passwords."
 msgstr ""
 
-#: src/din/widgets/calendars.py:177
+#: src/din/widgets/calendars.py:180
 msgid "_Online Accounts"
 msgstr ""
 
-#: src/din/widgets/calendars.py:214
+#: src/din/widgets/calendars.py:217
 msgid "Loading…"
 msgstr ""
 
-#: src/din/widgets/calendars.py:218
+#: src/din/widgets/calendars.py:221
 #, python-brace-format
 msgid "{n} task"
 msgid_plural "{n} tasks"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/din/widgets/calendars.py:220 src/din/widgets/draw.py:647
+#: src/din/widgets/calendars.py:223 src/din/widgets/draw.py:647
 #: src/din/widgets/timegrid.py:1026 src/din/window.py:189
 #, python-brace-format
 msgid "{n} event"
@@ -1267,113 +1059,122 @@ msgid_plural "{n} events"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/din/widgets/calendars.py:222
+#: src/din/widgets/calendars.py:225
 #, python-brace-format
 msgid "{events}, read-only"
 msgstr ""
 
-#: src/din/widgets/calendars.py:225
+#: src/din/widgets/calendars.py:228
 #, python-brace-format
 msgid "{place} · {status}"
 msgstr ""
 
-#: src/din/widgets/calendars.py:246 src/din/widgets/calendars.py:313
-#: src/din/widgets/calendars.py:338 src/din/widgets/calendars.py:554
+#: src/din/widgets/calendars.py:249 src/din/widgets/calendars.py:316
+#: src/din/widgets/calendars.py:341 src/din/widgets/calendars.py:584
 #: src/din/widgets/templates.py:71
 msgid "_Name"
 msgstr ""
 
-#: src/din/widgets/calendars.py:259
+#: src/din/widgets/calendars.py:262
 msgid "_Show Tasks"
 msgstr ""
 
-#: src/din/widgets/calendars.py:259
+#: src/din/widgets/calendars.py:262
 msgid "_Show Events"
 msgstr ""
 
-#: src/din/widgets/calendars.py:264 src/din/widgets/colorrow.py:27
+#: src/din/widgets/calendars.py:267 src/din/widgets/colorrow.py:27
 #: src/din/ui/editor.blp:239 src/din/ui/editor.blp:251
 msgid "Color"
 msgstr ""
 
-#: src/din/widgets/calendars.py:273 src/din/widgets/calendars.py:589
-#: src/din/widgets/calendars.py:646
+#: src/din/widgets/calendars.py:276 src/din/widgets/calendars.py:619
+#: src/din/widgets/calendars.py:676
 msgid "_Export…"
 msgstr ""
 
-#: src/din/widgets/calendars.py:281
+#: src/din/widgets/calendars.py:284
 msgid "_Remove Task List"
 msgstr ""
 
-#: src/din/widgets/calendars.py:281
+#: src/din/widgets/calendars.py:284
 msgid "_Remove Calendar"
 msgstr ""
 
-#: src/din/widgets/calendars.py:295
+#: src/din/widgets/calendars.py:298
 msgid "Something Went Wrong"
 msgstr ""
 
-#: src/din/widgets/calendars.py:296 src/din/widgets/updates.py:202
+#: src/din/widgets/calendars.py:299 src/din/widgets/updates.py:202
 msgid "_Close"
 msgstr ""
 
-#: src/din/widgets/calendars.py:324
+#: src/din/widgets/calendars.py:327
 msgid "New Task List"
 msgstr ""
 
-#: src/din/widgets/calendars.py:324
+#: src/din/widgets/calendars.py:327
 msgid "New Calendar"
 msgstr ""
 
-#: src/din/widgets/calendars.py:325
+#: src/din/widgets/calendars.py:328
 msgid "The list is stored on this computer."
 msgstr ""
 
-#: src/din/widgets/calendars.py:327
+#: src/din/widgets/calendars.py:330
 msgid "The calendar is stored on this computer."
 msgstr ""
 
-#: src/din/widgets/calendars.py:329
+#: src/din/widgets/calendars.py:332
 msgid "C_reate"
 msgstr ""
 
-#: src/din/widgets/calendars.py:337 src/din/widgets/editor.py:863
+#: src/din/widgets/calendars.py:340 src/din/widgets/editor.py:863
 msgid "_Link"
 msgstr ""
 
-#: src/din/widgets/calendars.py:344
+#: src/din/widgets/calendars.py:347
 msgid "Calendar links start with https:// or webcal://"
 msgstr ""
 
-#: src/din/widgets/calendars.py:352
+#: src/din/widgets/calendars.py:355
 msgid "Subscribe to Calendar"
 msgstr ""
 
-#: src/din/widgets/calendars.py:354
+#: src/din/widgets/calendars.py:357
 msgid ""
 "Add a read-only calendar from a link, such as public holidays or a sports "
 "schedule. It’s refreshed once a day."
 msgstr ""
 
-#: src/din/widgets/calendars.py:358
+#: src/din/widgets/calendars.py:361
 msgid "_Subscribe"
 msgstr ""
 
-#: src/din/widgets/calendars.py:369
-msgid "C_ountry or Region"
+#: src/din/widgets/calendars.py:384
+msgid "C_ountry or Religion"
 msgstr ""
 
 #: src/din/widgets/calendars.py:386
+msgid "_Region"
+msgstr ""
+
+#: src/din/widgets/calendars.py:392
+msgid "Whole Country"
+msgstr ""
+
+#: src/din/widgets/calendars.py:416
 msgid "Add Public Holidays"
 msgstr ""
 
-#: src/din/widgets/calendars.py:388
+#: src/din/widgets/calendars.py:418
 msgid ""
-"Holidays are added as a read-only calendar, using Google’s public holiday "
-"feed. No account is needed."
+"Holidays are added as a read-only calendar. A country’s are worked out on "
+"your computer; religious ones come from Google’s public feed. No account is "
+"needed."
 msgstr ""
 
-#: src/din/widgets/calendars.py:392 src/din/widgets/calendars.py:530
+#: src/din/widgets/calendars.py:422 src/din/widgets/calendars.py:560
 #: src/din/widgets/editor.py:151 src/din/widgets/editor.py:348
 #: src/din/widgets/editor.py:785 src/din/widgets/editor.py:872
 #: src/din/widgets/tasks.py:213 src/din/window.py:1403
@@ -1381,115 +1182,115 @@ msgstr ""
 msgid "_Add"
 msgstr ""
 
-#: src/din/widgets/calendars.py:399 src/din/widgets/templates.py:90
+#: src/din/widgets/calendars.py:429 src/din/widgets/templates.py:90
 #: src/din/ui/editor.blp:207
 msgid "Ca_lendar"
 msgstr ""
 
-#: src/din/widgets/calendars.py:413
+#: src/din/widgets/calendars.py:443
 msgid "Calendar Files"
 msgstr ""
 
-#: src/din/widgets/calendars.py:417
+#: src/din/widgets/calendars.py:447
 msgid "Import Events"
 msgstr ""
 
-#: src/din/widgets/calendars.py:467
+#: src/din/widgets/calendars.py:497
 msgid "Couldn’t Open File"
 msgstr ""
 
-#: src/din/widgets/calendars.py:480
+#: src/din/widgets/calendars.py:510
 #, python-brace-format
 msgid "“{file}” is too big to import."
 msgstr ""
 
-#: src/din/widgets/calendars.py:481 src/din/widgets/calendars.py:506
-#: src/din/widgets/calendars.py:543
+#: src/din/widgets/calendars.py:511 src/din/widgets/calendars.py:536
+#: src/din/widgets/calendars.py:573
 msgid "Couldn’t Import Events"
 msgstr ""
 
-#: src/din/widgets/calendars.py:505
+#: src/din/widgets/calendars.py:535
 #, python-brace-format
 msgid "“{file}” has no events in it."
 msgstr ""
 
-#: src/din/widgets/calendars.py:512
+#: src/din/widgets/calendars.py:542
 msgid "There’s no calendar you can add events to. Create one first."
 msgstr ""
 
-#: src/din/widgets/calendars.py:528
+#: src/din/widgets/calendars.py:558
 #, python-brace-format
 msgid "Add “{title}”?"
 msgstr ""
 
-#: src/din/widgets/calendars.py:528 src/din/widgets/editor.py:1200
+#: src/din/widgets/calendars.py:558 src/din/widgets/editor.py:1200
 #: src/din/widgets/eventpopover.py:88
 msgid "Untitled Event"
 msgstr ""
 
-#: src/din/widgets/calendars.py:529
+#: src/din/widgets/calendars.py:559
 #, python-brace-format
 msgid "{when}. Choose a calendar for it."
 msgstr ""
 
-#: src/din/widgets/calendars.py:532
+#: src/din/widgets/calendars.py:562
 #, python-brace-format
 msgid "Import {n} Event?"
 msgid_plural "Import {n} Events?"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/din/widgets/calendars.py:533
+#: src/din/widgets/calendars.py:563
 #, python-brace-format
 msgid "Choose a calendar for the events in “{file}”."
 msgstr ""
 
-#: src/din/widgets/calendars.py:534
+#: src/din/widgets/calendars.py:564
 msgid "_Import"
 msgstr ""
 
-#: src/din/widgets/calendars.py:542
+#: src/din/widgets/calendars.py:572
 #, python-brace-format
 msgid "“{file}” isn’t a calendar file."
 msgstr ""
 
-#: src/din/widgets/calendars.py:564
+#: src/din/widgets/calendars.py:594
 msgid "Edit Calendar"
 msgstr ""
 
-#: src/din/widgets/calendars.py:564 src/din/widgets/pickers.py:106
+#: src/din/widgets/calendars.py:594 src/din/widgets/pickers.py:106
 #: src/din/widgets/updates.py:228
 msgid "_Done"
 msgstr ""
 
-#: src/din/widgets/calendars.py:577
+#: src/din/widgets/calendars.py:607
 msgid "Remove Task List?"
 msgstr ""
 
-#: src/din/widgets/calendars.py:577
+#: src/din/widgets/calendars.py:607
 msgid "Remove Calendar?"
 msgstr ""
 
-#: src/din/widgets/calendars.py:580
+#: src/din/widgets/calendars.py:610
 #, python-brace-format
 msgid ""
 "“{name}” and all its tasks will be removed from Din. You can export them "
 "first."
 msgstr ""
 
-#: src/din/widgets/calendars.py:582
+#: src/din/widgets/calendars.py:612
 #, python-brace-format
 msgid ""
 "“{name}” and all its events will be removed from Din. You can export them "
 "first."
 msgstr ""
 
-#: src/din/widgets/calendars.py:584
+#: src/din/widgets/calendars.py:614
 #, python-brace-format
 msgid "You will no longer be subscribed to “{name}”."
 msgstr ""
 
-#: src/din/widgets/calendars.py:587 src/din/widgets/dialogs.py:31
+#: src/din/widgets/calendars.py:617 src/din/widgets/dialogs.py:31
 #: src/din/widgets/dialogs.py:56 src/din/widgets/editor.py:211
 #: src/din/widgets/editor.py:1328 src/din/widgets/updates.py:171
 #: src/din/widgets/updates.py:181 src/din/window.py:2704
@@ -1498,36 +1299,36 @@ msgstr ""
 msgid "_Cancel"
 msgstr ""
 
-#: src/din/widgets/calendars.py:590
+#: src/din/widgets/calendars.py:620
 msgid "_Remove"
 msgstr ""
 
-#: src/din/widgets/calendars.py:609
+#: src/din/widgets/calendars.py:639
 msgid "Export Events"
 msgstr ""
 
-#: src/din/widgets/calendars.py:622
+#: src/din/widgets/calendars.py:652
 msgid "Couldn’t Save File"
 msgstr ""
 
-#: src/din/widgets/calendars.py:624
+#: src/din/widgets/calendars.py:654
 #, python-brace-format
 msgid "Exported to “{file}”"
 msgstr ""
 
-#: src/din/widgets/calendars.py:635
+#: src/din/widgets/calendars.py:665
 msgid "All calendars (backup)"
 msgstr ""
 
-#: src/din/widgets/calendars.py:640
+#: src/din/widgets/calendars.py:670
 msgid "Din Backup"
 msgstr ""
 
-#: src/din/widgets/calendars.py:643
+#: src/din/widgets/calendars.py:673
 msgid "Export Events?"
 msgstr ""
 
-#: src/din/widgets/calendars.py:644
+#: src/din/widgets/calendars.py:674
 msgid "Events are saved as an .ics file that other calendar apps can open."
 msgstr ""
 
