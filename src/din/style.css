@@ -383,3 +383,7 @@ popover.date-picker > contents { padding: 12px; }
   to { opacity: 1; transform: none; }
 }
 popover > contents { animation: din-open 180ms cubic-bezier(0.2, 0.9, 0.3, 1); }
+
+.welcome-title { font-size: 2rem; }
+.welcome-text { font-size: 1rem; }
+.icon-tile { min-width: 36px; min-height: 36px; border-radius: 12px; background-color: var(--sidebar-bg-color); }

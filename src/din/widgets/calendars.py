@@ -138,6 +138,11 @@ class CalendarsPage(Adw.PreferencesPage):
                 lambda *_args: import_flow(backend, self, window.default_calendar(), window.import_events),
             ),
             (
+                _("_Bring Calendars Over…"),
+                "din-bring-over-symbolic",
+                lambda *_args: window.bring_calendars(),
+            ),
+            (
                 _("_Export Events…"),
                 "folder-upload-symbolic",
                 lambda *_args: export_flow(backend, self, toast),
