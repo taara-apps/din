@@ -11,15 +11,28 @@
     <name translate="no">Taara</name>
   </developer>
   <description>
-    <p>Din keeps your calendars on your computer as standard iCalendar files, so they work with every other calendar app. See your month, week or upcoming agenda at a glance, set events that repeat, and get a reminder before they start.</p>
+    <p>Din is a calendar that understands what you type, moves when your plans do, and keeps everything in plain files on your computer. Use it by itself, or with the calendars you already have online.</p>
+    <p>Plan:</p>
     <ul>
+      <li>Type “Lunch with Sam tomorrow 1pm”, and Din fills in the rest</li>
+      <li>Drag events to move, stretch or copy them, one or several at a time</li>
       <li>Day, week, month and agenda views, and a year view if you want one</li>
-      <li>Repeating events, reminders and snooze</li>
-      <li>Your iCloud, Nextcloud or other CalDAV calendars, and the accounts in GNOME Settings, such as Google and Microsoft 365</li>
-      <li>Tasks next to your events</li>
-      <li>Quick add: type “Lunch with Sam tomorrow 1pm”</li>
-      <li>If you turn it on: the forecast and opening hours for the places you go</li>
-      <li>Printing as a calendar, a checklist, or both</li>
+      <li>Repeating events, templates for what you add often, and countdowns</li>
+      <li>Tasks on the day they’re due, with steps, priorities and reminders</li>
+    </ul>
+    <p>Stay on time:</p>
+    <ul>
+      <li>Several reminders for an event, snooze, travel time and when to leave</li>
+      <li>World clocks, a second time zone, and holidays of 250 countries</li>
+      <li>Hijri, Hebrew or Chinese dates beside the usual ones</li>
+      <li>If you turn it on: the forecast, and whether a place is open</li>
+    </ul>
+    <p>Keep what’s yours:</p>
+    <ul>
+      <li>Plain .ics files that other calendar apps can open</li>
+      <li>A backup every day, undo, and Recently Deleted for 30 days</li>
+      <li>iCloud, Nextcloud and other CalDAV servers, and Google or Microsoft 365 through GNOME Settings</li>
+      <li>No tracking. Din goes online only for what you add or turn on</li>
     </ul>
   </description>
   <branding>
@@ -32,11 +45,64 @@
     <keyword>agenda</keyword>
     <keyword>schedule</keyword>
     <keyword>reminder</keyword>
+    <keyword>tasks</keyword>
+    <keyword>caldav</keyword>
+    <keyword>ics</keyword>
   </keywords>
   <url type="homepage">https://taara-apps.github.io/din/</url>
   <url type="bugtracker">https://github.com/taara-apps/din/issues</url>
   <url type="vcs-browser">https://github.com/taara-apps/din</url>
   <url type="donation">https://ko-fi.com/taaraapps</url>
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/taara-apps/din/v2.0.1/data/screenshots/01-week.png</image>
+      <caption>Your week, with tasks and the forecast</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/taara-apps/din/v2.0.1/data/screenshots/02-quick-add.png</image>
+      <caption>Type an event in plain words</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/taara-apps/din/v2.0.1/data/screenshots/03-month.png</image>
+      <caption>The month, in the dark style</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/taara-apps/din/v2.0.1/data/screenshots/05-event.png</image>
+      <caption>Places, the weather there, and opening hours</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/taara-apps/din/v2.0.1/data/screenshots/04-agenda.png</image>
+      <caption>What’s next, day by day</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/taara-apps/din/v2.0.1/data/screenshots/06-second-calendar.png</image>
+      <caption>Hijri dates beside the usual ones</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/taara-apps/din/v2.0.1/data/screenshots/07-countdowns.png</image>
+      <caption>Countdowns to the days that matter</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/taara-apps/din/v2.0.1/data/screenshots/11-free-times.png</image>
+      <caption>When you’re free, ready to paste</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/taara-apps/din/v2.0.1/data/screenshots/09-accounts.png</image>
+      <caption>iCloud, Nextcloud and other accounts</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/taara-apps/din/v2.0.1/data/screenshots/10-backups.png</image>
+      <caption>A backup every day, easy to restore</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/taara-apps/din/v2.0.1/data/screenshots/12-print.png</image>
+      <caption>Print a day, a week or a month</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/taara-apps/din/v2.0.1/data/screenshots/14-phone.png</image>
+      <caption>At home in a narrow window</caption>
+    </screenshot>
+  </screenshots>
   <launchable type="desktop-id">@APP_ID@.desktop</launchable>
   <provides>
     <binary>din</binary>
@@ -52,9 +118,10 @@
   </supports>
   <translation type="gettext">din</translation>
   <releases>
-    <release version="2.0.0" date="2026-12-24">
+    <release version="2.0.1" date="2026-12-24">
       <description>
         <p>Din 2.0 has a new look, its own online accounts, and much more to help you plan.</p>
+        <p>This update adds pictures and a fuller description for software stores.</p>
         <ul>
           <li>A new look, in light and dark, with its own icons, and movement that shows where things went.</li>
           <li>Online accounts in Din: iCloud, Nextcloud and other calendar servers. They sync by themselves, and your changes wait when you’re offline.</li>
@@ -68,6 +135,11 @@
           <li>An RPM and a deb beside the Flatpak, for Fedora, Ubuntu and Debian.</li>
           <li>The Flatpak has its translations again. French was missing from 1.0.0.</li>
         </ul>
+      </description>
+    </release>
+    <release version="2.0.0" date="2026-12-24">
+      <description>
+        <p>The first release of Din 2.0.</p>
       </description>
     </release>
     <release version="1.0.0" date="2026-11-28">
