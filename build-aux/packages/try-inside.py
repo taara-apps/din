@@ -6,6 +6,7 @@ tools/test-packages.sh). Uses what the package asked for and nothing else. Print
 each thing tried; exits 1 if any failed.
 
     try-inside.py files          the installed files, without a screen
+    try-inside.py widgets        every module of Din, in a session with a screen
     try-inside.py session CMD…   in a session with a screen: CMD starts Din"""
 
 import os
@@ -112,7 +113,33 @@ def files():
             say(True, f"finds the system's {name}")
         except Exception as e:
             say(False, f"finds the system's {name}", repr(e))
+    unlicensed = [
+        p.name
+        for p in VENDOR.rglob("*.dist-info")
+        if not any(re.match("licen|copying", f.name, re.I) for f in p.rglob("*") if f.is_file())
+        and not (SHARE / f"din/licenses/{p.name.split('-')[0]}.txt").is_file()
+    ]
+    say(not unlicensed, "every package it brings has its licence", unlicensed or "")
+
+    # Every system library named anywhere in Din, also those loaded only when needed.
     import gi
+
+    code = "\n".join(p.read_text() for p in (SHARE / "din/din").rglob("*.py"))
+    versions = dict(re.findall(r'require_version\("(\w+)", "([\d.]+)"\)', code))
+    named = {
+        n.split(" as ")[0].strip(" ()")
+        for line in re.findall(r"from gi\.repository import (\([^)]*\)|.*)", code)
+        for n in re.sub(r"#.*", "", line).split(",")
+    } - {""}
+    broken = []
+    for name in sorted(named | set(versions)):
+        try:
+            if name in versions:
+                gi.require_version(name, versions[name])
+            importlib.import_module(f"gi.repository.{name}")
+        except Exception as e:
+            broken.append(f"{name}: {e}")
+    say(not broken, f"the {len(named | set(versions))} system libraries Din names load", broken or "")
     import holidays
     import opening_hours
 
@@ -125,6 +152,26 @@ def files():
 
     say(len(holidays.country_holidays("US", years=2026)) > 9, "knows public holidays")
     say(opening_hours.OpeningHours("Mo-Fr 09:00-17:00") is not None, "reads opening hours")
+
+
+def widgets():
+    """Every module, also those opened only now and then; needs a screen."""
+    import importlib
+    import pkgutil
+
+    sys.path[1:1] = [str(SHARE / "din"), str(VENDOR)]
+    import din
+
+    broken = []
+    names = [
+        m.name for m in pkgutil.walk_packages([str(SHARE / "din/din")], "din.") if "__main__" not in m.name
+    ]
+    for name in names:
+        try:
+            importlib.import_module(name)
+        except Exception as e:
+            broken.append(f"{name}: {e!r}")
+    say(not broken, f"all {len(names)} parts of Din {din.VERSION} load", broken or "")
 
 
 def session(command):
@@ -244,5 +291,11 @@ def session(command):
     say(not trouble, "nothing went wrong in its log", trouble[:12] or "")
 
 
-files() if sys.argv[1] == "files" else session(sys.argv[2:])
+match sys.argv[1]:
+    case "files":
+        files()
+    case "widgets":
+        widgets()
+    case _:
+        session(sys.argv[2:])
 sys.exit(bad > 0)
