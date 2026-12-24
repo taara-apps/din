@@ -236,9 +236,9 @@ def session(command):
     say("Quarterly planning" in kept and "RRULE:FREQ=WEEKLY" in kept, "the calendar file is still whole")
     log.flush()
     text = Path("/tmp/din.log").read_text()
-    # Not about Din: a container has no accessibility service, and newer libadwaitas would
+    # Not about Din: a container has no accessibility service or portal, and newer libadwaitas would
     # rather have the dark style in one file, which older ones can't read.
-    known = re.compile(r"accessibility bus|style-(dark|hc)\.css is deprecated")
+    known = re.compile(r"accessibility bus|Failed to read portal settings|style-(dark|hc)\.css is deprecated")
     trouble = [x for x in text.splitlines() if re.search(r"CRITICAL|Traceback|Error|couldn.t|WARNING", x)]
     trouble = [x for x in trouble if not known.search(x)]
     say(not trouble, "nothing went wrong in its log", trouble[:12] or "")
