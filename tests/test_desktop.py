@@ -38,3 +38,12 @@ def test_installed_does_not_start_at_login_unasked(home, monkeypatch):
     monkeypatch.setattr(desktop, "COMMAND", "/usr/bin/din")
     desktop.install()
     assert not list(home.iterdir())
+
+
+def test_installed_keeps_entries_the_person_changed(home, monkeypatch):
+    theirs = "[Desktop Entry]\nName=My calendar\nExec=env GTK_THEME=x din %U\n"
+    for path in (desktop.LAUNCHER_PATH, desktop.AUTOSTART_PATH, desktop.ICON_PATH):
+        path.write_text(theirs)
+    monkeypatch.setattr(desktop, "COMMAND", "/usr/bin/din")
+    desktop.install()
+    assert all(p.read_text() == theirs for p in home.iterdir()) and len(list(home.iterdir())) == 3
