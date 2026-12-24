@@ -118,6 +118,18 @@ def install() -> None:
         set_autostart(True)  # also refreshes the command if the interpreter moved
 
 
+def flatpak_install_command(file: str) -> str:
+    """Updates this Flatpak from a file: for this person only if that's how it was installed,
+    as another copy for everyone would sit beside it, unused."""
+    info = GLib.KeyFile()
+    try:
+        info.load_from_file("/.flatpak-info", GLib.KeyFileFlags.NONE)
+        mine = "/.local/share/flatpak/" in info.get_string("Instance", "app-path")
+    except GLib.Error:
+        mine = False
+    return f"flatpak install {'--user ' if mine else ''}./{file}"
+
+
 def flatpak_installed() -> bool:
     """Is Din installed as a Flatpak (for this user or everyone)?"""
     exported = Path("exports") / "share" / "applications" / f"{APP_ID}.desktop"
