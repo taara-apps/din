@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import sys
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import date
 from importlib.resources import files
 
@@ -21,17 +22,18 @@ from .config import Config
 from .i18n import _, ngettext
 from .model import ical
 from .model.eds import Backend
-from .reminders import ReminderService
+from .model.models import Task
+from .reminders import SUMMARY_HOUR, ReminderService
 from .resources import RESOURCE_BASE, load_font
 from .search_provider import SearchProvider
-from .widgets import style
+from .widgets import style, workhours
 from .widgets.calendars import CalendarsPage
 from .widgets.datapage import DataPage, daily
 from .widgets.dock import DockPage
 from .widgets.draw import fmt_hour, set_time_format
 from .widgets.editor import REMINDER_CHOICES, open_uri
 from .widgets.place_search import PlaceSearch
-from .widgets.preferences import PreferencesDialog
+from .widgets.preferences import PreferencesDialog, subpage
 from .widgets.shortcuts import ShortcutsDialog
 from .widgets.updates import DailyCheck, UpdatesDialog
 from .window import VIEWS, Window
@@ -230,6 +232,9 @@ class Application(Adw.Application):
         join = Gio.SimpleAction.new("join", GLib.VariantType.new("s"))  # a video meeting's link
         join.connect("activate", lambda _a, p: self._join(p.get_string()))
         self.add_action(join)
+        finish = Gio.SimpleAction.new("finish-task", GLib.VariantType.new("s"))
+        finish.connect("activate", lambda _a, p: self._finish_task(p.get_string()))
+        self.add_action(finish)
         snooze = Gio.SimpleAction.new("snooze", GLib.VariantType.new("s"))
         snooze.connect("activate", lambda _a, p: self.reminders.snooze(p.get_string()))
         self.add_action(snooze)
@@ -269,6 +274,39 @@ class Application(Adw.Application):
     def _on_show_date(self, _action, param) -> None:
         self.activate()
         self.window.open_day(date.fromisoformat(param.get_string()))
+
+    def _finish_task(self, ident: str) -> None:
+        """Mark as Done, in a notification: also when that starts Din, unseen."""
+        self.withdraw_notification(f"task-{ident}")
+        self.hold()
+        waited = 0
+
+        def look() -> bool:
+            nonlocal waited
+            waited += 1
+            for task in self.backend.tasks():
+                if f"{task.list}\x1f{task.uid}" == ident:
+                    if not task.done:
+                        self._write_finished(task)
+                    break
+            else:
+                if waited < 100:  # its list isn't read yet
+                    return GLib.SOURCE_CONTINUE
+            self._when_written(self.release)
+            return GLib.SOURCE_REMOVE
+
+        GLib.timeout_add(100, look)
+
+    def _write_finished(self, task: Task) -> None:
+        if self.window is not None:
+            self.window.toggle_task(task, True)
+            return
+
+        def written(_result, error: GLib.Error | None) -> None:
+            if error:
+                print(f"Din: couldn’t mark a task as done: {error.message}", file=sys.stderr)
+
+        self.backend.run(self.backend.plan_save_task(replace(task, done=True)), written)
 
     def _show_help(self) -> None:
         """The user guide, on Din's website, in the browser."""
@@ -364,6 +402,14 @@ class Application(Adw.Application):
         )
         combo("snooze_minutes", "snooze-minutes", minutes(5, 10, 15, 30) + [(_("1 hour"), 60)], apply=False)
         switch("leave_reminders", "leave-reminders", apply=False)
+        events = switch("event_reminders", "event-reminders", apply=False)
+        if self.reminders.desktop.active and config["share-with-gnome"]:
+            events.set_sensitive(False)
+            events.set_subtitle(_("GNOME shows these. Its notification settings have the switch."))
+        switch("task_reminders", "task-reminders", apply=False)
+        switch("missed_reminders", "missed-reminders", apply=False)
+        summary = switch("morning_summary", "morning-summary", apply=False)
+        summary.set_subtitle(_("What’s on today, at {time}").format(time=fmt_hour(SUMMARY_HOUR)))
         combo(
             "default_reminder",
             "default-reminder",
@@ -406,21 +452,27 @@ class Application(Adw.Application):
         get("time_zone").set_expression(Gtk.PropertyExpression.new(Gtk.StringObject, None, "string"))
         combo("second_timezone", "second-timezone", zones)
         get("second_timezone").set_expression(Gtk.PropertyExpression.new(Gtk.StringObject, None, "string"))
-        shade = switch("shade_work_hours", "shade-work-hours")
-        hours = [(fmt_hour(h % 24), h) for h in range(25)]
-        combo("work_start", "work-start", hours[:24])
-        combo("work_end", "work-end", hours[1:])
+        switch("shade_work_hours", "shade-work-hours")
+        hours_row = get("work_hours")
 
-        def write_hours(*_args):
-            """The hours above, in the time format just chosen."""
-            for row_id, first in (("work_start", 0), ("work_end", 1)):
-                texts = get(row_id).get_model()
-                for i in range(texts.get_n_items()):
-                    texts.splice(i, 1, [fmt_hour((first + i) % 24)])
+        def write_hours(*_args) -> None:
+            hours_row.set_subtitle(workhours.describe(workhours.of(config)))
 
+        def hours_changed() -> None:
+            write_hours()
+            window.apply_settings()
+
+        write_hours()
         get("time_format").connect("notify::selected", write_hours)  # after combo()'s own handler
-        for row_id in ("work_start", "work_end"):
-            shade.bind_property("active", get(row_id), "sensitive", GObject.BindingFlags.SYNC_CREATE)
+        hours_row.connect(
+            "activated",
+            lambda _r: dialog.push_subpage(
+                subpage(
+                    _("Working Hours"),
+                    workhours.WorkHoursPage(config, hours_changed, window.get_width() < 480),
+                )
+            ),
+        )
 
         online = switch("online", "online")
         show_weather = switch("show_weather", "weather")
@@ -466,7 +518,8 @@ class Application(Adw.Application):
             DockPage(window),
             DataPage(window, config),
         ]
-        PreferencesDialog(pages, page_name).present(window)
+        dialog = PreferencesDialog(pages, page_name)
+        dialog.present(window)
 
     def _on_background_toggled(self, row, _pspec) -> None:
         self.config["run-in-background"] = row.get_active()

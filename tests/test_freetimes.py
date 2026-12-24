@@ -47,8 +47,8 @@ def test_room_around_events():
 
 
 def test_workdays_skip_the_weekend():
-    assert [d.day for d in next_days(date(2026, 11, 25), 3, True)] == [26, 27, 30]
-    assert [d.day for d in next_days(date(2026, 11, 25), 3, False)] == [26, 27, 28]
+    assert [d.day for d in next_days(date(2026, 11, 25), 3, range(5))] == [26, 27, 30]
+    assert [d.day for d in next_days(date(2026, 11, 25), 3)] == [26, 27, 28]
 
 
 def test_a_day_there_has_one_line(monkeypatch):

@@ -167,14 +167,16 @@ Adw.PreferencesPage views {
       use-underline: true;
     }
 
-    Adw.ComboRow work_start {
-      title: _("_Start");
+    Adw.ActionRow work_hours {
+      title: _("H_ours");
       use-underline: true;
-    }
+      activatable: true;
 
-    Adw.ComboRow work_end {
-      title: _("_End");
-      use-underline: true;
+      [suffix]
+      Image {
+        icon-name: "go-next-symbolic";
+        accessible-role: presentation;
+      }
     }
   }
 }
@@ -185,7 +187,13 @@ Adw.PreferencesPage notifications {
   icon-name: "preferences-system-notifications-symbolic";
 
   Adw.PreferencesGroup {
-    title: _("Reminders");
+    title: _("Tell Me About");
+
+    Adw.SwitchRow event_reminders {
+      title: _("_Event Reminders");
+      subtitle: _("At the times set on each event");
+      use-underline: true;
+    }
 
     Adw.SwitchRow leave_reminders {
       title: _("Time to _Leave");
@@ -193,8 +201,28 @@ Adw.PreferencesPage notifications {
       use-underline: true;
     }
 
+    Adw.SwitchRow task_reminders {
+      title: _("_Tasks Due");
+      use-underline: true;
+    }
+
+    Adw.SwitchRow morning_summary {
+      title: _("_Morning Summary");
+      use-underline: true;
+    }
+  }
+
+  Adw.PreferencesGroup {
+    title: _("How");
+
     Adw.ComboRow snooze_minutes {
       title: _("Snoo_ze For");
+      use-underline: true;
+    }
+
+    Adw.SwitchRow missed_reminders {
+      title: _("Show Missed _Reminders at Start");
+      subtitle: _("From the last 2 days");
       use-underline: true;
     }
   }

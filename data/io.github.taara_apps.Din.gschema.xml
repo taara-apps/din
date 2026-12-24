@@ -159,7 +159,29 @@
       <summary>End of working hours</summary>
     </key>
 
+    <key name="work-hours" type="a(ii)">
+      <default>[]</default>
+      <summary>Working hours of each day, Monday first</summary>
+      <description>From and to, in minutes since midnight; (0, 0) for a day off. Empty: Monday to Friday between work-start and work-end.</description>
+    </key>
+
     <!-- Preferences: Notifications -->
+    <key name="event-reminders" type="b">
+      <default>true</default>
+      <summary>Remind of events at the times set on them</summary>
+    </key>
+    <key name="task-reminders" type="b">
+      <default>true</default>
+      <summary>Remind of tasks when they're due</summary>
+    </key>
+    <key name="morning-summary" type="b">
+      <default>false</default>
+      <summary>Say what's on today, at 8 in the morning</summary>
+    </key>
+    <key name="missed-reminders" type="b">
+      <default>true</default>
+      <summary>Show the reminders missed while Din wasn't running</summary>
+    </key>
     <key name="share-with-gnome" type="b">
       <default>true</default>
       <summary>Show Din’s calendars in GNOME Calendar and the top bar</summary>

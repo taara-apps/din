@@ -40,6 +40,7 @@ from .model.templates import Template, Templates, starts_like, understand, with_
 from .model.trash import TASK, Deleted, Trash
 from .resources import RESOURCE_BASE
 from .weather import WeatherService
+from .widgets import workhours
 from .widgets.agenda import AgendaView
 from .widgets.calendars import (
     calendar_choices,
@@ -701,10 +702,7 @@ class Window(Adw.ApplicationWindow):
             self.get_clipboard().set(text)
             self.toast(_("Free times copied"))
 
-        opens, closes = self.config["work-start"], max(self.config["work-end"], self.config["work-start"])
-        # Midnight is no time of the same day: a day that ends then ends a minute before.
-        last = time(closes) if closes < 24 else time(23, 59)
-        free_times_dialog(busy, time(opens), last, copy).present(self)
+        free_times_dialog(busy, workhours.of(self.config), copy).present(self)
 
     def _jump(self, day: date) -> None:
         self.go_to(day)

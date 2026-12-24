@@ -48,9 +48,9 @@ Tasks:
 
 Reminders and preferences:
 
-- [ ] A switch for each kind of notification
-- [ ] Morning summary
-- [ ] Working hours for each day
+- [x] A switch for each kind of notification
+- [x] Morning summary
+- [x] Working hours for each day
 - [ ] Second calendar dates (Hijri, Hindu, Hebrew, Chinese)
 
 Data:
