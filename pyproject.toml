@@ -8,7 +8,12 @@ authors = [{ name = "Nave Kuhar" }]
 requires-python = ">=3.13"
 # GTK 4, libadwaita and PyGObject come from the system (e.g. Fedora's
 # python3-gobject, gtk4, libadwaita), so the venv needs system site packages.
-dependencies = []
+# These three work out second calendar dates; Din leaves out a calendar whose package is missing.
+dependencies = [
+    "hijridate>=2.6.0",
+    "lunardate>=0.3.1",
+    "pyluach>=2.3.0",
+]
 
 [tool.uv]
 python-preference = "only-system"

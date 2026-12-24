@@ -99,6 +99,30 @@
       ]
     },
     {
+      "name": "python3-other-dates",
+      "buildsystem": "simple",
+      "build-commands": [
+        "pip3 install --no-index --no-deps --no-build-isolation --prefix=${FLATPAK_DEST} *.whl"
+      ],
+      "sources": [
+        {
+          "type": "file",
+          "url": "https://files.pythonhosted.org/packages/87/8f/189391314015883f2a1a308d5692fc269ea0675dfcd61fa12be4024b2080/hijridate-2.6.0-py3-none-any.whl",
+          "sha256": "290db60c7780acc2a7e2112fada70847e3c11c0030b998606db77ecf126c305b"
+        },
+        {
+          "type": "file",
+          "url": "https://files.pythonhosted.org/packages/8a/c8/f96208ade3ca4c23b372497d0788bcf0f2e0ff4310e5ee693366bc33fdf0/pyluach-2.3.0-py3-none-any.whl",
+          "sha256": "4497b731aef59508b079dbf5f00bc5bf4329ac45090a6cd37b5a83756f0e69ab"
+        },
+        {
+          "type": "file",
+          "url": "https://files.pythonhosted.org/packages/61/1e/720c9667a8a406fa59e8ec5feba579455c5595f743f2493e3c2cc9c64dc5/lunardate-0.3.1-py3-none-any.whl",
+          "sha256": "32eb92dafaff313a8a549a51f2ec59f66eca2a05049fc93f02b7e9743521cb3e"
+        }
+      ]
+    },
+    {
       "name": "din",
       "buildsystem": "meson",
       "sources": [

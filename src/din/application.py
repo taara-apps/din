@@ -19,7 +19,7 @@ from gi.repository import Adw, Gio, GLib, GObject, Gtk
 from . import DONATE_URL, HELP_URL, VERSION, desktop, places, waiting
 from .config import Config
 from .i18n import _, ngettext
-from .model import ical
+from .model import ical, otherdates
 from .model.eds import Backend
 from .model.models import Task
 from .model.tasks import finish
@@ -440,6 +440,13 @@ class Application(Adw.Application):
         switch("show_tasks", "show-tasks")
         switch("week_numbers", "week-numbers")
         switch("show_year_view", "show-year-view")
+        others = otherdates.available()
+        combo(
+            "second_calendar",
+            "second-calendar",
+            [(_("None"), "")] + [(_(otherdates.NAMES[kind]), kind) for kind in others],
+        )
+        get("second_calendar").set_visible(bool(others))
         combo(
             "time_format",
             "time-format",
