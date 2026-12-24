@@ -134,6 +134,8 @@
             <li><a href="#new-events">New Events</a></li>
             <li><a href="#changing-events">Changing Events</a></li>
             <li><a href="#repeating">Repeating Events</a></li>
+            <li><a href="#templates">Templates and Countdowns</a></li>
+            <li><a href="#touch">Touchscreens</a></li>
             <li><a href="#deleted">Recently Deleted</a></li>
             <li><a href="#reminders">Reminders</a></li>
             <li><a href="#places">Places and Weather</a></li>
@@ -143,6 +145,7 @@
             <li><a href="#bottom-bar">Bottom Bar</a></li>
             <li><a href="#printing">Printing</a></li>
             <li><a href="#calendars">Managing Calendars</a></li>
+            <li><a href="#backups">Data and Backups</a></li>
             <li><a href="#preferences">Preferences</a></li>
             <li><a href="#shortcuts">Keyboard Shortcuts</a></li>
             <li><a href="#accessibility">Accessibility</a></li>
@@ -153,7 +156,7 @@
       <article class="doc-body">
         <section id="getting-started">
           <h2>Getting Started</h2>
-          <p>Din keeps the calendars on your computer as plain iCalendar files, and shows them in GNOME Calendar and the top bar too. The first time it starts, it moves over the calendars GNOME already had. If you use Google, Microsoft 365, Nextcloud or iCloud, add the account in <b>Settings → Online Accounts</b> (Din has a button for it in <b>Preferences → Calendars</b>) and its calendars appear on their own. Without an account, you can start right away with the calendar on your computer.</p>
+          <p>Din keeps the calendars on your computer as plain iCalendar files, and shows them in GNOME Calendar and the top bar too. The first time it starts, a welcome page asks which calendars to bring over from the other apps on your computer, or to start fresh. Nothing is copied until you choose, and nothing is deleted. If you use Google, Microsoft 365, Nextcloud or iCloud, add the account in <b>Settings → Online Accounts</b> (Din has a button for it in <b>Preferences → Calendars</b>) and its calendars appear on their own. Without an account, you can start right away with the calendar on your computer.</p>
           <p>Din is laid out like every Taara app, so it works the way you’d expect if you know another one:</p>
           <ul>
             <li><b>The header bar</b>, with the sidebar button and <b>Today</b> on the left, the views in the middle (Day, Week, Month and Agenda, and Year if you turn it on in Preferences), and <b>+</b> for a new event, search and the main menu on the right. Under it, the period you’re looking at, with arrows to go back and forward.</li>
@@ -162,7 +165,7 @@
           </ul>
           <div class="callout">
             <svg class="icon" aria-hidden="true"><use href="#info"/></svg>
-            <p>Right-click anything, or long-press on a touch screen, for a menu of what you can do with it.</p>
+            <p>Right-click anything for a menu of what you can do with it. With a finger, see <a href="#touch">Touchscreens</a>.</p>
           </div>
         </section>
 
@@ -276,6 +279,23 @@
           <p>When you change, move or delete one occurrence, Din asks whether it’s for <b>this event</b>, <b>this and the following events</b>, or <b>all events</b>. Rules made in other apps that the editor can’t show are kept as they are.</p>
         </section>
 
+        <section id="templates">
+          <h2>Templates and Countdowns</h2>
+          <p><b>Templates…</b>, in the main menu, keeps the events you add often, with their length, calendar, place, notes and reminders. Pick one there, or type its name when you add an event: “gym session friday 6pm”. As you type, Din also offers events you’ve used before. To make a template from an event you have, choose <b>Save as Template…</b> in it.</p>
+          <p>Looking forward to something? Turn on <b>Count Down</b> in any event, and the sidebar shows how many days are left. <b>Countdowns</b> lists them all.</p>
+        </section>
+
+        <section id="touch">
+          <h2>Touchscreens</h2>
+          <ul>
+            <li><b>Tap an event</b> to pick it up. A bar at the bottom has copy, cut, delete and undo. Tap it again to open it.</li>
+            <li><b>Drag it</b> to another time or day, or drag one of its round handles to make it longer or shorter.</li>
+            <li><b>Hold another event</b> to add it to those you picked up, and hold it again to take it out.</li>
+            <li><b>Hold an empty place</b> for the menu, with New Event and Paste.</li>
+            <li>Anywhere else, a finger scrolls, and two fingers zoom the hours.</li>
+          </ul>
+        </section>
+
         <section id="deleted">
           <h2>Recently Deleted</h2>
           <p>Events and tasks you delete or cut stay in <b>Recently Deleted…</b>, in the main menu, for 30 days. <b>Restore</b> puts one back where it was:</p>
@@ -289,8 +309,9 @@
 
         <section id="reminders">
           <h2>Reminders</h2>
-          <p>Reminders are desktop notifications. They include reminders set in other apps, such as a calendar on your phone. Din’s own have <b>Snooze 10 Minutes</b> and <b>Open</b> (or <b>Join</b> for a video meeting). Ones that came due while the computer was off are shown the next time Din starts, up to two days back.</p>
+          <p>Reminders are desktop notifications. They include reminders set in other apps, such as a calendar on your phone. Din’s own have <b>Snooze</b> and <b>Open</b> (or <b>Join</b> for a video meeting). Ones that came due while the computer was off are shown the next time Din starts, up to two days back.</p>
           <p>With <b>travel time</b> set, the time before the event is shaded in the day and week views, and a “Time to Leave” notification tells you when to go. It’s saved the same way Apple Calendar saves it, so it also shows on iPhones and Macs.</p>
+          <p><b>Preferences → Notifications</b> has a switch for each kind: events, time to leave, tasks due (with <b>Mark as Done</b>), and a summary of the day each morning. You also choose there how long Snooze waits.</p>
           <h3 id="background">While Din is closed</h3>
           <p>On GNOME, the desktop shows your reminders itself (with <b>Show in GNOME Calendar</b> on, the default), so closing the window (<kbd>Ctrl</kbd> <kbd>W</kbd>) quits Din completely. On other desktops, and for what GNOME can’t show, such as when to leave, a small helper takes over. It sleeps until the next reminder, so it’s easy on the battery. In Preferences, under Notifications:</p>
           <ul>
@@ -327,6 +348,7 @@
         <section id="tasks">
           <h2>Tasks</h2>
           <p>The sidebar lists your tasks with a check box each, from the same task lists GNOME’s task apps and Nextcloud or Google Tasks use. Type in <b>New task</b> and press <kbd>Enter</kbd> to add one. It understands due dates too, like “Buy milk tomorrow” or “Call Sam 5pm”, and shows what it understood, and which list the task goes in, as you type. <kbd>Esc</kbd>, or clicking anywhere else, leaves the field and forgets the text. The <b>⋮</b> button beside it opens the full task form, filled in from what you typed, to pick the list, add notes or set the due date exactly. Click a task to change its due date, list or notes. <b>Drag a task onto the hours</b> of the day or week view to set time aside for it: an event with its name, while the task stays (or press <b>Set Time Aside…</b> in the task). Drag it to another day, in the month view or among the all-day events, to make it due then. Tasks due on a day also show in the Agenda view, next to that day’s events.</p>
+          <p>A task can have <b>steps</b> to tick off, a <b>priority</b>, a <b>reminder</b>, and it can <b>repeat</b>: when you finish one that repeats, the next is set up for you. <b>Preferences → Calendars</b> has your task lists; <b>New Task List…</b> makes one that’s kept on your computer.</p>
         </section>
 
         <section id="time-zones">
@@ -396,6 +418,7 @@
           <ul>
             <li>open a calendar’s own page to rename it, change its color, show or hide it, export it or remove it (removing asks first, and offers to export);</li>
             <li>create a calendar on this computer;</li>
+            <li>copy calendars from the other apps on your computer, with <b>Bring Calendars Over…</b>;</li>
             <li>subscribe to a calendar link (webcal or https .ics);</li>
             <li><b>Add Public Holidays…</b> for your country, with no account needed;</li>
             <li>open Online Accounts to add Google, Microsoft 365, Nextcloud or iCloud.</li>
@@ -412,6 +435,11 @@
           <p><b>Show as busy</b> and <b>Private</b> are in every event. A free event, like a reminder or a holiday, doesn’t block your time for others, or in the overlap warning. A private one shows others only the time.</p>
         </section>
 
+        <section id="backups">
+          <h2>Data and Backups</h2>
+          <p>Din makes a backup of your calendars and task lists every day. To go back to one, open <b>Preferences → Data and Backups</b>, pick the day and press <b>Restore</b>. You can undo that too. Backups are plain .ics files in Din’s folder, and files that didn’t change take no extra room.</p>
+        </section>
+
         <section id="preferences">
           <h2>Preferences</h2>
           <p>Preferences (<kbd>Ctrl</kbd> <kbd>,</kbd>) apply right away:</p>
@@ -419,10 +447,12 @@
             <table>
               <thead><tr><th scope="col">Section</th><th scope="col">Settings</th></tr></thead>
               <tbody>
-                <tr><td>New Events</td><td>Default reminder and default length.</td></tr>
-                <tr><td>Calendar View</td><td>First day of the week; 7, 4 or 3 days in the week view; hiding weekends; week numbers; a second time zone.</td></tr>
+                <tr><td>Appearance</td><td>The system’s style, light or dark, and a compact mode.</td></tr>
+                <tr><td>New Events</td><td>The calendar they go in, their length and reminders, and what dragging snaps to.</td></tr>
+                <tr><td>Calendar View</td><td>First day of the week; 7, 4 or 3 days in the week view; hiding weekends; tasks in the calendar; week numbers; the Year view; a second time zone; and Hijri, Hebrew or Chinese dates beside the usual ones.</td></tr>
                 <tr><td>Weather and Places</td><td>Looking things up online, showing the weather, your place, and °C or °F.</td></tr>
-                <tr><td>Working Hours</td><td>Shade the time outside them in the day and week views, with their start and end.</td></tr>
+                <tr><td>Working Hours</td><td>Different ones for each day, and whether to shade the time outside them in the day and week views.</td></tr>
+                <tr><td>Notifications</td><td>A switch for each kind, how long Snooze waits, and missed reminders.</td></tr>
                 <tr><td>While Din Is Closed</td><td>Keep reminding, and start at login.</td></tr>
                 <tr><td>Bottom Bar</td><td>Showing the bar, and what’s in it.</td></tr>
                 <tr><td>Calendars</td><td>Everything under <a href="#calendars">Managing Calendars</a>.</td></tr>

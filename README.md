@@ -8,7 +8,7 @@
 
 Din keeps the calendars on your computer as plain iCalendar (`.ics`) files in its own folder, written safely and with a backup of each file's previous version, so they work with every other calendar app and sync tool. It also shows them in GNOME Calendar and the top-bar clock, and GNOME reminds you of their events even while Din is closed. Accounts added in **Settings → Online Accounts** show up too: Google, Microsoft 365, Exchange, Nextcloud, and iCloud or any CalDAV server (via "Calendar, Contacts and Files"), through GNOME's calendar service (Evolution Data Server).
 
-The first time it starts, Din copies the calendars GNOME kept on your computer into its own files, and turns GNOME's old copies off (nothing is deleted).
+The first time it starts, a welcome page asks which calendars to bring over from the other apps on your computer, or to start fresh. Nothing is copied until you choose, and nothing is deleted. **Bring Calendars Over…**, in **Preferences → Calendars**, does it later.
 
 It stays quick with big calendars: years of history, many repeating events, thousands of events (see [Large calendars](#large-calendars)).
 
@@ -102,7 +102,9 @@ Views: **Day**, **Week** (or 3–4 days), **Month** and **Agenda**, switched wit
 | Refresh online calendars | `Ctrl+R` |
 | All shortcuts | `Ctrl+?` |
 
-Right-click (or long-press, or the Menu key) for a context menu, with **Move to Calendar**. Changing, moving or deleting an occurrence of a repeating event asks whether it's for this event, this and the following ones, or all of them. When several events are selected, deleting or cutting affects only the selected occurrences.
+On a **touchscreen**, tap an event to pick it up: drag it to move it, or its round handles to resize it, and tap it again to open it. Hold another event to add it. A finger anywhere else scrolls.
+
+Right-click (or hold an empty place, or press the Menu key) for a context menu, with **Move to Calendar**. Changing, moving or deleting an occurrence of a repeating event asks whether it's for this event, this and the following ones, or all of them. When several events are selected, deleting or cutting affects only the selected occurrences.
 
 The **sidebar** (shown or hidden with the button at the top left, or `F9`) has a small month calendar to jump to any day (week numbers, today in a filled circle, a dot under days with events, and the week you're looking at highlighted), your calendars grouped as On This Computer, each online account, and Other Calendars, each with a check box in its color to show or hide it, **Upcoming** events for the next 14 days, your **Tasks** and **World Clocks**. Upcoming events and tasks show the first three, with **Show More** for the rest. In a narrower window the sidebar slides over the calendar instead of sitting beside it. In a narrow window (a phone, or half a screen) the view buttons move to a bar at the bottom, the week view shows 3 days, and the month view shows a dot per event with the selected day's events listed under the month. It works down to 360 × 294 pixels. Din remembers whether the sidebar was open.
 
@@ -150,6 +152,14 @@ Events and tasks you delete or cut stay in **Recently Deleted…**, in the main 
 
 Restoring can be undone. **Delete All for Good…** empties the list, and undo can't bring those back either. The list is a file on your computer, `recently-deleted.json` in Din's data folder. Removing a whole calendar isn't part of this: its file is kept in `backups/removed`.
 
+## Countdowns
+
+Turn on **Count Down** in any event to see the days left in the sidebar and in **Countdowns**.
+
+## Templates
+
+**Templates…**, in the main menu, keeps events you add often, with their length, calendar, place, notes and reminders. Pick one, or type its name in quick add: “gym session friday 6pm”. Quick add also offers events you've used before. **Save as Template…** in an event makes one from it.
+
 ## Free times
 
 **Copy My Free Times…**, in the main menu, writes down when you're free on the next days, between the times you choose and in any time zone, for you to paste in a message. Nothing is shared or sent.
@@ -157,6 +167,8 @@ Restoring can be undone. **Delete All for Good…** empties the list, and undo c
 ## Tasks
 
 The sidebar lists your tasks with a check box each, from the same task lists GNOME’s task apps and Nextcloud or Google Tasks use. Type in **New task** and press `Enter` to add one; it understands due dates too (“Buy milk tomorrow”, “Call Sam 5pm”), and shows what it understood, and which list it goes in, as you type. `Esc`, or clicking anywhere else, leaves the field and forgets the text. The **⋮** button beside it opens the full task form, filled in from what you typed, to pick the list, add notes or set the due date exactly. Click a task to change its due date, list or notes. **Drag a task onto the hours** of the day or week view to set time aside for it: an event with its name, while the task stays (or press **Set Time Aside…** in the task). Drag it to another day, in the month view or among the all-day events, to make it due then. Tasks due on a day also appear in the Agenda view next to that day’s events.
+
+A task can have steps to tick off, a priority, a reminder, and repeat: finishing one that repeats sets up the next. **Preferences → Calendars** has your task lists, and **New Task List…** keeps one in Din's own files.
 
 ## World clocks
 
@@ -174,15 +186,21 @@ Everything works from the keyboard (see `Ctrl+?`), including reordering the bott
 
 All text is translatable (gettext; `po/`). French is included, and still needs a review by a native speaker. To add a language, add its code to `po/LINGUAS` and run `tools/update-translations.sh`, then fill in `po/<code>.po`.
 
+## Data and backups
+
+Din makes a backup of your calendars and task lists every day (**Preferences → Data and Backups**). To go back to one, pick its day and press **Restore**; restoring can be undone. Backups are plain folders of `.ics` files in `backups/daily/`, and files that didn't change take no extra room.
+
 ## Preferences
 
-Preferences (`Ctrl+,`) apply right away:
-- **New events:** default reminder and default length.
-- **Calendar view:** first day of the week, whether the week view shows 7, 4 or 3 days, hiding weekends, week numbers, the Year view.
+Preferences (`Ctrl+,`) apply right away. The window has a search of its own.
+- **Appearance:** the system's style, light or dark, and a compact mode.
+- **New events:** the calendar they go in, their length, and reminders for timed and all-day events; and what dragging snaps to.
+- **Calendar view:** first day of the week, whether the week view shows 7, 4 or 3 days, hiding weekends, tasks in the calendar, week numbers, the Year view, and a **second calendar**: Hijri, Hebrew or Chinese dates beside the usual ones, worked out on your computer.
 - **Time:** 12 or 24-hour times (the system's setting unless you choose), the time zone Din shows times in, and a second time zone next to the hours.
 - **Weather and places:** looking things up online (off until you turn it on), showing the weather, and the weather's place.
 - **GNOME:** showing Din's calendars in GNOME Calendar and the top bar (on by default).
-- **Working hours:** shade the time outside them in the day and week views, with their start and end.
+- **Working hours:** different ones for each day, and whether to shade the time outside them in the day and week views.
+- **Notifications:** a switch for each kind (events, time to leave, tasks due with **Mark as Done**, and a morning summary of the day), how long Snooze waits, and missed reminders.
 - **While Din is closed:** reminders from a small helper, and starting at login (see below).
 - **Bottom Bar:** showing the bar, and what's in it (see [Bottom bar](#bottom-bar)).
 - **Calendars:** everything under [Calendars](#calendars).
@@ -194,7 +212,7 @@ Reminders are desktop notifications. They include reminders set in other apps (s
 - **On GNOME**, the desktop shows them itself, with **Show in GNOME Calendar** on (the default). Nothing of Din has to run: closing the window quits it.
 - **On other desktops**, and for what GNOME can't show (such as **Time to Leave**), Din turns into a small helper when you close it. It has no window and sleeps until the next reminder, so it uses no processor time and about a tenth of the app's memory. It ends when you open Din again.
 
-Din's own reminders have **Snooze 10 Minutes** and **Open** (or **Join** for a video meeting). Ones that came due while the computer was off are shown on the next start, up to 2 days back. None comes twice.
+Din's own reminders have **Snooze** and **Open** (or **Join** for a video meeting). Ones that came due while the computer was off are shown on the next start, up to 2 days back. None comes twice.
 
 In Preferences (`Ctrl+,`), under Notifications:
 - **Keep Reminding Me**: turn off to have no helper.
@@ -267,6 +285,11 @@ src/din/
     quickadd.py     parses “Lunch with Sam tomorrow 1pm”
     history.py      undo/redo history saved to ~/.local/state/din/history.json
     trash.py        Recently Deleted: what's kept for 30 days, and where
+    backups.py      a backup every day, and going back to one
+    templates.py    events you add often
+    tasks.py        steps, repeating and finishing tasks
+    workhours.py    working hours for each day
+    otherdates.py   Hijri, Hebrew and Chinese dates
     files.py        Din's data folder and safe file writing
     holidays.py     public holiday feeds
     meetings.py     video meeting links (Google Meet, Zoom, Teams…) for the Join button
@@ -283,6 +306,10 @@ src/din/
     tasks.py        task dialog and task rows
     print_dialog.py the print dialog with its preview
     place_search.py address suggestions under an entry
+    preferences.py  the Preferences window; datapage.py and workhours.py are pages of it
+    welcome.py      the first start, and Bring Calendars Over
+    countdowns.py, templates.py
+    motion.py       how pages slide and events glide
     draw.py         drawing helpers; fonts and colors read from libadwaita style classes
     style.py        generated CSS classes for user-chosen calendar/event colors
   printing.py     printouts: calendar and agenda layouts, pages, PDF and image output
