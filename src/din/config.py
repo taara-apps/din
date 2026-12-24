@@ -75,6 +75,11 @@ class Config:
     def _type(self, key: str) -> str:
         return self._schema.get_key(key).get_value_type().dup_string()
 
+    @property
+    def online(self) -> bool:
+        """May Din look up places and weather?"""
+        return bool(self["online"] and not self["work-offline"])
+
     def __getitem__(self, key):
         try:
             value = self._cache[key]

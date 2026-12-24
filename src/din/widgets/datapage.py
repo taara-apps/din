@@ -6,15 +6,15 @@ putting one back, and Recently Deleted."""
 
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta
+from datetime import datetime
 
 from gi.repository import Adw, Gio, GLib, Gtk
 
-from ..i18n import N_, _, ngettext
+from ..i18n import _, ngettext
 from ..model.backups import Backup
-from ..model.dates import date_format
-from .calendars import add_row, show_error
-from .draw import fmt_date_time
+from .calendars import show_error
+from .dialogs import add_row, note
+from .draw import fmt_when
 from .preferences import PreferencesDialog, subpage
 
 KEEP_DAYS = (7, 30, 90, 365)
@@ -37,18 +37,6 @@ def daily(backend, config) -> None:
             print(f"Din: couldn’t back up: {error.message}")
 
     backend.run(make, made)
-
-
-def _when(at: datetime) -> str:
-    today = date.today()
-    if at.date() == today:
-        day = _("Today")
-    elif at.date() == today - timedelta(days=1):
-        day = _("Yesterday")
-    else:
-        far = at.year != today.year
-        day = at.strftime(date_format(N_("%A, %B %-d, %Y") if far else N_("%A, %B %-d")))
-    return fmt_date_time(day, at)
 
 
 def _holds(backup: Backup) -> str:
@@ -174,24 +162,14 @@ class _Restore(Adw.PreferencesPage):
             check = Gtk.CheckButton(valign=Gtk.Align.CENTER, active=not self._checks)
             if self._checks:
                 check.set_group(self._checks[0][0])
-            row = Adw.ActionRow(title=_when(backup.at), subtitle=_holds(backup), activatable_widget=check)
+            row = Adw.ActionRow(title=fmt_when(backup.at), subtitle=_holds(backup), activatable_widget=check)
             row.add_prefix(check)
             group.add(row)
             self._checks.append((check, backup))
-        note = Gtk.Box(spacing=12, margin_start=8)
-        note.append(
-            Gtk.Image(
-                icon_name="dialog-information-symbolic",
-                css_classes=["dimmed"],
-                valign=Gtk.Align.START,
-                accessible_role=Gtk.AccessibleRole.PRESENTATION,
-            )
-        )
         text = _(
             "Your calendars as they are now are backed up first, so you can go back. "
             "Calendars made since then stay."
         )
-        note.append(Gtk.Label(label=text, wrap=True, xalign=0, css_classes=["caption", "dimmed"]))
         self._button = Gtk.Button(
             label=_("_Restore"),
             use_underline=True,
@@ -201,7 +179,7 @@ class _Restore(Adw.PreferencesPage):
         self._button.connect("clicked", lambda _b: self._restore())
         below = Adw.PreferencesGroup()
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=20)
-        box.append(note)
+        box.append(note(text))
         box.append(self._button)
         below.add(box)
         self.add(group)

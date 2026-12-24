@@ -118,6 +118,21 @@ def add_row(title: str, icon: str, on_activated: Callable[[], None]) -> Adw.Acti
     return row
 
 
+def note(text: str, icon: str = "dialog-information-symbolic") -> Gtk.Widget:
+    """Small print under a form, with an icon before it."""
+    box = Gtk.Box(spacing=12, margin_start=8)
+    box.append(
+        Gtk.Image(
+            icon_name=icon,
+            css_classes=["dimmed"],
+            valign=Gtk.Align.START,
+            accessible_role=Gtk.AccessibleRole.PRESENTATION,
+        )
+    )
+    box.append(Gtk.Label(label=text, wrap=True, xalign=0, css_classes=["caption", "dimmed"]))
+    return box
+
+
 def rectangle(x: float, y: float, width: float = 1, height: float = 1) -> Gdk.Rectangle:
     rect = Gdk.Rectangle()
     rect.x, rect.y, rect.width, rect.height = int(x), int(y), int(width), int(height)

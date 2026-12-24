@@ -14,6 +14,11 @@
     <file>taara.css</file>
     <file>taara-dark.css</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/din-today-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/din-account-caldav-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/din-account-icloud-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/din-account-nextcloud-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/din-computer-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/din-password-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/din-calendars-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/din-clock-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/din-free-times-symbolic.svg</file>

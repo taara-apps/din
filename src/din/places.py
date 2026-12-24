@@ -415,7 +415,7 @@ class PlaceChecker:
         """ "Closed at 9:00 PM"… for an event, if its place won't be open (and it's known)."""
         ev, now = occ.event, datetime.now()
         if (
-            not self.config["online"]
+            not self.config.online
             or not ev.location.strip()
             or occ.is_banner
             or occ.end < now

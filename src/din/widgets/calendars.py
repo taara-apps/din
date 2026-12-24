@@ -111,7 +111,7 @@ def can_remove(cal: Calendar) -> bool:
 class CalendarsPage(Adw.PreferencesPage):
     """CalendarSources: every calendar, where it lives and how many events it
     holds, each opening a page to rename, recolor, export or remove it; then
-    other sources (import, subscriptions, holidays) and online accounts."""
+    other sources (import, subscriptions, holidays)."""
 
     def __init__(self, backend: Backend, window: Gtk.Window, toast: Callable[[str], None]):
         super().__init__(title=_("Calendars"), icon_name="din-calendars-symbolic", name="calendars")
@@ -147,11 +147,6 @@ class CalendarsPage(Adw.PreferencesPage):
                 lambda *_args: import_flow(backend, self, window.default_calendar(), window.import_events),
             ),
             (
-                _("_Bring Calendars Over…"),
-                "din-bring-over-symbolic",
-                lambda *_args: window.bring_calendars(),
-            ),
-            (
                 _("_Export Events…"),
                 "folder-upload-symbolic",
                 lambda *_args: export_flow(backend, self, toast),
@@ -170,15 +165,6 @@ class CalendarsPage(Adw.PreferencesPage):
             sources.add(add_row(title, icon, handler))
         self.add(sources)
 
-        accounts = Adw.PreferencesGroup(title=_("Online Accounts"))
-        accounts.set_description(
-            _(
-                "Google, Microsoft 365, Exchange, Nextcloud and iCloud or other CalDAV servers are "
-                "added in GNOME Settings and appear here automatically. Din never asks for passwords."
-            )
-        )
-        accounts.add(add_row(_("_Online Accounts"), "avatar-default-symbolic", open_online_accounts))
-        self.add(accounts)
         self._rebuild()
 
     def _follow_changes(self, follow: bool) -> None:
