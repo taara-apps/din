@@ -12,6 +12,25 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 from ..i18n import _
 
 
+def fit_height(dialog: Adw.Dialog, *parts: Gtk.Widget) -> None:
+    """Make the dialog as tall as its parts (its bars and its page) need at its width.
+    By itself it asks for the height of text that doesn't wrap, and then the page would
+    scroll although there's room."""
+
+    def fit() -> bool:
+        root = dialog.get_root()
+        if all(part.get_root() for part in parts) and root is not None:  # still shown
+            width = min(dialog.get_content_width(), root.get_width())
+            height = sum(part.measure(Gtk.Orientation.VERTICAL, width)[1] for part in parts)
+            dialog.set_content_height(height)
+        return GLib.SOURCE_REMOVE
+
+    fit()
+    # Again once shown, when the fonts are known. Later, not at once: a dialog that's
+    # being laid out doesn't take a new height.
+    parts[0].connect("map", lambda _w: GLib.idle_add(fit))
+
+
 def ask_dialog(
     heading: str,
     body: str,
