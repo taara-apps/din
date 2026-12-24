@@ -17,7 +17,7 @@ from ..model.models import EVENT_COLORS
 from .colorrow import ColorRow
 from .dialogs import FormDialog, add_row, ask_dialog
 from .draw import fmt_date_time
-from .preferences import PreferencesDialog
+from .preferences import PreferencesDialog, subpage
 from .style import color_css_class, event_dot
 
 
@@ -259,11 +259,9 @@ class CalendarsPage(Adw.PreferencesPage):
             danger.add(remove)
             page.add(danger)
 
-        view = Adw.ToolbarView(content=page)
-        view.add_top_bar(Adw.HeaderBar())
-        subpage = Adw.NavigationPage(title=cal.name, child=view)
-        self._subpage = (cal, subpage)
-        dialog.push_subpage(subpage)
+        own = subpage(cal.name, page)
+        self._subpage = (cal, own)
+        dialog.push_subpage(own)
 
 
 def show_error(parent: Gtk.Widget, message: str, heading: str | None = None) -> None:

@@ -42,7 +42,8 @@ from gi.repository import EDataServer as E
 from gi.repository import ICalGLib as I
 
 from . import ical, trash
-from .localstore import LocalStore, tzids_of
+from .backups import Backups
+from .localstore import LocalStore, read_calendar, tzids_of
 from .models import DEFAULT_COLOR, Event, Occurrence, Scope, Task, days_covered, overlaps, sort_occurrences
 from .templates import starts_like
 from .trash import Deleted
@@ -316,9 +317,11 @@ class Backend(GObject.Object):
         self._registry_settled = False  # connected, or failed (then only Din's own calendars)
         self._waiting_sources: list[E.Source] = []  # added before the registry was there
         self.local = LocalStore(local_root)
+        self.backups = Backups(self.local.calendars, self.local.backups)
         self.calendars: dict[str, Calendar] = {}
         self.task_lists: dict[str, Calendar] = {}
         self._changed_pending = False
+        self._disk_changes: set[str] = set()  # calendar files to read again
         self._expansion_zone = ical.local_tzid()  # expansions are in this time zone
         self._prefetching = 0  # the idle source working out repeating events ahead
         # One worker keeps writes in order. It also reads Din's own files, so file
@@ -462,7 +465,6 @@ class Backend(GObject.Object):
         except GLib.Error as e:
             print(f"Din: can't watch {self.local.calendars}: {e.message}", file=sys.stderr)
             return
-        self._disk_changes: set[str] = set()
         self._monitor.connect("changed", self._on_folder_changed)
 
     def _on_folder_changed(self, _monitor, file, other, _event) -> None:
@@ -493,6 +495,23 @@ class Backend(GObject.Object):
             if isinstance(cal, LocalCalendar) and cal.path.name in names and cal.client is not None:
                 self.run(lambda c=cal: c.path.exists(), lambda there, _e, c=cal: there or self._gone(c))
         return GLib.SOURCE_REMOVE
+
+    def restore_backup(self, backup: Path, on_done: Callable[[object, GLib.Error | None], None]) -> None:
+        """Put a backup's calendar files back, then read them as if another program did."""
+
+        def done(names: list[str] | None, error: GLib.Error | None) -> None:
+            if names:
+                self._disk_changes.update(names)
+                self._read_disk_changes()
+            on_done(names, error)
+
+        def readable(path: Path) -> None:
+            try:
+                read_calendar(path)
+            except ValueError as e:
+                raise OSError(str(e)) from e  # reported like any trouble with a file
+
+        self.run(lambda: self.backups.restore(backup, readable), done)
 
     def _open_if_there(self, path: Path) -> LocalCalendar | None:
         return self._open_local(path) if path.exists() else None

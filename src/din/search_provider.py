@@ -128,6 +128,8 @@ class SearchProvider:
         GLib.timeout_add(100, check)
 
     def _search(self, terms: list[str]) -> list[str]:
+        if not self.app.config["system-search"]:
+            return []
         self.app.hold()  # keep the service alive a little while it's being used
         GLib.timeout_add_seconds(10, lambda: self.app.release() or False)
         ids = []

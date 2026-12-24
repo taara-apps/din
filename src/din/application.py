@@ -26,6 +26,7 @@ from .resources import RESOURCE_BASE, load_font
 from .search_provider import SearchProvider
 from .widgets import style
 from .widgets.calendars import CalendarsPage
+from .widgets.datapage import DataPage, daily
 from .widgets.dock import DockPage
 from .widgets.draw import fmt_hour, set_time_format
 from .widgets.editor import REMINDER_CHOICES, open_uri
@@ -149,6 +150,8 @@ class Application(Adw.Application):
             self.window.connect("close-request", self._on_close_request)
             self.reminders.when_ready(self._ask_background)
             self._daily_check = DailyCheck(self)
+            GLib.timeout_add_seconds(20, lambda: daily(self.backend, self.config) and False)
+            GLib.timeout_add_seconds(1800, lambda: daily(self.backend, self.config) or True)
         self.window.present()
 
     def _join(self, url: str) -> None:
@@ -461,6 +464,7 @@ class Application(Adw.Application):
             get("notifications"),
             get("online_extras"),
             DockPage(window),
+            DataPage(window, config),
         ]
         PreferencesDialog(pages, page_name).present(window)
 

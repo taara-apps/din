@@ -170,6 +170,17 @@ class PreferencesDialog(Adw.Dialog):
         GLib.idle_add(lambda: row.grab_focus() and False)  # once its page is shown
 
 
+def subpage(title: str, content: Gtk.Widget) -> Adw.NavigationPage:
+    """A page to push on a preferences page, laid out like it."""
+    if isinstance(content, Adw.PreferencesPage):
+        _widen(content)
+    view = Adw.ToolbarView(content=content)
+    view.add_top_bar(
+        _title_bar(Gtk.Label(label=title, css_classes=["dialog-title"], ellipsize=Pango.EllipsizeMode.END))
+    )
+    return Adw.NavigationPage(title=title, child=view)
+
+
 def _title_bar(title: Gtk.Label) -> Adw.HeaderBar:
     """A header bar with its title at the start (after the back button, when there is one)."""
     bar = Adw.HeaderBar(title_widget=Gtk.Box())
