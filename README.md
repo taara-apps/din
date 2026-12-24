@@ -12,6 +12,16 @@ The first time it starts, Din copies the calendars GNOME kept on your computer i
 
 It stays quick with big calendars: years of history, many repeating events, thousands of events (see [Large calendars](#large-calendars)).
 
+<p align="center">
+  <a href="https://taara-apps.github.io/assets/video/din-film-hq.mp4"><img src="docs/images/film.webp" width="880" alt="Scenes from Din's film: typing an event in plain words, dragging it, copying events, a café that will be closed, and free times to paste. Click to watch it with sound."></a>
+</p>
+
+<p align="center">
+  <a href="https://taara-apps.github.io/assets/video/din-film-hq.mp4">▶ Watch the film, with sound</a> (82 seconds) · <a href="https://taara-apps.github.io/#/din">See Din's page</a>
+</p>
+
+The film shows the next version of Din, with a new look. Version 1.0.0, the one you can download today, looks older and doesn't have everything in it yet.
+
 ## Install
 
 Din comes as a Flatpak, which works on any Linux distribution with GNOME. Download `din-1.0.0.flatpak` from the [latest release](https://github.com/taara-apps/din/releases/latest), or see [Din's website](https://taara-apps.github.io/din/download.html) for the steps:
