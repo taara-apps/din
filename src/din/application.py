@@ -333,7 +333,7 @@ class Application(Adw.Application):
     def _check_updates(self) -> None:
         self.activate()
         if not isinstance(self.window.get_visible_dialog(), UpdatesDialog):
-            UpdatesDialog(self.config, self.window.get_width()).present(self.window)
+            UpdatesDialog(self.config).present(self.window)
 
     def _show_about(self) -> None:
         """Built from the AppStream file, so About and Flathub always match: name,

@@ -17,6 +17,7 @@ from ..i18n import _
 from ..model import updates
 from ..model.dates import date_format
 from ..model.updates import Update
+from .dialogs import fit_height
 from .editor import open_uri
 
 WIDTH = 480
@@ -123,10 +124,9 @@ def _column(*children: Gtk.Widget, spacing: int = 12) -> Gtk.Box:
 class UpdatesDialog(Adw.Dialog):
     __gtype_name__ = "DinUpdatesDialog"
 
-    def __init__(self, config, room: int):
-        """room: the window's width, which a phone's dialog can't be wider than."""
+    def __init__(self, config):
         super().__init__(title=_("Check for Updates"), content_width=WIDTH)
-        self._config, self._width = config, min(WIDTH, room)
+        self._config = config
         self._cancellable = Gio.Cancellable()
         self.connect("closed", lambda _d: self._cancellable.cancel())
         self._toasts = Adw.ToastOverlay()
@@ -323,19 +323,11 @@ class UpdatesDialog(Adw.Dialog):
         for button in buttons:
             foot.append(button)
         view = Adw.ToolbarView(content=scroller)
-        view.add_top_bar(Adw.HeaderBar())
+        bar = Adw.HeaderBar()
+        view.add_top_bar(bar)
         view.add_bottom_bar(foot)
         self._toasts.set_child(view)
-
-        # Text that wraps needs more height than a scroller asks for: without this the
-        # page would scroll although there's room. (Once shown, when its fonts are known.)
-        def fit(*_args) -> None:
-            height = page.measure(Gtk.Orientation.VERTICAL, self._width)[1]
-            self.set_content_height(height + view.get_top_bar_height() + view.get_bottom_bar_height())
-
-        fit()
-        view.connect("notify::top-bar-height", fit)
-        view.connect("notify::bottom-bar-height", fit)
+        fit_height(self, bar, page, foot)
         main = next((b for b in buttons if b.main), buttons[-1])
         self.set_default_widget(main)
         self.set_focus(main)

@@ -19,7 +19,7 @@ from ..model import accounts
 from ..model.accounts import Account, Accounts, Link, Problem, links_of
 from ..model.models import DEFAULT_COLOR
 from .calendars import calendar_group, open_online_accounts
-from .dialogs import add_row, note
+from .dialogs import add_row, fit_height, note
 from .draw import fmt_time, fmt_when
 from .preferences import PreferencesDialog, subpage
 from .style import check_css_class, color_css_class
@@ -133,7 +133,7 @@ class _Page(Adw.NavigationPage):
     def __init__(self, title: str, action: str = "", on_action=None, closable: bool = False):
         super().__init__(title=title)
         self.box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=20, css_classes=["form"])
-        header = Adw.HeaderBar(show_start_title_buttons=False, show_end_title_buttons=closable)
+        self.bar = header = Adw.HeaderBar(show_start_title_buttons=False, show_end_title_buttons=closable)
         self.action = None
         if action:
             self.busy = Adw.Spinner(visible=False)
@@ -290,6 +290,7 @@ class AddAccountDialog(Adw.Dialog):
             )
         )
         self._nav.add(page)
+        fit_height(self, page.bar, page.box)
         self.connect("closed", lambda _d: self._stop())
 
     def _stop(self) -> None:
