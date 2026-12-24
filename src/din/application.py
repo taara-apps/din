@@ -134,7 +134,7 @@ class Application(Adw.Application):
         ical.set_display_zone(self.config["time-zone"] or None)  # before anything reads a time
         set_time_format(self.config["time-format"])
         style.set_style(self.config["style"])
-        self.backend = Backend(share=self.config["share-with-gnome"])
+        self.backend = Backend(share=self.config["share-with-gnome"], ask=True)
         self.reminders = ReminderService(self, self.backend, self.config)
         self.backend.connect("notify::busy", self._ensure_calendar)
         self._install_actions()
@@ -169,7 +169,7 @@ class Application(Adw.Application):
 
     def _ensure_calendar(self, *_args) -> None:
         """The first time, there's always a calendar to add events to."""
-        if self.backend.ensure_calendar(_("My Calendar")):
+        if self.backend.ensure_calendar(_("Personal")):
             self.backend.disconnect_by_func(self._ensure_calendar)
 
     def do_shutdown(self):
@@ -469,7 +469,7 @@ class Application(Adw.Application):
             lambda _r: dialog.push_subpage(
                 subpage(
                     _("Working Hours"),
-                    workhours.WorkHoursPage(config, hours_changed, window.get_width() < 480),
+                    workhours.WorkHoursPage(config, hours_changed, narrow=window.get_width() < 480),
                 )
             ),
         )

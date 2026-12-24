@@ -1020,3 +1020,35 @@ def test_restore_a_backup(tmp_path):
     assert len(fresh.backups.list()) == 2
     fresh.create(home, Event("After", start, start + timedelta(hours=1)))
     pump(fresh, lambda: len(occs(fresh, fresh.calendars[home])) == 2)
+
+
+def test_starting_fresh_makes_a_calendar(backend, tmp_path):
+    """Also when GNOME Calendar has some: they're left out."""
+    theirs = backend.add_eds_calendar("Theirs", "#3584e4")
+    pump(backend, lambda: theirs in backend.calendars)
+    fresh = Backend(local_root=tmp_path / "din", ask=True)
+    made = []
+    fresh.connect("notify::busy", lambda *_a: made or not fresh.ensure_calendar("Personal") or made.append(1))
+    pump(fresh, lambda: fresh.settled and theirs in fresh.calendars and fresh.calendars[theirs].client)
+    fresh.begin([])
+    pump(fresh, lambda: made and [c.name for c in fresh.writable_calendars()] == ["Personal"])
+
+
+def test_the_first_start_asks(backend, tmp_path):
+    """Nothing is copied until the welcome page is answered, and what was left out stays out."""
+    keep, leave = (backend.add_eds_calendar(n, "#3584e4") for n in ("Bring", "Leave"))
+    pump(backend, lambda: {keep, leave} <= backend.calendars.keys())
+    root = tmp_path / "din"
+    fresh = Backend(local_root=root, ask=True)
+    pump(fresh, lambda: fresh.settled and fresh._local_ready)
+    assert fresh.asking and fresh.starting and not fresh.ensure_calendar("Personal")
+    assert {keep, leave} <= {s.get_uid() for s in fresh.others_calendars()}
+    fresh.begin([keep])
+    pump(fresh, lambda: isinstance(fresh.calendars.get(keep), LocalCalendar))
+    pump(fresh, lambda: not fresh.starting and leave not in fresh.calendars)
+    pump(fresh, lambda: not fresh.writing)
+    again = Backend(local_root=root, ask=True)
+    pump(again, lambda: not again.starting)
+    assert not again.asking and leave not in again.calendars
+    again.bring_over([leave])  # changed their mind
+    pump(again, lambda: isinstance(again.calendars.get(leave), LocalCalendar))

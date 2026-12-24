@@ -78,6 +78,10 @@ from gi.repository import Adw, GdkPixbuf, Gio, GLib, Graphene, Gtk
 
 from din import online, places, weather
 from din.application import Application
+from din.model.eds import Backend as _Backend
+
+_init = _Backend.__init__  # these start with sample calendars, not the welcome page
+_Backend.__init__ = lambda self, *args, ask=False, **values: _init(self, *args, **values)
 from din.model.models import Event, Freq, Task
 from din.places import PlaceDetails
 from din.weather import Conditions, WeatherService

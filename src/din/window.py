@@ -49,7 +49,9 @@ from .widgets.calendars import (
     edit_calendar_dialog,
     export_calendars,
     grouped_calendars,
+    import_flow,
     new_calendar_dialog,
+    open_online_accounts,
 )
 from .widgets.countdowns import Countdowns, CountdownsDialog, sidebar_row
 from .widgets.deleted import DeletedDialog
@@ -80,6 +82,7 @@ from .widgets.style import check_css_class, color_css_class, event_dot, set_colo
 from .widgets.tasks import TaskDialog, task_row
 from .widgets.templates import Suggestions, TemplateForm, TemplatesDialog
 from .widgets.timegrid import ZOOM_STEP, TimeGridView
+from .widgets.welcome import Welcome, bring_dialog
 from .widgets.year import YearView
 
 VIEWS = [  # name, shortcut, icon (for the bottom switcher), in the order of the view toggles
@@ -473,6 +476,9 @@ class Window(Adw.ApplicationWindow):
         self.dock = Dock(self, self.dock_box)
         self.refresh()
         self._refresh_lists()
+        self._welcome: Welcome | None = None
+        if backend.asking:
+            self._show_welcome()
         backend.connect("changed", self._on_backend_changed)
         self.weather.connect("changed", lambda *_args: self._on_weather())
         backend.connect(
@@ -2767,8 +2773,72 @@ class Window(Adw.ApplicationWindow):
         self.drop_overlay.set_visible(False)
         return self.open_files(files.get_files())
 
+    # -- the first start ------------------------------------------------------------
+
+    def _show_welcome(self) -> None:
+        """Before anything else is there: what to begin with."""
+        self._usual = self.get_content()
+        self._paused = [
+            name for name in self.list_actions() if name != "close" and self.get_action_enabled(name)
+        ]
+        for name in self._paused:
+            self.lookup_action(name).set_enabled(False)
+        self._welcome = Welcome(lambda: self.begin([]), self.bring_calendars, self._begin_with_account)
+        self.set_content(self._welcome)
+        self.set_focus(self._welcome.first)
+
+    def begin(self, bring: list[str]) -> None:
+        if self._welcome is None:
+            return
+        self._welcome = None
+        self.set_content(self._usual)
+        for name in self._paused:
+            self.lookup_action(name).set_enabled(True)
+        self.view().grab_focus()
+        self.backend.begin(bring)
+
+    def _begin_with_account(self) -> None:
+        self.begin([s.get_uid() for s in self.backend.others_calendars()])
+        open_online_accounts()
+
+    def bring_calendars(self) -> None:
+        """Copy calendars GNOME Calendar and Evolution keep, or choose a file."""
+
+        def copy(uids: list[str]) -> None:
+            if self._welcome is not None:
+                self.begin(uids)
+            else:
+                self.backend.bring_over(uids)
+
+        def choose_file() -> None:
+            self.begin([])
+            self._when(
+                self.default_calendar,
+                lambda: import_flow(self.backend, self, self.default_calendar(), self.import_events),
+            )
+
+        self._when(
+            lambda: self.backend.settled,
+            lambda: bring_dialog(self.backend.others_calendars(), copy, choose_file).present(self),
+        )
+
+    @staticmethod
+    def _when(ready: Callable[[], object], then: Callable[[], None]) -> None:
+        def look() -> bool:
+            if not ready():
+                return GLib.SOURCE_CONTINUE
+            then()
+            return GLib.SOURCE_REMOVE
+
+        if look():
+            GLib.timeout_add(50, look)
+
     def open_files(self, files) -> bool:
         """Add the events in .ics files, one file at a time (an invitation, a backup…)."""
+        if self._welcome is not None:  # the file is what to begin with
+            self.begin([])
+            self._when(self.default_calendar, lambda: self.open_files(files))
+            return True
         from .widgets.calendars import import_file, is_calendar_file
 
         calendars = [f for f in files if is_calendar_file(f)]

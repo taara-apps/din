@@ -25,7 +25,7 @@ import uuid
 from bisect import bisect_left
 from calendar import isleap
 from collections import defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, contextmanager, nullcontext
 from dataclasses import dataclass, field
@@ -307,9 +307,10 @@ class Backend(GObject.Object):
         "calendars-changed": (GObject.SignalFlags.RUN_LAST, None, ()),
     }
 
-    def __init__(self, local_root: Path | None = None, share: bool = False):
+    def __init__(self, local_root: Path | None = None, share: bool = False, ask: bool = False):
         """local_root: Din's data folder (tests use a temporary one). share: show Din's
-        own calendars in GNOME Calendar and the top bar too (see set_sharing)."""
+        own calendars in GNOME Calendar and the top bar too (see set_sharing). ask: on the
+        very first start, wait for begin() before copying calendars from Evolution."""
         super().__init__()
         self._share = share
         # Evolution's list of calendars, connected in the background (see _on_registry).
@@ -317,6 +318,8 @@ class Backend(GObject.Object):
         self._registry_settled = False  # connected, or failed (then only Din's own calendars)
         self._waiting_sources: list[E.Source] = []  # added before the registry was there
         self.local = LocalStore(local_root)
+        # The very first start: the welcome page asks what to begin with.
+        self.asking = ask and not self.local.state_path.exists() and not self.local.paths()
         self.backups = Backups(self.local.calendars, self.local.backups)
         self.calendars: dict[str, Calendar] = {}
         self.task_lists: dict[str, Calendar] = {}
@@ -358,7 +361,7 @@ class Backend(GObject.Object):
         """Once Din's own calendars are read and Evolution has answered."""
         if not (self._local_ready and self._registry_settled):
             return
-        if self.registry is not None and not self.local.state["migration-done"]:
+        if self.registry is not None and not self.local.state["migration-done"] and not self.asking:
             self._start_migration()
         if self.registry is not None:
             for uid in self.local.state["migrated"]:  # copied before Din turned copies off
@@ -610,6 +613,7 @@ class Backend(GObject.Object):
                 del wanted[uid]
             elif _is_local_source(source) and (
                 uid in self.local.state["migrated"]
+                or uid in self.local.state["left-out"]
                 or uid in self._migrating
                 or isinstance(self.calendars.get(uid), LocalCalendar)
             ):
@@ -623,8 +627,34 @@ class Backend(GObject.Object):
             if _is_local_source(s) and not s.get_uid().startswith(SHARED_PREFIX)
         ]
 
+    def others_calendars(self) -> list[E.Source]:
+        """Calendars GNOME Calendar and Evolution keep on this computer, not copied yet."""
+        if self.registry is None:
+            return []
+        copied = self.local.state["migrated"]
+        return [s for s in self._evolutions_own() if s.get_uid() not in copied]
+
+    def begin(self, bring: Collection[str]) -> None:
+        """The welcome page's answer: copy these Evolution calendars, leave out the rest."""
+        rest = [s.get_uid() for s in self.others_calendars() if s.get_uid() not in bring]
+        self.local.state["left-out"] = rest
+        self._sync_sources()  # they go first, or ensure_calendar() would count them
+        self.asking = False
+        self._start()
+        self.run(self.local.save_state, self._report("remember the first start"))
+
+    def bring_over(self, uids: Collection[str]) -> None:
+        """Copy these Evolution calendars into Din's own files, at any time later."""
+        left_out = self.local.state["left-out"]
+        left_out[:] = [uid for uid in left_out if uid not in uids]
+        self._copy([s for s in self.others_calendars() if s.get_uid() in uids])
+        self._sync_sources()
+
     def _start_migration(self) -> None:
-        sources = [s for s in self._evolutions_own() if s.get_uid() not in self.local.state["migrated"]]
+        left_out = self.local.state["left-out"]
+        self._copy([s for s in self.others_calendars() if s.get_uid() not in left_out])
+
+    def _copy(self, sources: list[E.Source]) -> None:
         if not sources:
             self._finish_migration()
             return
@@ -1329,7 +1359,12 @@ class Backend(GObject.Object):
     @property
     def starting(self) -> bool:
         """Still reading Din's own calendars, or copying Evolution's the first time."""
-        return not self._local_ready or not self._registry_settled or bool(self._migrating)
+        return self.asking or not self._local_ready or not self._registry_settled or bool(self._migrating)
+
+    @property
+    def settled(self) -> bool:
+        """It's known whether there are calendars of Evolution."""
+        return self._registry_settled
 
     @property
     def writing(self) -> bool:

@@ -59,8 +59,8 @@ Data:
 - [x] Restore a backup
 - [ ] Work Offline switch
 - [ ] Sync: how often, and on mobile data
-- [ ] First start: a welcome page
-- [ ] Bring calendars from other apps
+- [x] First start: a welcome page
+- [x] Bring calendars from other apps
 
 Accounts inside Din (needs Din's own sign-in, and an app registration with Google and Microsoft):
 
