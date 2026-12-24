@@ -18,7 +18,7 @@ from ..model import ical, otherdates
 from ..model.dates import date_format, fmt_day
 from ..model.models import Event, Occurrence, TaskMark, days_covered, overlaps
 from . import workhours
-from .canvas import Canvas
+from .canvas import TOUCH_REACH, Canvas
 from .draw import (
     GHOST,
     RADIUS,
@@ -716,7 +716,7 @@ class _Header(Canvas):
         _kind, occ, box = self._hits.find(x, y)
         if not occ or not occ.event.all_day or occ.event.readonly or occ.key not in self.view.selected_keys:
             return None
-        edge = min(RESIZE_EDGE, box[2] / 4)
+        edge = min(TOUCH_REACH if self._touch else RESIZE_EDGE, box[2] / 4)
         dates = self.view.dates()
         if x < box[0] + edge and occ.start.date() >= dates[0]:
             return "start"
@@ -1111,6 +1111,15 @@ class _Grid(Canvas):
     def _hit(self, x, y) -> tuple[Occurrence | None, str | None]:
         """The event under the pointer, and which of its edges can be dragged there:
         "start", "end" or None."""
+        if self._touch:  # a finger takes hold of a picked-up event's handles from around them
+            for bx, by, bw, bh, _kind, (occ, starts, ends) in reversed(self._hits.items):
+                if occ.key not in self.view.selected_keys or not bx <= x < bx + bw:
+                    continue
+                inside = min(TOUCH_REACH, bh / 4)
+                if ends and by + bh - inside <= y < by + bh + TOUCH_REACH:
+                    return occ, "end"
+                if starts and by - TOUCH_REACH <= y < by + inside:
+                    return occ, "start"
         _kind, payload, box = self._hits.find(x, y, reverse=True)  # topmost first
         if not payload:
             return None, None
@@ -1122,6 +1131,10 @@ class _Grid(Canvas):
         if starts and y < box[1] + edge:
             return occ, "start"
         return occ, None
+
+    def picked_at(self, x, y) -> bool:
+        occ, _edge = self._hit(x, y)
+        return occ is not None and occ.key in self.view.selected_keys
 
     def on_press(self, x, y):
         if x < self.view.metrics().gutter:
@@ -1182,6 +1195,14 @@ class _Grid(Canvas):
         slot = self._slot_at(x, y)
         if occ:
             mode = f"resize-{edge}" if edge and not occ.event.readonly else "move"
+            if self._touch and mode != "move":  # taken hold of beside the edge: count from the edge
+                box = next(
+                    item
+                    for item in self._hits.items
+                    if item[5][0].key == occ.key and item[5][1 + (edge == "end")]
+                )
+                y = box[1] + box[3] - 1 if edge == "end" else box[1] + 1
+                self._origin = (x, y)
             self._move = DragState(occ, slot, mode, least=self._snap())
         else:
             self._create = [slot, slot]

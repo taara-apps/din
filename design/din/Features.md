@@ -73,7 +73,7 @@ Accounts inside Din (needs Din's own sign-in, and an app registration with Googl
 
 Phone:
 
-- [ ] Tap to pick up an event, hold to add one; move and resize by touch
+- [x] Tap to pick up an event, hold to add one; move and resize by touch
 - [ ] Preferences pages on a phone, compared with the design
 - [ ] Notifications on the lock screen: what they show
 - [ ] Home screen widgets (Linux phones have no common way to show these)

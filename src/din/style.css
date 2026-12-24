@@ -258,6 +258,10 @@ entry.quick { background-color: var(--taara-fill); }
 .above-bar toast { margin-bottom: 60px; }
 .above-selection toast { margin-bottom: 66px; }
 .above-bar.above-selection toast { margin-bottom: 118px; }
+.above-tabs toast { margin-bottom: 71px; }  /* a phone: the views are at the bottom */
+.above-tabs.above-bar toast { margin-bottom: 126px; }
+.above-tabs.above-selection toast { margin-bottom: 131px; }
+.above-tabs.above-bar.above-selection toast { margin-bottom: 184px; }
 
 /* While several events are selected: how many, and what to do with them (selectionbar.py). */
 .selection-bar {
