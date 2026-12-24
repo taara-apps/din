@@ -64,7 +64,7 @@ Preferences are stored in GSettings (schema `io.github.taara_apps.Din`), so desk
 - **Refresh** (`Ctrl+R`, main menu) asks online calendars to sync now.
 - **Import From File… / Export Events…** read and write standard `.ics` files. Exporting "All calendars" is a full backup, and importing it restores it. Importing a file again updates the events it added before instead of adding them twice, and the toast's **Undo** takes an import back, bringing back anything it replaced. Big imports show their progress, with **Stop**.
 - Events use their calendar's color unless you pick one for an event.
-- **Add Public Holidays…** subscribes to your country’s holidays (Google’s public feed, no account needed).
+- **Add Public Holidays…** adds the holidays of about 250 countries, or of one region, in your language where it’s known. They’re worked out on your computer, for last year to five years ahead. Religious holidays that belong to no country come from Google’s public feeds.
 - Birthdays & Anniversaries (from your contacts), holidays and subscribed calendars are read-only.
 
 ## Activities search
@@ -291,7 +291,7 @@ src/din/
     workhours.py    working hours for each day
     otherdates.py   Hijri, Hebrew and Chinese dates
     files.py        Din's data folder and safe file writing
-    holidays.py     public holiday feeds
+    holidays.py     public holidays, by country and region
     meetings.py     video meeting links (Google Meet, Zoom, Teams…) for the Join button
   widgets/        one module per component:
     canvas.py       pointer and keyboard handling for the drawn views

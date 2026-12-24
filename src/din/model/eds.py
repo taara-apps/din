@@ -41,9 +41,9 @@ from gi.repository import ECal, Gio, GLib, GObject
 from gi.repository import EDataServer as E
 from gi.repository import ICalGLib as I
 
-from . import ical, trash
+from . import holidays, ical, trash
 from .backups import Backups
-from .localstore import LocalStore, read_calendar, tzids_of
+from .localstore import HOLIDAYS_PROPERTY, LocalStore, read_calendar, tzids_of
 from .models import DEFAULT_COLOR, Event, Occurrence, Scope, Task, days_covered, overlaps, sort_occurrences
 from .tasks import numbered, with_steps
 from .templates import starts_like
@@ -206,7 +206,7 @@ class LocalCalendar(Calendar):
 
     @property
     def backend_name(self) -> str:
-        return "local"
+        return "holidays" if self.details.get("holidays") else "local"
 
     @property
     def removable(self) -> bool:
@@ -437,6 +437,9 @@ class Backend(GObject.Object):
             GLib.idle_add(self._on_file_change, cal, parsed, removed, reset)
 
         client = self.local.open(path, changed)
+        if client.file.holidays and not client.error:
+            client.locked = True  # made by Din, not by the person
+            self._renew_holidays(client)
         cal.kind = client.file.kind
         cal.client = client
         cal.error = client.error
@@ -444,10 +447,35 @@ class Backend(GObject.Object):
             "name": client.file.name,
             "color": client.file.color,
             "visible": path.stem not in self.local.state["hidden"],
+            "holidays": client.file.holidays,
         }
         # Copies: the file's own components change on the worker.
         cal._first = self._parse(cal, [c.clone() for c in _items_of(cal.kind, client.file.items())])
         return cal
+
+    @staticmethod
+    def _renew_holidays(client) -> None:
+        """On the worker: a new year, or the package that knows the holidays was updated."""
+        if not holidays.available():
+            return  # the ones it has still show
+        place, _space, made = client.file.holidays.partition(" ")
+        today = datetime.now().date()
+        if made == holidays.edition(today):
+            return
+        try:
+            comps, _zones = ical.parse_calendar(holidays.calendar_text(place, today))
+            with client.batch():
+                for uid in client.uids():
+                    client.replace(uid, [])
+                for comp in comps:
+                    client.replace(comp.get_uid(), [comp])
+                client.set_mark(HOLIDAYS_PROPERTY, f"{place} {holidays.edition(today)}")
+        except (ValueError, GLib.Error, OSError) as e:
+            print(f"Din: couldn't renew the holidays of {place}: {e}", file=sys.stderr)
+
+    def add_holidays(self, place: str, name: str, color: str) -> str:
+        """A read-only calendar with the public holidays of a place ("CA", "CA-QC")."""
+        return self.add_local_calendar(name, color, holidays_of=place)
 
     def _add_local(self, cal: LocalCalendar) -> None:
         """Show a calendar file that was just read."""
@@ -953,19 +981,22 @@ class Backend(GObject.Object):
             cal.source.write(None, None, None)
         self.emit("calendars-changed")
 
-    def add_local_calendar(self, name: str, color: str, kind: str = "events") -> str:
+    def add_local_calendar(self, name: str, color: str, kind: str = "events", holidays_of: str = "") -> str:
         """A new calendar or task list stored on this computer, as one of Din's own files."""
         calendar_id = str(uuid.uuid4())
         placeholder = LocalCalendar(
             kind=kind,
             path=self.local.path_for(calendar_id),
-            details={"name": name, "color": color, "visible": True},
+            details={"name": name, "color": color, "visible": True, "holidays": holidays_of},
         )
         known = self._known(placeholder)
         known[calendar_id] = placeholder
 
         def create() -> LocalCalendar:
-            return self._open_local(self.local.create(calendar_id, name, color, kind=kind))
+            path = self.local.create(calendar_id, name, color, kind=kind)
+            if holidays_of:
+                self.local.open(path).set_mark(HOLIDAYS_PROPERTY, holidays_of)
+            return self._open_local(path)
 
         def created(cal: LocalCalendar | None, error: GLib.Error | None) -> None:
             if error is not None:

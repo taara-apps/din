@@ -1092,3 +1092,24 @@ def test_the_first_start_asks(backend, tmp_path):
     assert not again.asking and leave not in again.calendars
     again.bring_over([leave])  # changed their mind
     pump(again, lambda: isinstance(again.calendars.get(leave), LocalCalendar))
+
+
+def test_public_holidays(tmp_path):
+    """Made on this computer, not editable, and made again when they're out of date."""
+    pytest.importorskip("holidays")
+    backend = Backend(tmp_path / "din")
+    uid = backend.add_holidays("CA-QC", "Holidays in Quebec", "#3584e4")
+    cal = backend.connect_calendar_sync(uid)
+    assert cal is not None and cal.readonly and cal.backend_name == "holidays" and cal.events > 40
+    assert cal not in backend.writable_calendars()
+    text = cal.path.read_text("utf-8")
+    assert "X-DIN-HOLIDAYS:CA-QC 20" in text
+    old = "\r\n".join(line for line in text.splitlines() if "CA-QC 20" not in line)
+    old = old.replace("END:VCALENDAR", "X-DIN-HOLIDAYS:CA-QC 2019/0.1\r\nEND:VCALENDAR").replace(
+        "SUMMARY:", "SUMMARY:Old "
+    )
+    cal.path.write_text(old, "utf-8")
+    again = Backend(tmp_path / "din").connect_calendar_sync(uid)
+    assert again.name == "Holidays in Quebec" and again.readonly
+    new = again.path.read_text("utf-8")
+    assert "SUMMARY:Old" not in new and "2019/0.1" not in new and again.events == cal.events

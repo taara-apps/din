@@ -45,9 +45,11 @@ def become(option: str) -> None:
     sys.stderr.flush()
     try:
         if os.isatty(0):
-            subprocess.Popen(args, stdin=subprocess.DEVNULL, start_new_session=True)
+            subprocess.Popen(  # noqa: S603 (Din itself, as it was started)
+                args, stdin=subprocess.DEVNULL, start_new_session=True
+            )
         else:
-            os.execv(args[0], args)
+            os.execv(args[0], args)  # noqa: S606
     except OSError as e:
         print(f"Din: couldn’t wait for reminders: {e}", file=sys.stderr)
 

@@ -107,7 +107,7 @@ class Helper:
         # Into a file, whose size the system limits: the answer can't fill the memory.
         with tempfile.TemporaryFile() as out:
             try:
-                process = subprocess.Popen(
+                process = subprocess.Popen(  # noqa: S603 (the program Din comes with)
                     self.argv,
                     stdin=subprocess.PIPE,
                     stdout=out,

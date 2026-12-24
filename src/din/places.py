@@ -13,7 +13,7 @@ import re
 import time as clock
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
-from datetime import date, datetime, time, timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from gi.repository import Gio, GLib
@@ -433,7 +433,7 @@ class PlaceChecker:
         if hours is None:
             return None
         fine, text = hours.status(occ.start, occ.end)
-        return None if fine else text
+        return text if fine is False else None
 
     def _match(self, text: str) -> str:
         """The business a typed location names, if found (looked up once)."""
@@ -463,103 +463,85 @@ class PlaceChecker:
         return GLib.SOURCE_REMOVE
 
 
-DAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]
-_TIME = r"(\d{1,2}):(\d{2})"
-_RANGE = re.compile(rf"^{_TIME}-{_TIME}$")
+# Not enough is known to tell: when the sun rises there, or when "09:00+" ends.
+_UNSURE = re.compile(r"sun(rise|set)|dawn|dusk|\+")
+_PLAIN_RULE = re.compile(r"([A-Z][a-z](?:[-,][A-Z][a-z])*) \d\d:\d\d-\d\d:\d\d(?:,\d\d:\d\d-\d\d:\d\d)*$")
+_DAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]
+MAX_HOURS_TEXT = 2000
+
+
+def _days_of(names: str) -> set[int] | None:
+    """The weekdays in "Mo-We,Fr", or None if there's anything else in it."""
+    out = set()
+    for part in names.split(","):
+        ends = part.split("-")
+        if not all(end in _DAYS for end in ends):
+            return None
+        a, b = _DAYS.index(ends[0]), _DAYS.index(ends[-1])
+        out |= {(a + n) % 7 for n in range((b - a) % 7 + 1)}
+    return out
+
+
+def _late_nights(text: str) -> str:
+    """In "Fr-Sa 11:00-01:00; Su 12:00-22:00", the strict meaning is that Sunday's rule
+    ends Saturday's night at midnight. Nobody means that: when every rule has its own
+    weekdays, join them with a comma, so that each keeps all of its hours."""
+    rules = [rule.strip() for rule in text.split(";") if rule.strip()]
+    seen: set[int] = set()
+    for rule in rules:
+        plain = _PLAIN_RULE.match(rule)
+        days = _days_of(plain[1]) if plain else None
+        if days is None or days & seen:
+            return text
+        seen |= days
+    return ", ".join(rules)
 
 
 class OpeningHours:
-    """The common part of OpenStreetMap's opening_hours format: weekdays, times,
-    "24/7" and "off". Anything more (months, holidays, sunset…) makes parse()
-    give up rather than guess; public-holiday rules are skipped."""
+    """OpenStreetMap's opening_hours, read by the opening-hours-py package. parse() gives
+    None for what it can't read (or if the package isn't installed): then Din says nothing
+    rather than guess."""
 
-    def __init__(self, week: list[list[tuple[int, int]]]):
-        self.week = week  # for Monday to Sunday: [(open minute, close minute)]; close may pass midnight
+    def __init__(self, hours):
+        self._hours = hours
+        self._said: dict[tuple[datetime, datetime], tuple[bool | None, str]] = {}
 
     @classmethod
     def parse(cls, text: str) -> OpeningHours | None:
         text = text.strip()
-        if text == "24/7":
-            return cls([[(0, 24 * 60)] for _day in range(7)])
-        week: list[list[tuple[int, int]]] = [[] for _day in range(7)]
-        for rule in re.split(r";|\|\|", text):
-            rule = rule.strip()
-            if not rule:
-                continue
-            if rule.startswith(("PH", "SH")):
-                continue  # public or school holidays: can't tell when those are
-            days, rest = cls._days(rule)
-            if days is None:
-                return None
-            rest = rest.strip().strip('"')
-            if rest in ("off", "closed"):
-                spans = []
-            else:
-                spans = []
-                for part in rest.split(","):
-                    m = _RANGE.match(part.strip())
-                    if not m:
-                        return None
-                    h1, m1, h2, m2 = (int(g) for g in m.groups())
-                    start, end = h1 * 60 + m1, h2 * 60 + m2
-                    if end <= start:
-                        end += 24 * 60  # past midnight
-                    spans.append((start, end))
-            for d in days:  # a later rule replaces an earlier one for its days
-                week[d] = list(spans)
-        return cls(week)
+        if not text or len(text) > MAX_HOURS_TEXT or _UNSURE.search(re.sub(r'"[^"]*"', "", text)):
+            return None
+        try:
+            from opening_hours import OpeningHours as Reader
 
-    @staticmethod
-    def _days(rule: str) -> tuple[list[int] | None, str]:
-        """The weekdays a rule is for (every day if it names none), and the rest."""
-        m = re.match(r"^((?:[A-Z][a-z](?:-[A-Z][a-z])?)(?:,(?:[A-Z][a-z](?:-[A-Z][a-z])?))*)\s+(.*)$", rule)
-        if not m:
-            return (list(range(7)), rule) if re.match(r"^[\d\s:,\-]+$|^(off|closed)$", rule) else (None, "")
-        days = []
-        for part in m.group(1).split(","):
-            ends = part.split("-")
-            if any(e not in DAYS for e in ends):
-                return None, ""
-            a = DAYS.index(ends[0])
-            b = DAYS.index(ends[-1])
-            days.extend((a + i) % 7 for i in range((b - a) % 7 + 1))
-        return days, m.group(2)
+            return cls(Reader(_late_nights(text)))
+        except Exception:  # not installed, or a text it can’t read
+            return None
 
-    def spans(self, d: date) -> list[tuple[datetime, datetime]]:
-        """When it's open on a day, counting hours that go on from the day before."""
-        out = []
-        for day, offset in ((d - timedelta(days=1), -1), (d, 0)):
-            base = datetime.combine(day, time())
-            for start, end in self.week[day.weekday()]:
-                s, e = base + timedelta(minutes=start), base + timedelta(minutes=end)
-                if offset == 0 or e > datetime.combine(d, time()):
-                    out.append((s, e))
-        return sorted(out)
+    def status(self, start: datetime, end: datetime) -> tuple[bool | None, str]:
+        """(fine, what to say) about going there from start to end. fine is None if even
+        the place doesn't say for sure ("by appointment"). Asked at every redraw, so
+        answers are remembered."""
+        if (start, end) not in self._said:
+            if len(self._said) > 500:
+                self._said.clear()
+            self._said[start, end] = self._work_out(start, end)
+        return self._said[start, end]
 
-    def _closing(self, e: datetime) -> datetime:
-        """When it really closes, if the next opening starts right as this one ends (24/7, say)."""
-        for _day in range(8):
-            follow = [
-                s2e
-                for s2e in self.spans(e.date()) + self.spans(e.date() + timedelta(days=1))
-                if s2e[0] == e and s2e[1] > e
-            ]
-            if not follow:
-                break
-            e = max(end for _s, end in follow)
-        return e
-
-    def status(self, start: datetime, end: datetime) -> tuple[bool, str]:
-        """(fine, what to say) about going there from start to end."""
-        for s, e in self.spans(start.date()):
-            if s <= start < e:
-                e = self._closing(e)
-                if e >= end:
-                    return True, _("Open until {time}").format(time=fmt_time(e))
-                return False, _("Closes at {time}, before the event ends").format(time=fmt_time(e))
-        later = [s for s, _e in self.spans(start.date()) if s > start]
-        if later:
+    def _work_out(self, start: datetime, end: datetime) -> tuple[bool | None, str]:
+        if self._hours.is_unknown(start):
+            return None, _("Opening hours vary")
+        change = self._hours.next_change(start)
+        if self._hours.is_open(start):
+            if change is None:
+                return True, _("Always open")
+            if change >= end:
+                return True, _("Open until {time}").format(time=fmt_time(change))
+            if self._hours.is_unknown(change):
+                return None, _("Opening hours vary")
+            return False, _("Closes at {time}, before the event ends").format(time=fmt_time(change))
+        if change is not None and change.date() == start.date() and self._hours.is_open(change):
             return False, _("Closed at {time}, opens at {opens}").format(
-                time=fmt_time(start), opens=fmt_time(min(later))
+                time=fmt_time(start), opens=fmt_time(change)
             )
         return False, _("Closed at {time}").format(time=fmt_time(start))
