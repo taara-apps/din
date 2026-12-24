@@ -117,17 +117,17 @@
   <main id="main">
     <header class="page-head">
       <div class="wrap narrow">
-        <span class="eyebrow">Version 1.0.0</span>
+        <span class="eyebrow">Version 2.0.0</span>
         <h1>Download Din</h1>
-        <p>For any Linux distribution with Flatpak. Din is free, and always will be.</p>
+        <p>For Fedora, Ubuntu, Debian and any other Linux. Din is free, and always will be.</p>
         <div class="actions left" hidden data-repo-only>
-          <a class="button primary" data-repo-link data-repo-path="/releases/latest" href="#"><svg class="icon" aria-hidden="true"><use href="#download"/></svg> Download the Flatpak</a>
+          <a class="button primary" href="#install"><svg class="icon" aria-hidden="true"><use href="#download"/></svg> Choose Your System</a>
           <a class="button" data-repo-link href="#"><svg class="icon" aria-hidden="true"><use href="#code"/></svg> Source Code</a>
         </div>
         <ul class="requirements">
-          <li><b>Linux with Flatpak</b><span>Included with most distributions that come with GNOME.</span></li>
-          <li><b>GNOME’s calendar service</b><span>Comes with GNOME; for online accounts, and to show Din’s calendars in GNOME Calendar.</span></li>
-          <li><b>About 2 MB</b><span>Plus GNOME’s runtime, which comes from Flathub by itself.</span></li>
+          <li><b>Linux</b><span>Made for GNOME; works on other desktops too.</span></li>
+          <li><b>GNOME’s calendar service</b><span>To show Din’s calendars in GNOME Calendar. Comes with GNOME, and with the RPM and deb.</span></li>
+          <li><b>5 to 15 MB</b><span>Plus the GNOME libraries it shares with other apps, which come by themselves.</span></li>
         </ul>
       </div>
     </header>
@@ -135,42 +135,49 @@
     <div class="wrap narrow dl-main">
       <section class="dl-section" id="install" aria-labelledby="install-title">
         <h2 id="install-title">Install</h2>
-        <p class="intro">It takes a minute. The first time, Flatpak also downloads GNOME’s runtime, which other GNOME apps share.</p>
-        <ol class="steps">
+        <p class="intro">Choose the file for your system. All of them are for 64-bit Intel and AMD computers.</p>
+        <ul class="steps files">
           <li>
             <div>
-              <h3>Download the file</h3>
-              <p>Get <a href="https://github.com/taara-apps/din/releases/download/v1.0.0/din-1.0.0.flatpak"><code>din-1.0.0.flatpak</code></a><span hidden data-repo-only> from the <a data-repo-link data-repo-path="/releases/latest" href="#">latest release</a></span>.</p>
+              <h3>Fedora 43 or later</h3>
+              <p>Get <a href="https://github.com/taara-apps/din/releases/download/v2.0.0/din-2.0.0-x86_64.rpm"><code>din-2.0.0-x86_64.rpm</code></a>, then run this in your Downloads folder:</p>
+              <pre><code>sudo dnf install ./din-2.0.0-x86_64.rpm</code></pre>
             </div>
           </li>
           <li>
             <div>
-              <h3>Install it</h3>
-              <p>Open the file with Software, or run this in a terminal from the folder you saved it to:</p>
-              <pre><code>flatpak install --user din-1.0.0.flatpak</code></pre>
-              <p>If Flatpak asks to add Flathub for the runtime, say yes.</p>
+              <h3>Ubuntu 26.04, Debian 13, or later</h3>
+              <p>Get <a href="https://github.com/taara-apps/din/releases/download/v2.0.0/din-2.0.0-x86_64.deb"><code>din-2.0.0-x86_64.deb</code></a>, then run this in your Downloads folder:</p>
+              <pre><code>sudo apt install ./din-2.0.0-x86_64.deb</code></pre>
             </div>
           </li>
           <li>
             <div>
-              <h3>Open Din</h3>
-              <p>Find Din among your apps, or run:</p>
-              <pre><code>flatpak run io.github.taara_apps.Din</code></pre>
-              <p>New here? The <a href="guide.html#getting-started">User Guide</a> shows you around.</p>
+              <h3>Any other Linux, or an older one</h3>
+              <p>Get <a href="https://github.com/taara-apps/din/releases/download/v2.0.0/din-2.0.0.flatpak"><code>din-2.0.0.flatpak</code></a>, then run this in your Downloads folder:</p>
+              <pre><code>flatpak install --user ./din-2.0.0.flatpak</code></pre>
             </div>
           </li>
-        </ol>
+        </ul>
+        <p>Then find Din among your apps. New here? The <a href="guide.html#getting-started">User Guide</a> shows you around. The <a href="https://github.com/taara-apps/din/releases/tag/v2.0.0">release page</a> has the checksums.</p>
+        <p>The first time, Flatpak also downloads GNOME’s runtime, which other GNOME apps share. If it asks to add Flathub for that, say yes.</p>
         <div class="callout">
           <svg class="icon" aria-hidden="true"><use href="#info"/></svg>
-          <p>No Flatpak yet? Flathub has <a href="https://flathub.org/setup">instructions for every distribution</a>.</p>
+          <p>Another system, and no Flatpak yet? Flathub has <a href="https://flathub.org/setup">instructions for every distribution</a>.</p>
         </div>
 
         <h3 id="update">Update</h3>
         <p>Download the new file and install it the same way. Your events and settings stay as they are.</p>
 
         <h3 id="uninstall">Uninstall</h3>
-        <pre><code>flatpak uninstall io.github.taara_apps.Din</code></pre>
-        <p>Your calendars and settings stay on the computer, in <code>~/.var/app/io.github.taara_apps.Din</code>, for when you install Din again. Adding <code>--delete-data</code> deletes them too, <b>with every event in the calendars Din keeps on this computer</b>: choose <b>Export Events…</b> in Din first. Events in online accounts stay in the account.</p>
+        <p>Remove Din in your software app, or run the line for your file:</p>
+        <pre><code>sudo dnf remove din
+sudo apt remove din
+flatpak uninstall io.github.taara_apps.Din</code></pre>
+        <p>Your calendars and settings stay on the computer for when you install Din again: in <code>~/.var/app/io.github.taara_apps.Din</code> for the Flatpak, and in <code>~/.local/share/din</code> for the RPM and deb. Deleting that folder, or adding <code>--delete-data</code> to the Flatpak’s line, deletes <b>every event in the calendars Din keeps on this computer</b>: choose <b>Export Events…</b> in Din first. Events in online accounts stay in the account.</p>
+
+        <h3 id="switch">Changing From One Kind to Another</h3>
+        <p>The Flatpak keeps its calendars apart from the RPM and deb. To take them with you, choose <b>Export Events…</b> in the one you have, and <b>Import From File…</b> in the new one, before you uninstall.</p>
       </section>
 
       <section class="dl-section" id="build" aria-labelledby="build-title">
@@ -180,7 +187,7 @@
         <p>You’ll need the Flatpak builder and the GNOME SDK, a one-time download of about 1 GB. The build script installs Din for you and makes a <code>.flatpak</code> file to share.</p>
         <pre><code><span hidden data-repo-only>git clone <span data-repo-url></span>.git din
 cd din
-</span>flatpak install --user flathub org.flatpak.Builder org.gnome.Sdk//50
+</span>flatpak install --user flathub org.flatpak.Builder org.gnome.Sdk//51
 tools/build-flatpak.sh</code></pre>
 
         <h3 id="run-from-source">From the source folder</h3>
@@ -209,7 +216,7 @@ meson install -C build</code></pre>
           </details>
           <details>
             <summary>My calendars don’t show up <svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></summary>
-            <div><p>The calendars on your computer are in Din’s folder (<code>~/.var/app/io.github.taara_apps.Din/data/din/calendars/</code>); the first time it starts, Din moves over the ones GNOME had. Add iCloud, Nextcloud and other servers in <b>Preferences → Accounts</b>, and Google or Microsoft 365 in GNOME’s <b>Settings → Online Accounts</b>. Then check that the calendars are shown in <b>Preferences → Calendars</b>.</p></div>
+            <div><p>The calendars on your computer are in Din’s folder (<code>~/.var/app/io.github.taara_apps.Din/data/din/calendars/</code> in the Flatpak, <code>~/.local/share/din/calendars/</code> otherwise); the first time it starts, Din moves over the ones GNOME had. Add iCloud, Nextcloud and other servers in <b>Preferences → Accounts</b>, and Google or Microsoft 365 in GNOME’s <b>Settings → Online Accounts</b>. Then check that the calendars are shown in <b>Preferences → Calendars</b>.</p></div>
           </details>
           <details>
             <summary>Reminders don’t come when Din is closed <svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></summary>
@@ -228,6 +235,26 @@ meson install -C build</code></pre>
 
       <section class="dl-section" id="release-notes" aria-labelledby="notes-title">
         <h2 id="notes-title">What’s New</h2>
+        <article class="release">
+          <header>
+            <h3>Din 2.0</h3>
+            <time datetime="2026-12-24">December 24, 2026</time>
+          </header>
+          <p>Din 2.0 has a new look, its own online accounts, and much more to help you plan.</p>
+          <ul>
+            <li><b>A new look,</b> in light and dark, with its own icons, and movement that shows where things went.</li>
+            <li><b>Online accounts in Din:</b> iCloud, Nextcloud and other calendar servers. They sync by themselves, and your changes wait when you’re offline.</li>
+            <li><b>Move many things at once:</b> drag several events together, copy with Alt, line them up, and drag a task onto the hours to set time aside.</li>
+            <li><b>Repeating events</b> can change from one day on, with This and Following.</li>
+            <li><b>Templates and countdowns</b> for events you add often, and for those you look forward to.</li>
+            <li><b>Hard to lose anything:</b> a backup every day, restored in two clicks, and Recently Deleted for 30 days.</li>
+            <li><b>More about your days:</b> tasks with steps and reminders, working hours, holidays of 250 countries, and Hijri, Hebrew or Chinese dates beside the usual ones.</li>
+            <li><b>Quick Add understands more,</b> and marks what it understood as you type.</li>
+            <li><b>On touchscreens,</b> tap an event to pick it up, and hold another to bring it along.</li>
+            <li><b>An RPM and a deb</b> beside the Flatpak, for Fedora, Ubuntu and Debian.</li>
+            <li><b>The Flatpak has its translations again.</b> French was missing from 1.0.0.</li>
+          </ul>
+        </article>
         <article class="release">
           <header>
             <h3>Din 1.0</h3>

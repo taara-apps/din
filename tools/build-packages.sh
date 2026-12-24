@@ -44,7 +44,7 @@ find /tree -type d -exec chmod 755 {} +; find /tree -type f ! -path "*/bin/*" -e
   sed "s|^/\(usr/share/locale/\([^/]*\)/.*\)|%lang(\2) /\1|" >/tmp/files
 rpmbuild -bb --quiet --define "din_version $VERSION${DATE:+^$DATE}" --define "din_tree /tree" --define "din_files /tmp/files" \
   --define "_rpmdir /tmp/rpm" build-aux/packages/din.spec 2>/tmp/log || { tail -30 /tmp/log; exit 1; }
-cp /tmp/rpm/*/*.rpm "/dist/din-$FULL.x86_64.rpm"
+cp /tmp/rpm/*/*.rpm "/dist/din-$FULL-x86_64.rpm"
 
 mkdir -p /tree/usr/share/doc/din /tree/DEBIAN
 mv /tree/usr/share/licenses/din/LICENSE /tree/usr/share/doc/din/copyright; rm -r /tree/usr/share/licenses
@@ -52,7 +52,7 @@ install -Dm755 build-aux/packages/din.rtupdate /tree/usr/share/python3/runtime.d
 install -m755 build-aux/packages/postinst build-aux/packages/prerm /tree/DEBIAN/
 sed "s/@VERSION@/$FULL/; s/@ARCH@/amd64/; s/@SIZE@/$(du -sk /tree/usr | cut -f1)/" build-aux/packages/control.in >/tree/DEBIAN/control
 ( cd /tree; find usr -type f -exec md5sum {} + >DEBIAN/md5sums )
-dpkg-deb --root-owner-group -Zxz --build /tree "/dist/din_${FULL}_amd64.deb" >/dev/null'
+dpkg-deb --root-owner-group -Zxz --build /tree "/dist/din-$FULL-x86_64.deb" >/dev/null'
 }
 
 flatpak_bundle() {

@@ -24,15 +24,15 @@ The film shows the next version of Din, with a new look. Version 1.0.0, the one 
 
 ## Install
 
-Din comes as a Flatpak, which works on any Linux distribution with GNOME. Download `din-1.0.0.flatpak` from the [latest release](https://github.com/taara-apps/din/releases/latest), or see [Din's website](https://taara-apps.github.io/din/download.html) for the steps:
+Download the file for your system from the [latest release](https://github.com/taara-apps/din/releases/latest), or see [Din's website](https://taara-apps.github.io/din/download.html) for more help:
 
-```sh
-flatpak install din-1.0.0.flatpak            # the GNOME runtime comes from Flathub by itself
-flatpak run io.github.taara_apps.Din         # or open Din from your apps
-flatpak uninstall io.github.taara_apps.Din   # to remove it
-```
+| You have | Get | Then, in your Downloads folder |
+| --- | --- | --- |
+| Fedora 43 or later | `din-2.0.0-x86_64.rpm` | `sudo dnf install ./din-2.0.0-x86_64.rpm` |
+| Ubuntu 26.04, Debian 13, or later | `din-2.0.0-x86_64.deb` | `sudo apt install ./din-2.0.0-x86_64.deb` |
+| Any other Linux, or an older one | `din-2.0.0.flatpak` | `flatpak install --user ./din-2.0.0.flatpak` |
 
-To build the Flatpak yourself, install the builder and the GNOME SDK once, then run the build script. It installs Din for you and makes `din-1.0.0.flatpak` to share:
+To build the Flatpak yourself, install the builder and the GNOME SDK once, then run the build script. It installs Din for you and makes `din-2.0.0.flatpak` to share:
 
 ```sh
 flatpak install --user flathub org.flatpak.Builder org.gnome.Sdk//51
