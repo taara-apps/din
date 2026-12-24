@@ -2,9 +2,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 """Calendars on a server: against a real CalDAV server (Radicale, on this computer only)
-that can be told to fail. Whatever happens, no event may be lost or doubled."""
+that can be told to fail. Whatever happens, no event may be lost or doubled.
+
+Radicale is only needed here: uv run --with radicale pytest tests/test_sync.py"""
 
 import base64
+import random
+import ssl
+import subprocess
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -769,3 +774,56 @@ def test_the_password_is_not_in_the_files(world, din):
         if path.is_file():
             data = path.read_bytes()
             assert secret not in data and base64.b64encode(f"{USER}:{PASSWORD}".encode()) not in data
+
+
+def test_a_false_certificate_gets_no_password(tmp_path):
+    """Someone in between, with a certificate nobody vouches for."""
+    key, cert = tmp_path / "key.pem", tmp_path / "cert.pem"
+    made = subprocess.run(
+        ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=localhost"]
+        + ["-addext", "subjectAltName=DNS:localhost", "-keyout", str(key), "-out", str(cert)],
+        capture_output=True,
+    )
+    if made.returncode:
+        pytest.skip("openssl isn't here")
+    heard = []
+
+    def answer(environ, start):
+        heard.append(environ.get("HTTP_AUTHORIZATION"))
+        start("401 No", [("WWW-Authenticate", 'Basic realm="x"')])
+        return [b""]
+
+    httpd = make_server("127.0.0.1", 0, answer, Threaded, Quiet)
+    httpd.handle_error = lambda *_args: None
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(cert, key)
+    httpd.socket = context.wrap_socket(httpd.socket, server_side=True)
+    threading.Thread(target=httpd.serve_forever, args=(0.02,), daemon=True).start()
+    try:
+        with pytest.raises(DavError) as e:
+            Server(f"https://localhost:{httpd.server_port}/", USER, PASSWORD, "Din").find()
+        assert e.value.kind == caldav.CERTIFICATE and heard == []
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+
+
+def test_scrambled_lists():
+    """Whatever is in it: a list, or a DavError."""
+    whole = (
+        b'<?xml version="1.0"?><multistatus xmlns="DAV:"><response><href>/a/b.ics</href><propstat>'
+        b"<prop><getetag>&quot;1&quot;</getetag></prop><status>HTTP/1.1 200 OK</status></propstat>"
+        b"</response></multistatus>"
+    )
+    chance = random.Random(1)
+    for _n in range(4000):
+        body = bytearray(whole)
+        for _m in range(chance.randint(1, 6)):
+            at = chance.randrange(len(body))
+            body[at : at + chance.randint(0, 9)] = bytes(
+                chance.randrange(256) for _ in range(chance.randint(0, 4))
+            )
+        try:
+            caldav.read_multistatus(bytes(body))
+        except DavError:
+            pass
