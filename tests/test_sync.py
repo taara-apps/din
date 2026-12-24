@@ -11,6 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from socketserver import ThreadingMixIn
 from wsgiref.simple_server import WSGIRequestHandler, WSGIServer, make_server
+from zoneinfo import ZoneInfo
 
 import gi
 import pytest
@@ -57,6 +58,8 @@ class World:
                     "type": "htpasswd",
                     "htpasswd_filename": str(folder / "users"),
                     "htpasswd_encryption": "plain",
+                    "failed_auth_delay_min": "0",
+                    "failed_auth_delay_max": "0",
                 },
                 "storage": {"filesystem_folder": str(folder / "server")},
                 "logging": {"level": "critical"},
@@ -70,11 +73,11 @@ class World:
         self.after = None  # (method, status, body) -> body
         self.httpd = make_server("127.0.0.1", 0, self.answer, Threaded, Quiet)
         self.address = f"http://127.0.0.1:{self.httpd.server_port}/"
-        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+        threading.Thread(target=self.httpd.serve_forever, args=(0.02,), daemon=True).start()
         self.other = Server(self.address, USER, PASSWORD, "Other")  # another device
         for name, comps in (("work", ["VEVENT"]), ("todo", ["VTODO"])):
             body = MKCOL.format(name=name.title(), comps="".join(f'<C:comp name="{c}"/>' for c in comps))
-            assert self.other._send("MKCOL", self.url(name), body, {}).status == 201
+            assert self.other._write("MKCOL", self.url(name), body, {}).status == 201
         self.log.clear()
 
     def url(self, name="work"):
@@ -90,6 +93,7 @@ class World:
                 return [body]
         if not self.after:
             return self.app(environ, start)
+        environ.pop("HTTP_ACCEPT_ENCODING", None)  # the hook reads the answer
         got = []
         body = b"".join(self.app(environ, lambda status, headers, *_a: got.extend((status, headers))))
         body = self.after(method, got[0], body)
@@ -106,10 +110,12 @@ class World:
     # What another device does.
 
     def put(self, uid, text, name="work"):
-        assert self.other._send("PUT", self.url(name) + f"{uid}.ics", text, {}).status in (201, 204)
+        assert self.other._write(
+            "PUT", self.url(name) + f"{uid}.ics", text, {"Content-Type": "text/calendar"}
+        ).status in (201, 204)
 
     def drop(self, uid):
-        assert self.other._send("DELETE", self.url() + f"{uid}.ics", None, {}).status in (200, 204)
+        assert self.other._write("DELETE", self.url() + f"{uid}.ics", "", {}).status in (200, 204)
 
     def stored(self, name="work"):
         kind = "tasks" if name == "todo" else "events"
@@ -365,6 +371,7 @@ def test_nothing_changed_sends_nothing(world, din):
         world.put(f"e{n}", ics(f"e{n}", f"Event {n}"))
     mine = din.add("Mine", freq=Freq.WEEKLY)
     din.sync()
+    din.sync()  # after sending something, the list is read once more
     world.log.clear()
     din.sync()
     assert world.log == [("PROPFIND", f"/{USER}/work/")]
@@ -426,7 +433,8 @@ def test_a_known_time_zone_is_sent_along(world, din):
     [(_h, _e, text)] = world.other.texts(
         world.url(), [h for h, _e in world.other.etags(world.url(), "events").values()]
     )
-    assert "TZID:Europe/Berlin" in text and "DTSTART;TZID=Europe/Berlin:20261224T090000" in text
+    start = datetime(2026, 12, 24, 9).astimezone(ZoneInfo("Europe/Berlin"))
+    assert "TZID:Europe/Berlin" in text and f"DTSTART;TZID=Europe/Berlin:{start:%Y%m%dT%H%M%S}" in text
 
 
 def test_one_occurrence(world, din):

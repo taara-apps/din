@@ -1,18 +1,20 @@
 # SPDX-FileCopyrightText: 2026 Nave Kuhar
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Talking to a CalDAV server (RFC 4791): finding an account's calendars, and reading and
-writing the events and tasks in one. Everything here waits for the network, so it's only
-used on the sync thread (accounts.py), with a Server of its own per sync.
+"""Talking to a CalDAV server (RFC 4791) with the caldav package: finding an account's
+calendars, and reading and writing the events and tasks in one. Everything here waits for
+the network, so it's only used on the sync thread, with a Server of its own per sync.
 
 The password goes only to the server the person typed (or another of the same site: iCloud
 moves accounts to p42-caldav.icloud.com), and only over https."""
 
 from __future__ import annotations
 
+import os
 import re
-import xml.etree.ElementTree as ET
+import ssl
 from collections.abc import Collection, Iterable
+from contextlib import contextmanager
 from dataclasses import dataclass
 from urllib.parse import quote, unquote, urljoin, urlsplit, urlunsplit
 from xml.sax.saxutils import escape
@@ -20,11 +22,13 @@ from xml.sax.saxutils import escape
 import gi
 
 gi.require_version("Soup", "3.0")
+import caldav as dav
+import requests
+from caldav.lib import error as dav_error
 from gi.repository import Gio, GLib, Soup
+from lxml import etree
 
 TIMEOUT_S = 30
-MAX_ANSWER = 64_000_000  # bytes
-CHUNK = 65536
 MAX_REDIRECTS = 5
 AT_ONCE = 50  # events asked for in one request
 
@@ -60,7 +64,6 @@ class DavError(Exception):
 class Answer:
     status: int
     etag: str | None
-    body: bytes
     url: str
 
 
@@ -140,7 +143,7 @@ def key(href: str) -> str:
 class Entry:
     href: str
     status: int  # of the whole entry: 200 unless the server says otherwise
-    props: dict[str, ET.Element]  # only those it gave
+    props: dict[str, etree._Element]  # only those it gave
 
 
 def _status(text: str | None) -> int:
@@ -154,8 +157,11 @@ def read_multistatus(body: bytes) -> list[Entry]:
     if b"<!DOCTYPE" in body or b"<!ENTITY" in body:
         raise DavError(SERVER, "The answer has a document type")
     try:
-        root = ET.fromstring(body)
-    except (ET.ParseError, ValueError, LookupError, RecursionError) as e:
+        parser = etree.XMLParser(
+            resolve_entities=False, no_network=True, load_dtd=False, remove_comments=True, remove_pis=True
+        )
+        root = etree.fromstring(body, parser)
+    except (etree.LxmlError, ValueError, LookupError) as e:
         raise DavError(SERVER, f"The answer isn't readable: {e}") from e
     if root.tag != f"{D}multistatus":
         raise DavError(SERVER, f"Not a list: {root.tag[:60]}")
@@ -210,6 +216,43 @@ def _calendar(entry: Entry, url: str) -> Remote | None:
 # -- the server -------------------------------------------------------------------
 
 
+def _trusted_certificates() -> str | bool:
+    """The system's, so that a certificate the person trusts for their own server works."""
+    paths = ssl.get_default_verify_paths()
+    for path in (paths.cafile, "/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt"):
+        if path and os.path.isfile(path):
+            return path
+    return True
+
+
+class Client(dav.DAVClient):
+    """The caldav package's client, which knows many servers' ways. Every request it makes
+    goes through here, so the password is never sent where it doesn't belong."""
+
+    def __init__(self, home: str, stop: Gio.Cancellable | None, **options):
+        self._home, self._stop = home, stop
+        super().__init__(home, enable_rfc6764=False, rate_limit_handle=False, **options)
+
+    def request(self, url, method="GET", body="", headers=None, *rest):
+        for _n in range(MAX_REDIRECTS):
+            if self._stop is not None and self._stop.is_cancelled():
+                raise DavError(STOPPED)
+            url = urljoin(self._home, str(url))
+            if not may_send(self._home, url):
+                raise DavError(INSECURE, f"{self._home} leads to {url}")
+            answer = super().request(url, method, body, headers, *rest)
+            if self._stop is not None and self._stop.is_cancelled():
+                raise DavError(STOPPED)
+            # The package follows redirects on the same server; a site can also have
+            # its calendars on another one (example.org -> cloud.example.org).
+            to = answer.headers.get("Location")
+            if answer.status not in (301, 302, 307, 308) or not to:
+                answer.at = str(getattr(answer, "redirected_to", None) or url)
+                return answer
+            url = urljoin(url, to)
+        raise DavError(SERVER, "Too many redirects")
+
+
 class Server:
     """One account's server, for one thread."""
 
@@ -217,81 +260,47 @@ class Server:
         self, address: str, user: str, password: str, agent: str, stop: Gio.Cancellable | None = None
     ):
         self.address = address
-        self._user, self._password = user, password
-        self._stop = stop
-        self._session = Soup.Session(user_agent=agent, timeout=TIMEOUT_S, idle_timeout=TIMEOUT_S)
+        self._client = Client(
+            address,
+            stop,
+            username=user,
+            password=password,
+            timeout=TIMEOUT_S,
+            ssl_verify_cert=_trusted_certificates(),
+            headers={"User-Agent": agent},
+        )
 
-    # Requests.
+    def close(self) -> None:
+        self._client.close()
 
-    def _authenticate(self, message: Soup.Message, auth: Soup.Auth, retrying: bool) -> bool:
-        if retrying or auth.is_for_proxy() or not may_send(self.address, message.get_uri().to_string()):
-            return False
-        auth.authenticate(self._user, self._password)
-        return True
-
-    def _send(self, method: str, url: str, body: str | None, headers: dict[str, str]) -> Answer:
-        """One request. Redirects are followed here, so that the password can't be sent
-        somewhere else."""
-        for _n in range(MAX_REDIRECTS):
-            if not may_send(self.address, url):
-                raise DavError(INSECURE, f"{self.address} leads to {url}")
-            message = Soup.Message.new(method, url)
-            if message is None:
-                raise DavError(ADDRESS, url)
-            message.add_flags(Soup.MessageFlags.NO_REDIRECT)
-            message.connect("authenticate", self._authenticate)
-            for name, value in headers.items():
-                message.get_request_headers().replace(name, value)
-            if body is not None:
-                kind = "text/calendar; charset=utf-8" if method == "PUT" else "application/xml; charset=utf-8"
-                data = GLib.Bytes.new(body.encode())
-                message.set_request_body_from_bytes(kind, data)
-                # Sent again after "sign in first": the body has to be given again too.
-                message.connect("restarted", lambda m, k=kind, d=data: m.set_request_body_from_bytes(k, d))
-            try:
-                stream = self._session.send(message, self._stop)
-                data = self._read(stream)
-            except GLib.Error as e:
-                raise self._failure(e) from e
-            status = int(message.get_status())
-            answer = message.get_response_headers()
-            if status in (301, 302, 307, 308) and (to := answer.get_one("Location")):
-                url = urljoin(url, to)
-                continue
-            if status == 401:
-                raise DavError(PASSWORD, url)
-            return Answer(status, answer.get_one("ETag"), data, url)
-        raise DavError(SERVER, "Too many redirects")
-
-    def _read(self, stream: Gio.InputStream) -> bytes:
-        chunks, size = [], 0
+    @contextmanager
+    def _plainly(self):
+        """The package's many errors, as one kind."""
         try:
-            while data := stream.read_bytes(CHUNK, self._stop).get_data():
-                size += len(data)
-                if size > MAX_ANSWER:
-                    raise DavError(SERVER, "The answer is too big")
-                chunks.append(data)
-        finally:
-            stream.close(None)
-        return b"".join(chunks)
+            yield
+        except dav_error.AuthorizationError as e:
+            raise DavError(PASSWORD if e.status in (401, None) else SERVER, str(e)) from e
+        except dav_error.NotFoundError as e:
+            raise DavError(ADDRESS, str(e)) from e
+        except requests.exceptions.SSLError as e:
+            raise DavError(CERTIFICATE, str(e)) from e
+        except requests.exceptions.RequestException as e:
+            raise DavError(OFFLINE, str(e)) from e
+        except (dav_error.DAVError, etree.LxmlError, AssertionError, ValueError) as e:
+            raise DavError(SERVER, f"{type(e).__name__}: {e}") from e
 
-    @staticmethod
-    def _failure(e: GLib.Error) -> DavError:
-        if e.matches(Gio.io_error_quark(), Gio.IOErrorEnum.CANCELLED):
-            return DavError(STOPPED)
-        if e.domain == GLib.quark_to_string(Gio.tls_error_quark()):
-            return DavError(CERTIFICATE, e.message)
-        return DavError(OFFLINE, e.message)
-
-    def _list(self, method: str, url: str, body: str, depth: int) -> tuple[list[Entry], str]:
+    def _list(self, method: str, url: str, body: str, depth: int | None) -> tuple[list[Entry], str]:
         """A request answered by a list, and the address it was at in the end."""
-        body = f'<?xml version="1.0" encoding="utf-8"?>\n{body}'
-        answer = self._send(method, url, body, {"Depth": str(depth)})
+        headers = {} if depth is None else {"Depth": str(depth)}
+        with self._plainly():
+            answer = self._client.request(
+                url, method, f'<?xml version="1.0" encoding="utf-8"?>\n{body}', headers
+            )
         if answer.status in (404, 405, 410, 501):
             raise DavError(ADDRESS, f"{url} answered {answer.status}")
         if answer.status != 207:
             raise DavError(SERVER, f"{url} answered {answer.status}")
-        return read_multistatus(answer.body), answer.url
+        return read_multistatus(answer.raw.encode()), answer.at
 
     def _props(self, url: str, depth: int, *names: str) -> tuple[list[Entry], str]:
         wanted = "".join(f"<{name}/>" for name in names)
@@ -308,42 +317,27 @@ class Server:
         starts = [self.address, f"{base}/remote.php/dav/", f"{root}.well-known/caldav", root]
         for start in dict.fromkeys(starts):
             try:
-                entries, at = self._props(
-                    start, 0, "D:current-user-principal", "D:resourcetype", "C:calendar-home-set"
-                )
-            except DavError as e:
-                if e.kind in (ADDRESS, SERVER):  # an ordinary web page answers anything
-                    continue
+                [entry, *_more], at = self._props(start, 0, "D:current-user-principal", "D:resourcetype")
+            except (DavError, ValueError) as e:
+                if isinstance(e, ValueError) or e.kind in (ADDRESS, SERVER):
+                    continue  # an ordinary web page answers anything
                 raise
-            for entry in entries[:1]:
-                principal = _href(entry, f"{D}current-user-principal")
-                homes = [_href(entry, f"{C}calendar-home-set")]
-                email = ""
-                if principal:
-                    homes, email = self._principal(urljoin(at, principal))
-                calendars = [c for home in homes if home for c in self._calendars(urljoin(at, home))]
-                if not calendars and (principal is None or _calendar(entry, at)):
-                    calendars = self._calendars(at)  # the address of the calendars themselves
-                if calendars or any(homes):
-                    unique = {key(c.url): c for c in calendars}
-                    return Found(list(unique.values()), email)
+            principal = _href(entry, f"{D}current-user-principal")
+            if principal is None:
+                if calendars := self._calendars(at):  # the address of the calendars themselves
+                    return Found(calendars, "")
+                continue
+            with self._plainly():
+                person = dav.Principal(self._client, urljoin(at, principal))
+                homes = [str(person.calendar_home_set.url)]
+                try:
+                    addresses = person.calendar_user_address_set()
+                except (dav_error.DAVError, AssertionError, ValueError):
+                    addresses = []  # no invitations there
+            mails = [a.strip()[7:] for a in addresses if a and a.strip().lower().startswith("mailto:")]
+            calendars = {key(c.url): c for home in homes for c in self._calendars(urljoin(at, home))}
+            return Found(list(calendars.values()), mails[0] if mails else "")
         raise DavError(ADDRESS, self.address)
-
-    def _principal(self, url: str) -> tuple[list[str], str]:
-        entries, at = self._props(url, 0, "C:calendar-home-set", "C:calendar-user-address-set")
-        homes, email = [], ""
-        for entry in entries[:1]:
-            if (home := entry.props.get(f"{C}calendar-home-set")) is not None:
-                homes = [urljoin(at, h.text.strip()) for h in home.findall(f"{D}href") if h.text]
-            if (known := entry.props.get(f"{C}calendar-user-address-set")) is not None:
-                hrefs = [
-                    h
-                    for h in known.findall(f"{D}href")
-                    if (h.text or "").strip().lower().startswith("mailto:")
-                ]
-                hrefs.sort(key=lambda h: h.get("preferred") != "1")
-                email = hrefs[0].text.strip()[len("mailto:") :] if hrefs else ""
-        return homes, email
 
     def _calendars(self, url: str) -> list[Remote]:
         entries, at = self._props(
@@ -398,7 +392,7 @@ class Server:
                 f"<C:calendar-multiget {SPACES}><D:prop><D:getetag/><C:calendar-data/></D:prop>"
                 f"{wanted}</C:calendar-multiget>"
             )
-            entries, at = self._list("REPORT", url, query, 1)
+            entries, at = self._list("REPORT", url, query, None)
             for entry in entries:
                 text, etag = _text(entry, f"{C}calendar-data"), _text(entry, f"{D}getetag")
                 if entry.status == 200 and text and etag and key(entry.href) in asked:
@@ -407,7 +401,17 @@ class Server:
     def put(self, href: str, text: str, etag: str | None) -> Answer:
         """Store an event: a new one (etag None), or in place of the version etag."""
         only = {"If-Match": etag} if etag else {"If-None-Match": "*"}
-        return self._send("PUT", href, text, only)
+        return self._write("PUT", href, text, {"Content-Type": "text/calendar; charset=utf-8", **only})
 
     def delete(self, href: str, etag: str) -> Answer:
-        return self._send("DELETE", href, None, {"If-Match": etag})
+        return self._write("DELETE", href, "", {"If-Match": etag})
+
+    def _write(self, method: str, href: str, text: str, headers: dict[str, str]) -> Answer:
+        with self._plainly():
+            try:
+                answer = self._client.request(href, method, text, headers)
+            except dav_error.AuthorizationError as e:
+                if e.status == 403:  # this event isn't allowed, but the password is right
+                    return Answer(403, None, href)
+                raise
+        return Answer(answer.status, answer.headers.get("ETag"), answer.at)

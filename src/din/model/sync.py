@@ -368,7 +368,7 @@ class Sync:
 
     def _same(self, change: Change) -> bool:
         def same() -> bool:
-            comps, _zones = parse_object(change.text, self.mirror.kind)
+            comps, _zones = change.comps(self.mirror.kind)
             stored = self.mirror.client.get_objects_for_uid_sync(change.uid)[1]
             return _meaning(comps) == _meaning(stored)
 
