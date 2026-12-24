@@ -30,7 +30,7 @@ Requires:       libsecret
 Requires:       dconf
 Requires:       adwaita-icon-theme
 Requires:       hicolor-icon-theme
-Requires(post): python3
+Requires(posttrans): python3
 Requires(preun): findutils
 Recommends:     xdg-desktop-portal-gnome
 Recommends:     gnome-keyring
@@ -47,7 +47,8 @@ cp -a %{din_tree}/. %{buildroot}/
 # Python starts faster from compiled files; made here, for the Python that is installed.
 %global compile find /usr/share/din /usr/lib/din -name __pycache__ -type d -prune -exec rm -rf {} + ; python3 -m compileall -q /usr/share/din /usr/lib/din >/dev/null 2>&1 || :
 
-%post
+# After the older version's files are gone, so nothing of them stays compiled.
+%posttrans
 %{compile}
 
 %triggerin -- python3
