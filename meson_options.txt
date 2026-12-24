@@ -7,3 +7,8 @@ option('profile',
   value: 'default',
   description: 'development builds use the app ID io.github.taara_apps.Din.Devel and their own data',
 )
+option('vendordir',
+  type: 'string',
+  value: '',
+  description: 'a folder with the Python packages Din needs, for packages that bring their own',
+)
