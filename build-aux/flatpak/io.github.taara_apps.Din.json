@@ -159,22 +159,6 @@
           ],
           "url": "https://files.pythonhosted.org/packages/5c/cd/61039986f421934b39b24599b8c108759f65cd784e46077e058028f6aebe/opening_hours_py-2.1.6-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
           "sha256": "be80b0eca6e0ef36eaeb026ee2a108c1cfd500f8276778e24ce8f385337b0c26"
-        },
-        {
-          "type": "file",
-          "only-arches": [
-            "aarch64"
-          ],
-          "url": "https://files.pythonhosted.org/packages/86/f8/74a3bb3895ef3d92cb18edc96e43347800afd75e19a94dbd41f2514c82d8/opening_hours_py-2.1.6-cp314-cp314t-manylinux2014_aarch64.manylinux_2_17_aarch64.whl",
-          "sha256": "b0c9586625503c9c02b8bfaa340aaa5c7fcee608256cb3c8d5de0e3d97289ae6"
-        },
-        {
-          "type": "file",
-          "only-arches": [
-            "x86_64"
-          ],
-          "url": "https://files.pythonhosted.org/packages/dc/1f/8bd6316f8ab98d83a105db44d51228125cc1f0a209b5ffc958b16558f3f8/opening_hours_py-2.1.6-cp314-cp314t-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
-          "sha256": "86e30a019334c4b7507bec394b887dd290c96add67fd800c186aa55771f2ca35"
         }
       ]
     },
