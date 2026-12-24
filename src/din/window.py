@@ -275,6 +275,7 @@ class Window(Adw.ApplicationWindow):
         self.backend = backend
         self.config = config
         self.theme = Theme(self.style_probes)
+        self.touched = False  # the views were last pressed with a finger
         self.selection_bar = SelectionBar()  # over the views, while several events are selected
         self.hour_zoom = config["hour-zoom"]  # day and week views; saved a moment after changing
         weather.set_unit(config["temperature-unit"])
@@ -1127,6 +1128,7 @@ class Window(Adw.ApplicationWindow):
         if tiny and self._opening:
             self.stack.set_visible_child_name("agenda")  # the best view on a very narrow window
         if narrow != self.narrow:
+            (self.toasts.add_css_class if narrow else self.toasts.remove_css_class)("above-tabs")
             self.narrow = narrow  # month dots with the day's events underneath; 3-day week
             self._update_view_titles()
             self.update_selection_bar()
@@ -1526,10 +1528,11 @@ class Window(Adw.ApplicationWindow):
         self._update_actions()
 
     def update_selection_bar(self) -> None:
-        """While several events are selected, but out of the way while they're dragged."""
+        """While several events are selected (or one, picked up with a finger), but out of
+        the way while they're dragged."""
         view = self.view()
         dragging = hasattr(view, "dragging") and view.dragging
-        self.selection_bar.update(0 if dragging else len(self.selection), self.narrow)
+        self.selection_bar.update(0 if dragging else len(self.selection), self.narrow, self.touched)
         shown = self.selection_bar.get_visible()
         (self.toasts.add_css_class if shown else self.toasts.remove_css_class)("above-selection")
 

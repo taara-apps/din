@@ -39,6 +39,7 @@ ARROWS = {
     Gdk.KEY_KP_Up: "up",
     Gdk.KEY_KP_Down: "down",
 }
+TOUCH_REACH = 16  # px around a round handle that a finger still takes hold of
 NUDGE_WAIT_MS = 600  # after the last arrow key, events moved with them are saved
 
 if TYPE_CHECKING:
@@ -53,6 +54,8 @@ class Canvas(Gtk.Overlay):
     (or Ctrl, once it has begun) copies, Shift keeps the day or the time, Alt at an
     edge moves both ends, and Escape stops it. Ctrl+drag, or Shift+drag from an empty
     place, selects what's in a box.
+    With a finger, a tap picks an event up and another tap opens it; holding one adds it
+    to those picked up. A finger drags only what's picked up: anywhere else it scrolls.
     What's drawn is invisible to screen readers, so views also describe it with
     set_accessible_items(): an invisible, non-interactive layer of widgets on
     top that screen readers can read (days as lists, events as list items).
@@ -86,6 +89,8 @@ class Canvas(Gtk.Overlay):
         self._box_from: list[Occurrence] | None = None  # and what was selected before it
         self._later: str | None = None  # a click that only selects if it isn't a drag
         self._nudge = 0  # the timer that saves what the arrow keys moved
+        self._touch = False  # the last press was a finger's
+        self._long = False  # it was held: letting go isn't a tap
 
         click = Gtk.GestureClick(button=0)
         click.connect("pressed", self._on_pressed)
@@ -99,6 +104,7 @@ class Canvas(Gtk.Overlay):
         drag.connect("drag-update", self._on_drag_update)
         drag.connect("drag-end", self._on_drag_end)
         self.add_controller(drag)
+        drag.group(click)  # taking a finger's drag from the scrolling keeps its taps
 
         # Tasks: from here, from the sidebar, or onto another day.
         self.add_controller(drag_source(self._task_at))
@@ -110,8 +116,9 @@ class Canvas(Gtk.Overlay):
         self.add_controller(tasks)
 
         long_press = Gtk.GestureLongPress(touch_only=True)
-        long_press.connect("pressed", lambda _g, x, y: self._context(x, y))
+        long_press.connect("pressed", self._on_long_press)
         self.add_controller(long_press)
+        long_press.group(click)
 
         motion = Gtk.EventControllerMotion()
         motion.connect("motion", lambda _c, x, y: self.on_hover(x, y))
@@ -194,7 +201,11 @@ class Canvas(Gtk.Overlay):
         extend = bool(gesture.get_current_event_state() & (CONTROL | SHIFT))
         self.press_mode = "extend" if extend else "replace"
         self._plain_click = n_press == 1 and not extend and gesture.get_current_button() == Gdk.BUTTON_PRIMARY
-        self._dragged, self._later = False, None
+        self._dragged, self._later, self._long = False, None, False
+        self._touch = gesture.get_current_sequence() is not None
+        self.host.touched = self._touch
+        if self._touch:
+            return  # it may be about to scroll: decided on release
         if gesture.get_current_button() == Gdk.BUTTON_SECONDARY:
             self._context(x, y)
         elif n_press == 2:
@@ -208,6 +219,10 @@ class Canvas(Gtk.Overlay):
                 self.on_press(x, y)
 
     def _on_released(self, _gesture, n_press, x, y):
+        if self._touch:
+            if not self._dragged and not self._long:
+                self._on_tap(n_press, x, y)
+            return
         later, self._later = self._later, None
         if later and not self._dragged:
             self.press_mode = later
@@ -215,6 +230,47 @@ class Canvas(Gtk.Overlay):
         if self._plain_click and n_press == 1 and not self._dragged:
             self.on_click(x, y)
         self._plain_click = False
+
+    def _on_tap(self, n_press: int, x: float, y: float) -> None:
+        """A finger: picks an event up, then opens it. Elsewhere, like a click."""
+        self.press_mode = "replace"
+        occ = self.occurrence_at(x, y)
+        if occ is None and n_press == 2:
+            self.on_double(x, y)
+        elif occ and not isinstance(occ, TaskMark):
+            if [o.key for o in self.host.selection] == [occ.key]:
+                self.on_click(x, y)
+            else:
+                self.on_press(x, y)
+        else:
+            self.on_press(x, y)
+            self.on_click(x, y)
+
+    def _on_long_press(self, gesture, x: float, y: float) -> None:
+        """Holding an event adds it to those picked up, or takes it out again; it can be
+        dragged right away. Holding an empty place opens the menu."""
+        if self._dragged:
+            return
+        self._long = True
+        occ = self.occurrence_at(x, y)
+        if occ is None or isinstance(occ, TaskMark):
+            self._stopped = True
+            self._context(x, y)
+            return
+        picked = any(o.key == occ.key for o in self.host.selection)
+        if not picked or len(self.host.selection) > 1:
+            self.press_mode = "extend"
+            self.on_press(x, y)
+        self._move = None
+        self._stopped = picked
+        if not picked:
+            gesture.set_state(Gtk.EventSequenceState.CLAIMED)
+            self.on_drag_begin(*self._origin)
+
+    def picked_at(self, x: float, y: float) -> bool:
+        """Would a finger here take hold of a picked-up event?"""
+        occ = self.occurrence_at(x, y)
+        return occ is not None and any(o.key == occ.key for o in self.host.selection)
 
     def _context(self, x, y):
         self.press_mode = "context"
@@ -227,6 +283,14 @@ class Canvas(Gtk.Overlay):
         self._origin = (x, y)
         self._stopped = False
         self._read_modifiers(gesture)
+        self._touch = gesture is not None and gesture.get_current_sequence() is not None
+        if self._touch:
+            if self.picked_at(x, y):
+                gesture.set_state(Gtk.EventSequenceState.CLAIMED)  # not a scroll
+                self.on_drag_begin(x, y)
+            else:
+                self._stopped = True
+            return
         occ = self.occurrence_at(x, y)
         if self._held & CONTROL or (self._held & SHIFT and (occ is None or isinstance(occ, TaskMark))):
             self._box_from = list(self.host.selection)
@@ -238,10 +302,10 @@ class Canvas(Gtk.Overlay):
         self._drag_to(dx, dy)
 
     def _drag_to(self, dx, dy):
-        if self._stopped:
-            return
         if abs(dx) + abs(dy) >= DRAG_THRESHOLD:
             self._dragged = True  # a drag, not a click: no popover
+        if self._stopped:
+            return
         self._drag_offset = (dx, dy)
         if self._dragged and self.host.selection_bar.get_visible():
             self.host.update_selection_bar()  # out of the way

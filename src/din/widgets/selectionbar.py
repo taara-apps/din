@@ -57,10 +57,11 @@ class SelectionBar(Gtk.Box):
         self.append(self._line)
         self.append(_button(*CLEAR))
 
-    def update(self, count: int, narrow: bool) -> None:
-        """narrow: a phone, where there's no Ctrl+Z, and no room to line events up."""
-        self.set_visible(count > 1)
-        self._align.set_visible(not narrow)
+    def update(self, count: int, narrow: bool, touched: bool = False) -> None:
+        """narrow: a phone, where there's no Ctrl+Z, and no room to line events up.
+        touched: picked up with a finger, which has no other way to these: one is enough."""
+        self.set_visible(count > (0 if touched else 1))
+        self._align.set_visible(not narrow and count > 1)
         self._line.set_visible(not narrow)
         self._undo.set_visible(narrow)
         self._count.set_label(
