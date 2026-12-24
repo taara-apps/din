@@ -13,6 +13,7 @@ from gi.repository import Gdk, GLib, Gtk
 from ..layout import DRAG_THRESHOLD, DragState
 from ..model.models import Occurrence, TaskMark
 from .draw import Palette, fill_rect, on_task_box, stroke_rect
+from .motion import Motion
 from .taskdrag import Dragged, drag_source, show_icon
 
 CONTROL, SHIFT, ALT = (
@@ -63,6 +64,7 @@ class Canvas(Gtk.Overlay):
         self.area = Gtk.DrawingArea(hexpand=True, vexpand=True, can_target=False)
         self.area.set_draw_func(lambda _a, cr, w, h: self.draw(cr, w, h))
         self.set_child(self.area)
+        self.motion = Motion(self.area)
         self._a11y_layer = Gtk.Fixed(can_target=False, can_focus=False)
         self.add_overlay(self._a11y_layer)
         self.set_measure_overlay(self._a11y_layer, False)
