@@ -28,11 +28,11 @@ Download the file for your system from the [latest release](https://github.com/t
 
 | You have | Get | Then, in your Downloads folder |
 | --- | --- | --- |
-| Fedora 43 or later | `din-2.0.0-x86_64.rpm` | `sudo dnf install ./din-2.0.0-x86_64.rpm` |
-| Ubuntu 26.04, Debian 13, or later | `din-2.0.0-x86_64.deb` | `sudo apt install ./din-2.0.0-x86_64.deb` |
-| Any other Linux, or an older one | `din-2.0.0.flatpak` | `flatpak install --user ./din-2.0.0.flatpak` |
+| Fedora 43 or later | `din-2.0.1-x86_64.rpm` | `sudo dnf install ./din-2.0.1-x86_64.rpm` |
+| Ubuntu 26.04, Debian 13, or later | `din-2.0.1-x86_64.deb` | `sudo apt install ./din-2.0.1-x86_64.deb` |
+| Any other Linux, or an older one | `din-2.0.1.flatpak` | `flatpak install --user ./din-2.0.1.flatpak` |
 
-To build the Flatpak yourself, install the builder and the GNOME SDK once, then run the build script. It installs Din for you and makes `din-2.0.0.flatpak` to share:
+To build the Flatpak yourself, install the builder and the GNOME SDK once, then run the build script. It installs Din for you and makes `din-2.0.1.flatpak` to share:
 
 ```sh
 flatpak install --user flathub org.flatpak.Builder org.gnome.Sdk//51

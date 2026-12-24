@@ -23,6 +23,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "docs" / "images"
+STORE = ROOT / "data" / "screenshots"  # for software stores (--store), at twice the size
 
 if not os.environ.get("DIN_SCREENSHOTS"):
     # Start again inside a private D-Bus session with throwaway folders.
@@ -83,6 +84,7 @@ from din.model.eds import Backend as _Backend
 _init = _Backend.__init__  # these start with sample calendars, not the welcome page
 _Backend.__init__ = lambda self, *args, ask=False, **values: _init(self, *args, **values)
 from din.model.models import Event, Freq, Task
+from din.model.templates import Template
 from din.places import PlaceDetails
 from din.weather import Conditions, WeatherService
 from din.widgets.canvas import ALT
@@ -277,6 +279,87 @@ def copy_drag(w):
     GLib.timeout_add(600, lambda: GLib.timeout_add(100, drag) and False)
 
 
+def quick_add(w):
+    show_view("week")(w)
+    w.new_event()
+    w.quick_add_entry.set_text("Lunch with Sam at Café Luna tomorrow 1pm for 2 hours")
+
+
+def second_calendar(w):
+    w.config["second-calendar"] = "hijri"
+    w.apply_settings()
+    show_view("month")(w)
+
+
+def countdowns(w):
+    now = datetime.now()
+    for title in ("Trip to Montreal", "Mum’s birthday", "Mia’s birthday party"):
+        occ = next(o for o in w.backend.occurrences(now, now + timedelta(days=40)) if o.event.title == title)
+        w.countdowns.set((occ.event.calendar, occ.event.uid), True)
+    w._refresh_countdowns()
+    w.show_countdowns()
+
+
+def templates(w):
+    for name, minutes, more in (
+        ("Yoga", 60, {"at": 18 * 60, "location": "Studio 3"}),
+        ("Lunch with Sam", 60, {"location": "Café Luna"}),
+        ("Focus time", 120, {}),
+        ("Dentist", 45, {"reminders": (60,)}),
+    ):
+        if not w.templates.named(name):
+            w.templates.put(Template(name=name, minutes=minutes, **more))
+    w.show_templates()
+
+
+def preferences(page):
+    return lambda w: w.get_application()._show_preferences(page)
+
+
+def fill_the_month(w) -> None:
+    """More of the month, so its earlier weeks aren't empty."""
+    cals = {c.name: c.uid for c in w.backend.calendars.values()}
+    first = date.today().replace(day=1)
+    for cal, title, day, hour, minutes in (
+        ("Work", "Kickoff", 1, 10, 60),
+        ("Fitness", "Swimming", 2, 18, 60),
+        ("Personal", "Coffee with Priya", 3, 15, 60),
+        ("Family", "Parents’ evening", 4, 18, 90),
+        ("Fitness", "Morning run", 6, 8, 60),
+        ("Work", "Budget review", 7, 14, 90),
+        ("Personal", "Haircut", 8, 17, 45),
+        ("Work", "Interviews", 9, 10, 120),
+        ("Personal", "Book club", 10, 19, 120),
+        ("Family", "Piano recital", 12, 16, 90),
+        ("Work", "Product demo", 14, 11, 60),
+        ("Fitness", "Climbing", 15, 18, 90),
+        ("Personal", "Dinner at Rosa’s", 16, 19, 120),
+        ("Work", "Retrospective", 18, 15, 60),
+        ("Family", "Ice skating", 19, 13, 120),
+    ):
+        start = datetime.combine(first + timedelta(days=day - 1), time(hour))
+        w.backend.create(cals[cal], Event(title, start, start + timedelta(minutes=minutes)))
+
+
+# The software stores' pictures, in their order: name: (style, *as in SHOTS)
+STORE_SHOTS = {
+    "01-week": ("light", 1200, 780, show_view("week"), None),
+    "02-quick-add": ("light", 1200, 780, quick_add, None),
+    "03-month": ("dark", 1200, 780, show_view("month"), None),
+    "04-agenda": ("light", 1200, 780, show_view("agenda"), None),
+    "05-event": ("light", 1200, 780, edit, None),
+    "06-second-calendar": ("light", 1200, 780, second_calendar, None),
+    "07-countdowns": ("light", 1200, 780, countdowns, None),
+    "08-templates": ("dark", 1200, 780, templates, None),
+    "09-accounts": ("light", 1200, 780, preferences("accounts"), None),
+    "10-backups": ("light", 1200, 780, preferences("data"), None),
+    "11-free-times": ("light", 1200, 780, lambda w: w.show_free_times(), None),
+    "12-print": ("light", 1200, 780, lambda w: w.print_checklist(), None),
+    "13-year": ("dark", 1200, 780, show_view("year"), None),
+    "14-phone": ("light", 360, 740, show_view("day", monday=True), None),
+}
+
+
 # name: (window width, height, setup, crop: None, "dialog" or (x, y, w, h))
 SHOTS = {
     "week": (1280, 800, show_view("week"), None),
@@ -294,6 +377,10 @@ SHOTS = {
 
 
 def reset(w) -> None:
+    w.quick_add_popover.popdown()
+    if w.config["second-calendar"]:
+        w.config["second-calendar"] = ""
+        w.apply_settings()
     if dialog := w.get_visible_dialog():
         dialog.force_close()
     w.config["online"] = False
@@ -305,10 +392,19 @@ def reset(w) -> None:
     w.select(None, date.today())
 
 
-def render(w) -> GdkPixbuf.Pixbuf:
+def render(w, scale: int = 1) -> GdkPixbuf.Pixbuf:
     snapshot = Gtk.Snapshot()
+    snapshot.scale(scale, scale)
     Gtk.WidgetPaintable.new(w).snapshot(snapshot, w.get_width(), w.get_height())
-    png = w.get_renderer().render_texture(snapshot.to_node(), None).save_to_png_bytes()
+    popover = w.quick_add_popover
+    if popover.get_visible():  # a surface of its own, above the window's
+        at, (left, top) = popover.get_surface(), w.get_surface_transform()
+        point = Graphene.Point()
+        point.x, point.y = at.get_position_x() - left, at.get_position_y() - top
+        snapshot.translate(point)
+        Gtk.WidgetPaintable.new(popover).snapshot(snapshot, popover.get_width(), popover.get_height())
+    whole = Graphene.Rect().init(0, 0, w.get_width() * scale, w.get_height() * scale)
+    png = w.get_renderer().render_texture(snapshot.to_node(), whole).save_to_png_bytes()
     loader = GdkPixbuf.PixbufLoader.new_with_type("png")
     loader.write_bytes(png)
     loader.close()
@@ -331,13 +427,17 @@ def crop_box(w, crop):
 
 
 def main() -> None:
-    wanted = sys.argv[1:] or list(SHOTS)
+    store = "--store" in sys.argv
+    wanted = [a for a in sys.argv[1:] if a != "--store"] or list(STORE_SHOTS if store else SHOTS)
     Gtk.Settings.get_default().props.gtk_decoration_layout = ":close"
     # Settings are in memory here: a 12-hour clock, as on the old screenshots.
     Gio.Settings.new("org.gnome.desktop.interface").set_string("clock-format", "12h")
     app = Application()
     app.set_flags(app.get_flags() | Gio.ApplicationFlags.NON_UNIQUE)
     queue = [(style, name) for style in ("light", "dark") for name in wanted]
+    if store:
+        queue = [(STORE_SHOTS[name][0], name) for name in wanted]
+        STORE.mkdir(exist_ok=True)
 
     def step():
         w = app.window
@@ -348,7 +448,7 @@ def main() -> None:
         Adw.StyleManager.get_default().set_color_scheme(
             Adw.ColorScheme.FORCE_DARK if style == "dark" else Adw.ColorScheme.FORCE_LIGHT
         )
-        width, height, setup, crop = SHOTS[name]
+        width, height, setup, crop = STORE_SHOTS[name][1:] if store else SHOTS[name]
         reset(w)
         # A window shown again takes its default size; resizing a shown one may not.
         w.set_visible(False)
@@ -366,6 +466,11 @@ def main() -> None:
             return GLib.SOURCE_REMOVE
 
         def save():
+            if store:
+                pixbuf = render(w, 2)
+                pixbuf.savev(str(STORE / f"{name}.png"), "png", [], [])
+                print(f"{name}  {pixbuf.get_width()}×{pixbuf.get_height()}")
+                return
             box = crop_box(w, crop)
             pixbuf = render(w)
             if box:
@@ -391,7 +496,7 @@ def main() -> None:
                 print(f"{name}-{style}: setting up failed:")
                 traceback.print_exc(file=sys.stdout)
             # Dialogs open with an animation: let it finish.
-            GLib.timeout_add(2200 if crop == "dialog" else 1200, shoot)
+            GLib.timeout_add(2200 if store or crop == "dialog" else 1200, shoot)
             return GLib.SOURCE_REMOVE
 
         GLib.timeout_add(100, after_resize)
@@ -407,6 +512,8 @@ def main() -> None:
             if app.backend.starting:  # Din's own calendars aren't read yet
                 return GLib.SOURCE_CONTINUE
             seed(app)
+            if "--store" in sys.argv:
+                fill_the_month(app.window)
             GLib.timeout_add(3000, step)
             return GLib.SOURCE_REMOVE
 
