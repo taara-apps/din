@@ -10,4 +10,4 @@ TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 export XDG_CONFIG_HOME=$TMP/config XDG_DATA_HOME=$TMP/data XDG_CACHE_HOME=$TMP/cache
 export DIN_EDS_TEST=1 GDK_DEBUG=no-portals ADW_DISABLE_PORTAL=1 GTK_A11Y=none
-exec dbus-run-session -- .venv/bin/python -m pytest -q tests/test_eds.py "$@"
+exec dbus-run-session -- .venv/bin/python -m pytest -q tests/test_eds.py tests/test_accounts.py "$@"
