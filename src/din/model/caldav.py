@@ -216,7 +216,7 @@ def _calendar(entry: Entry, url: str) -> Remote | None:
 # -- the server -------------------------------------------------------------------
 
 
-def _trusted_certificates() -> str | bool:
+def trusted_certificates() -> str | bool:
     """The system's, so that a certificate the person trusts for their own server works."""
     paths = ssl.get_default_verify_paths()
     for path in (paths.cafile, "/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt"):
@@ -257,8 +257,15 @@ class Server:
     """One account's server, for one thread."""
 
     def __init__(
-        self, address: str, user: str, password: str, agent: str, stop: Gio.Cancellable | None = None
+        self,
+        address: str,
+        user: str,
+        password: str,
+        agent: str,
+        stop: Gio.Cancellable | None = None,
+        signed_in: bool = False,
     ):
+        """signed_in: password is a pass from signing in in the browser (oauth.py)."""
         self.address = address
         self._client = Client(
             address,
@@ -266,8 +273,9 @@ class Server:
             username=user,
             password=password,
             timeout=TIMEOUT_S,
-            ssl_verify_cert=_trusted_certificates(),
+            ssl_verify_cert=trusted_certificates(),
             headers={"User-Agent": agent},
+            **({"auth_type": "bearer"} if signed_in else {}),
         )
 
     def close(self) -> None:

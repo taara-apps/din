@@ -21,6 +21,7 @@ from ..model.models import DEFAULT_COLOR
 from .calendars import calendar_group, open_online_accounts
 from .dialogs import add_row, fit_height, note
 from .draw import fmt_time, fmt_when
+from .editor import open_uri
 from .preferences import PreferencesDialog, subpage
 from .style import check_css_class, color_css_class
 
@@ -52,6 +53,18 @@ SERVICES = (
         accounts.ICLOUD_ADDRESS,
     ),
     Service(
+        accounts.GOOGLE,
+        "Google",
+        N_("Sign in in your browser"),
+        "din-account-google-symbolic",
+        "",
+        "",
+        N_(
+            "Google’s own page opens in your browser. Din never sees your password: it gets a key "
+            "for your calendars, and keeps it in your computer’s password store."
+        ),
+    ),
+    Service(
         accounts.NEXTCLOUD,
         "Nextcloud",
         N_("Your server’s address"),
@@ -76,12 +89,19 @@ SERVICES = (
 EVERY = (5, 15, 30, 60, 0)  # minutes; 0: only when asked
 
 
+def offered() -> list[Service]:
+    """Those that work here: Google only once Din is registered with it."""
+    return [s for s in SERVICES if s.id != accounts.GOOGLE or accounts.sign_in_of(s.id).client]
+
+
 def service_of(account: Account) -> Service:
     return next((s for s in SERVICES if s.id == account.service), SERVICES[-1])
 
 
-def explain(problem: Problem) -> str:
+def explain(problem: Problem, service: str = "") -> str:
     """What went wrong, and what to do about it."""
+    if service == accounts.GOOGLE and problem.kind == accounts.PASSWORD:
+        return _("Google didn’t let Din in. Sign in again, and allow it to see and change your calendars.")
     return {
         "password": _("The server didn’t accept this password. Check it, or make a new app password."),
         "address": _("There are no calendars at this address. Check it for mistakes."),
@@ -89,6 +109,7 @@ def explain(problem: Problem) -> str:
         "certificate": _("The server couldn’t prove who it is, so your password wasn’t sent."),
         "insecure": _("This address isn’t secure (https), so your password wasn’t sent."),
         "server": _("The server gave an answer Din doesn’t understand. Try again later."),
+        accounts.OTHER: _("That’s another account. Sign in with the one that’s here already."),
         accounts.STORAGE: _("The calendars couldn’t be saved on this computer. Is the disk full?"),
     }.get(problem.kind, _("Something went wrong. Try again later."))
 
@@ -257,6 +278,70 @@ class _SignIn(_Page):
             self.password.grab_focus()
 
 
+class _InBrowser(_Page):
+    """Signing in on the service's own page; on_done(address, user, key, found)."""
+
+    def __init__(self, manager: Accounts, service: Service, on_done, account: Account | None = None):
+        super().__init__(
+            account.name if account else _(service.name), _("_Open Browser"), self._start, account is not None
+        )
+        self._manager, self._service, self._on_done, self._account = manager, service, on_done, account
+        self._waiting: Gio.Cancellable | None = None
+        self.box.append(note(_(service.hint), "channel-secure-symbolic"))
+        self._status = Gtk.Label(xalign=0, wrap=True, visible=False, margin_start=8)
+        self.box.append(self._status)
+        self.connect("hidden", lambda _p: self.stop())
+
+    def focus(self) -> None:
+        self.action.grab_focus()
+
+    def _start(self) -> None:
+        self.stop()  # the button again: a new page, and the old one doesn't count any more
+        name = _(self._service.name)
+        words = (
+            _("You’re Signed In"),
+            _("You can close this page and go back to Din."),
+        )
+        self._waiting = self._manager.sign_in(
+            self._service.id, lambda url: open_uri(url, self), words, self._over, self._account
+        )
+        self.busy.set_visible(True)
+        self.action.set_label(_("_Open Again"))
+        self._say(_("Finish signing in to {service} in your browser.").format(service=name))
+
+    def _say(self, message: str, error: bool = False) -> None:
+        self._status.set_label(message)
+        self._status.set_css_classes(["caption", "error"] if error else ["caption"])
+        self._status.set_visible(True)
+        self.announce(message, Gtk.AccessibleAnnouncementPriority.MEDIUM)
+
+    def stop(self) -> None:
+        if self._waiting is not None:
+            self._waiting.cancel()
+            self._waiting = None
+        self.busy.set_visible(False)
+
+    def _over(self, got, problem: Problem | None) -> None:
+        self._waiting = None
+        self.busy.set_visible(False)
+        if problem is None and not got[3].calendars:
+            problem = Problem("address", "The account has no calendars")
+        if problem:
+            print(f"Din: couldn't sign in: {problem.detail}")
+            self.action.set_label(_("_Try Again"))
+            self._say(explain(problem, self._service.id), error=True)
+        elif self._account:
+            self._on_done()
+        else:
+            self._status.set_visible(False)
+            self._on_done(*got)
+
+
+def _sign_in_page(manager: Accounts, service: Service, on_done, account: Account | None = None) -> _Page:
+    kind = _InBrowser if accounts.sign_in_of(service.id) else _SignIn
+    return kind(manager, service, on_done, account)
+
+
 class AddAccountDialog(Adw.Dialog):
     def __init__(self, manager: Accounts):
         super().__init__(title=_("Add Account"), content_width=460)
@@ -273,7 +358,7 @@ class AddAccountDialog(Adw.Dialog):
             )
         )
         rows = []
-        for service in SERVICES:
+        for service in offered():
             row = Adw.ActionRow(title=_(service.name), subtitle=_(service.subtitle), activatable=True)
             row.add_prefix(_icon(service.icon))
             row.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
@@ -295,11 +380,11 @@ class AddAccountDialog(Adw.Dialog):
 
     def _stop(self) -> None:
         page = self._nav.get_visible_page()
-        if isinstance(page, _SignIn):
+        if isinstance(page, (_SignIn, _InBrowser)):
             page.stop()
 
     def _choose_service(self, service: Service) -> None:
-        page = _SignIn(self._manager, service, lambda *found: self._choose_calendars(service, *found))
+        page = _sign_in_page(self._manager, service, lambda *found: self._choose_calendars(service, *found))
         self._nav.push(page)
         self.set_default_widget(page.action)
         page.focus()
@@ -367,12 +452,12 @@ class PasswordDialog(Adw.Dialog):
             self.close()
             on_done()
 
-        self._page = _SignIn(manager, service_of(account), done, account)
+        self._page = _sign_in_page(manager, service_of(account), done, account)
         nav = Adw.NavigationView()
         nav.add(self._page)
         self.set_child(nav)
         self.set_default_widget(self._page.action)
-        self.set_focus(self._page.password)
+        self._page.focus()
         self.connect("closed", lambda _d: self._page.stop())
 
 
@@ -469,7 +554,9 @@ class AccountsPage(Adw.PreferencesPage):
         row = Adw.ActionRow(
             title=account.name,
             subtitle=_("{place} · {status}").format(
-                place=account.user if account.service == accounts.ICLOUD else host(account),
+                place=account.user
+                if account.service in (accounts.ICLOUD, accounts.GOOGLE)
+                else host(account),
                 status=status(self._manager, account),
             ),
             use_markup=False,
@@ -525,11 +612,13 @@ class AccountPage(Adw.PreferencesPage):
         signing = Adw.PreferencesGroup(title=_("Sign-In"))
         address = Adw.ActionRow(title=_("Server Address"), use_markup=False, subtitle_selectable=True)
         address.set_subtitle(account.address)
+        address.set_visible(account.service != accounts.GOOGLE)  # Google's is no use to anyone
         signing.add(address)
         user = Adw.ActionRow(title=_("User Name"), use_markup=False, subtitle_selectable=True)
         user.set_subtitle(account.user)
         signing.add(user)
-        signing.add(add_row(_("Change _Password…"), "din-password-symbolic", self._change_password))
+        again = _("_Sign In Again…") if accounts.sign_in_of(account.service) else _("Change _Password…")
+        signing.add(add_row(again, "din-password-symbolic", self._change_password))
         self.add(signing)
 
         remove = Adw.ButtonRow(title=_("_Remove Account…"), use_underline=True)
@@ -560,7 +649,7 @@ class AccountPage(Adw.PreferencesPage):
                 "“{calendar}” isn’t on the server any more, or can’t be read. Its copy stays here."
             ).format(calendar=problem.calendar)
         elif problem:
-            when += "\n" + explain(problem)
+            when += "\n" + explain(problem, account.service)
         self._last.set_subtitle(when)
         # The switches are made anew only when there's something else to show: a switch
         # just pressed keeps the keyboard's focus.

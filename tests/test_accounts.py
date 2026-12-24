@@ -4,6 +4,7 @@
 """Accounts from signing in to removing them, with the real backend and a real CalDAV
 server on this computer. Run via tests/run-eds-tests.sh."""
 
+import base64
 import os
 import stat
 import threading
@@ -20,9 +21,11 @@ import gi
 gi.require_version("ECal", "2.0")
 from gi.repository import ECal
 from test_eds import pump
+from test_oauth import Service as SignInService
+from test_oauth import identity
 from test_sync import MKCOL, PASSWORD, USER, World, ics, titles
 
-from din.model import accounts
+from din.model import accounts, oauth
 from din.model.accounts import Accounts, links_of
 from din.model.eds import SHARED_PREFIX, AccountCalendar, Backend
 from din.model.models import Attendee, Event, Reply, Scope, Task
@@ -400,3 +403,92 @@ def test_quitting_sends_what_was_just_changed(world, make, monkeypatch):
     din.accounts.send_now()
     pump(din.backend, lambda: not din.accounts.unsent)
     assert len(world.stored()) == 1
+
+
+# -- signing in in the browser (Google) ---------------------------------------------
+
+
+@pytest.fixture
+def google(world, monkeypatch):
+    """A sign-in service, and the calendar server taking its passes instead of a password."""
+    service = SignInService()
+    service.good = {"pass-1", "pass-2"}
+
+    def passes(_method, _path, environ):
+        kind, _space, given = environ["HTTP_AUTHORIZATION"].partition(" ")
+        if kind == "Basic":
+            return None  # the other device
+        if kind != "Bearer" or given not in service.good:
+            return "401 Unauthorized", [("WWW-Authenticate", "Bearer")], b""
+        environ["HTTP_AUTHORIZATION"] = "Basic " + base64.b64encode(f"{USER}:{PASSWORD}".encode()).decode()
+        return None
+
+    world.hook = passes
+    at = replace(service.at, address=world.address + "{user}/")
+    monkeypatch.setitem(oauth.PROVIDERS, "google", lambda: at)
+    service.who = USER_ADDRESS
+    give = service.give
+    service.give = lambda form: (lambda s, b: (s, b | {"id_token": identity(service.who)}))(*give(form))
+    yield service
+    service.httpd.shutdown()
+    service.httpd.server_close()
+
+
+USER_ADDRESS = "ana@example.org"
+
+
+def in_browser(din, service, account=None):
+    got = []
+    din.accounts.sign_in("google", service.browser(), ("a", "b"), lambda *a: got.append(a), account)
+    pump(din.backend, lambda: got)
+    return got[0]
+
+
+def add_google(din, service):
+    (address, user, key, found), problem = in_browser(din, service)
+    assert problem is None and user == USER_ADDRESS and key == "key-1"
+    links = links_of(found)
+    for link in links:
+        link.id = f"copy-of-{link.name.lower()}"
+    account = din.accounts.add("google", "Google", address, user, key, found, links)
+    din.settled()
+    return account
+
+
+def test_google_from_signing_in_to_syncing_both_ways(world, make, google):
+    world.put("e", ics("e", "Theirs"))
+    din = make()
+    account = add_google(din, google)
+    assert din.titles() == ["Theirs"] and not din.accounts.problems
+    din.backend.create(din.backend.calendar("copy-of-work").uid, Event("Mine", NINE, TEN))
+    pump(din.backend, lambda: len(world.stored()) == 2)
+    # Only the key is kept, in the password store, and nothing of it in Din's files.
+    assert make.passwords.kept == {account.id: "key-1"}
+    for file in din.folder.rglob("*"):
+        if file.is_file():
+            assert not any(word in file.read_bytes() for word in (b"key-1", b"pass-1", b"pass-2"))
+
+
+def test_a_pass_that_ended_early_is_replaced_quietly(world, make, google):
+    din = make()
+    account = add_google(din, google)
+    google.good = {"pass-3"}
+    google.answer = (200, {"access_token": "pass-3", "expires_in": 3600, "refresh_token": "key-3"})
+    din.sync()
+    assert not din.accounts.problems and make.passwords.kept[account.id] == "key-3"
+
+
+def test_access_taken_back_and_signing_in_again(world, make, google):
+    din = make()
+    account = add_google(din, google)
+    google.good, google.keys = set(), set()
+    din.sync()
+    assert din.accounts.problems[account.id].kind == "password"
+    google.good, google.keys = {"pass-1", "pass-2"}, {"key-1"}
+    google.who = "someone.else@example.org"
+    assert in_browser(din, google, account)[1].kind == "other"
+    assert din.accounts.problems[account.id].kind == "password"  # nothing was changed
+    google.who = USER_ADDRESS
+    assert in_browser(din, google, account)[1] is None
+    din.settled()
+    assert not din.accounts.problems

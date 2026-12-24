@@ -32,7 +32,8 @@ AFTER_NETWORK_S = 5  # the connection has just come up: give it a moment
 PASSWORD, OFFLINE = "password", "offline"  # as in caldav.py, which is only loaded to sync
 STORAGE, UNKNOWN = "storage", "unknown"
 
-ICLOUD, NEXTCLOUD, CALDAV = "icloud", "nextcloud", "caldav"
+ICLOUD, NEXTCLOUD, CALDAV, GOOGLE = "icloud", "nextcloud", "caldav", "google"
+OTHER = "other"  # someone else signed in
 ICLOUD_ADDRESS = "https://caldav.icloud.com/"
 
 
@@ -126,6 +127,15 @@ def available() -> bool:
     return find_spec("caldav") is not None
 
 
+def sign_in_of(service: str):
+    """Where the person signs in in the browser (an oauth.Provider), or None: a password."""
+    if service != GOOGLE:
+        return None
+    from . import oauth
+
+    return oauth.provider(service)
+
+
 class Accounts(GObject.Object):
     """changed: an account was added, removed or synced, or has a problem.
     synced: a sync ended with something to tell (a Report).
@@ -148,6 +158,7 @@ class Accounts(GObject.Object):
         self.problems: dict[str, Problem] = {}  # by account
         self._stops: dict[str, Gio.Cancellable] = {}  # the accounts syncing now
         self._again: set[str] = set()  # changed while syncing
+        self._passes: dict[str, object] = {}  # account -> its oauth.Pass
         self._looked: set[str] = set()  # their list of calendars was read since Din started
         self._waiting: dict[str, int] = {}  # account -> the timeout that will sync it
         self._told: dict[str, list[Callable[[], None]]] = {}  # who waits for a sync to end
@@ -321,10 +332,37 @@ class Accounts(GObject.Object):
         password = self.passwords.get(account.id)
         if password is None:
             raise DavError(PASSWORD, "No password is stored")
-        return Server(account.address, account.user, password, self.agent, stop)
+        at = sign_in_of(account.service)
+        if at is not None:
+            password = self._access(account, at, password)
+        return Server(account.address, account.user, password, self.agent, stop, at is not None)
+
+    def _access(self, account: Account, at, key: str) -> str:
+        """The pass that's used in place of a password; a new one if it has ended."""
+        from . import oauth
+
+        have = self._passes.get(account.id)
+        if have is None or have.ends <= oauth.now():
+            have = self._passes[account.id] = oauth.renew(at, key, self.agent)
+            if have.key != key:  # some services change the key each time
+                self.passwords.set(account.id, have.key, f"Din: {account.name}")
+        return have.access
 
     def _work(self, account: Account, calendars, look: bool, stop: Gio.Cancellable):
         """On a thread: (what the server has, the report, a problem with one calendar)."""
+        had = self._passes.get(account.id)
+        try:
+            return self._sync(account, calendars, look, stop)
+        except Exception as e:
+            if had is None or getattr(e, "kind", "") != PASSWORD:
+                raise
+        # A pass from before can end early. With a new one, it's known whether the person
+        # really has to sign in again.
+        if self._passes.get(account.id) is had:
+            self._passes.pop(account.id, None)
+        return self._sync(account, calendars, look, stop)
+
+    def _sync(self, account: Account, calendars, look: bool, stop: Gio.Cancellable):
         from . import sync
         from .caldav import ADDRESS, SERVER, DavError
 
@@ -387,6 +425,7 @@ class Accounts(GObject.Object):
                 done()
             return
         if error is not None:
+            self._passes.pop(account.id, None)
             self.problems[account.id] = _problem(error)
             print(f"Din: {account.name} didn't sync: {self.problems[account.id].detail}", file=sys.stderr)
         else:
@@ -454,6 +493,48 @@ class Accounts(GObject.Object):
         self._thread(work, over)
         return stop
 
+    def sign_in(
+        self,
+        service: str,
+        open_page: Callable[[str], None],
+        words: tuple[str, str],
+        done: Callable[[object, Problem | None], None],
+        account: Account | None = None,
+    ) -> Gio.Cancellable:
+        """As look, but the person signs in in the browser, where open_page shows an address:
+        done((address, user, key, found), None). With an account, it's for that one again."""
+        stop = Gio.Cancellable()
+
+        def work():
+            from . import oauth
+            from .caldav import DavError, Server
+
+            at = oauth.provider(service)
+
+            def show(url: str) -> None:
+                GLib.idle_add(lambda: None if stop.is_cancelled() else open_page(url))
+
+            new = oauth.sign_in(at, show, words, self.agent, stop, account.user if account else "")
+            if account and new.user.lower() != account.user.lower():
+                raise DavError(OTHER, "Someone else signed in")
+            address = oauth.address(at, new.user)
+            server = Server(address, new.user, new.access, self.agent, stop, True)
+            try:
+                return address, new.user, new.key, server.find()
+            finally:
+                server.close()
+
+        def over(got, error) -> None:
+            if stop.is_cancelled():
+                return
+            if error or account is None:
+                done(got, _problem(error) if error else None)
+            else:
+                self._keep(account, got[2], lambda: done(got, None))
+
+        self._thread(work, over)
+        return stop
+
     def add(
         self, service: str, name: str, address: str, user: str, password: str, found, links: list[Link]
     ) -> Account:
@@ -491,17 +572,23 @@ class Accounts(GObject.Object):
                 done(problem)
                 return
 
-            def after(ok, _error) -> None:
-                if not ok:
-                    self.emit("not-stored")
-                self.problems.pop(account.id, None)
-                self.sync(account.id, asked=True)
-                self.emit("changed")
-                done(None)
-
-            self._thread(lambda: self.passwords.set(account.id, password, f"Din: {account.name}"), after)
+            self._keep(account, password, lambda: done(None))
 
         return self.look(account.address, account.user, password, looked)
+
+    def _keep(self, account: Account, password: str, done: Callable[[], None]) -> None:
+        """A new password (or key) that works: store it, and sync."""
+
+        def after(ok, _error) -> None:
+            if not ok:
+                self.emit("not-stored")
+            self._passes.pop(account.id, None)
+            self.problems.pop(account.id, None)
+            self.sync(account.id, asked=True)
+            self.emit("changed")
+            done()
+
+        self._thread(lambda: self.passwords.set(account.id, password, f"Din: {account.name}"), after)
 
     def use(self, account: Account, link: Link, on: bool) -> None:
         """Start or stop using one of the server's calendars. Its copy goes to
@@ -534,6 +621,7 @@ class Accounts(GObject.Object):
             GLib.source_remove(source)
         self._again.discard(account.id)
         self.problems.pop(account.id, None)
+        self._passes.pop(account.id, None)
         self.backend.remove_account(account)
         self._save()
         self._thread(lambda: self.passwords.forget(account.id), lambda *_args: None)
