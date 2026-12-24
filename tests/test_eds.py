@@ -1006,6 +1006,20 @@ def test_din_calendars_are_shared_with_gnome(tmp_path):
     assert not shared.shared(cal)
 
 
+def test_sharing_a_calendar_twice_at_once_registers_it_once(tmp_path, capfd):
+    """As at startup, when Evolution answers while Din is still offering the calendar."""
+    shared = Backend(local_root=tmp_path / "din", share=True)
+    pump(shared, lambda: shared._local_ready and shared._registry_settled)
+    cal = new_calendar(shared, "file", "Twice", "#3584e4")
+    shared._share_one(cal)
+    shared.rename_calendar(cal, "Renamed meanwhile")
+    shared._share_one(cal)
+    source = lambda: shared.registry.ref_source("din-" + cal.uid)  # noqa: E731
+    pump(shared, lambda: source() is not None and source().get_display_name() == "Renamed meanwhile")
+    pump(shared, lambda: not shared._being_shared)
+    assert "couldn't add" not in capfd.readouterr().err
+
+
 def test_several_changes_write_each_file_once(backend, monkeypatch):
     """Moving and deleting events save a calendar file once, and all or nothing."""
     old, new = (new_calendar(backend, "file", name, "#3584e4") for name in ("Batch old", "Batch new"))
