@@ -45,7 +45,7 @@ class DailyCheck:
 
     def check(self) -> None:
         config = self._app.config
-        if self._looking or not config["check-updates"] or desktop.DEVEL:
+        if self._looking or not config["check-updates"] or config["work-offline"] or desktop.DEVEL:
             return
         if updates.due(time.time(), config["updates-checked"]):
             self._looking = True

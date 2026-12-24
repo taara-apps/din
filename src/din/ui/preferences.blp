@@ -266,6 +266,14 @@ Adw.PreferencesPage online_extras {
   icon-name: "network-workgroup-symbolic";
 
   Adw.PreferencesGroup {
+    Adw.SwitchRow work_offline {
+      title: _("Work O_ffline");
+      subtitle: _("Turns off everything on this page, and pauses syncing Din’s accounts");
+      use-underline: true;
+    }
+  }
+
+  Adw.PreferencesGroup {
     title: _("Weather and Places");
     description: _(
       "Address suggestions and opening hours come from OpenStreetMap, forecasts from Open-Meteo. The locations you type are sent to them."

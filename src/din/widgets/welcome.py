@@ -51,7 +51,7 @@ class Welcome(Adw.Bin):
             ),
             (
                 _("_Add an Account"),
-                _("Google, Microsoft 365, iCloud, Nextcloud and others"),
+                _("iCloud, Nextcloud and other calendar servers"),
                 "contact-new-symbolic",
                 on_account,
             ),

@@ -16,7 +16,8 @@ from . import desktop, places, printing, weather, worldclock
 from .config import Config
 from .i18n import N_, _, ngettext, pgettext
 from .layout import Change, align_starts, same_length, space_evenly
-from .model import ical, repeat
+from .model import accounts, ical, repeat
+from .model.accounts import Account, Accounts, Report
 from .model.dates import date_format, fmt_day, month_first
 from .model.eds import Backend, Calendar, LocalCalendar
 from .model.history import History
@@ -39,9 +40,11 @@ from .model.quickadd import parse as quick_parse
 from .model.tasks import finish
 from .model.templates import Template, Templates, starts_like, understand, with_name
 from .model.trash import TASK, Deleted, Trash
+from .online import USER_AGENT
 from .resources import RESOURCE_BASE
 from .weather import WeatherService
 from .widgets import workhours
+from .widgets.accounts import AddAccountDialog, PasswordDialog
 from .widgets.agenda import AgendaView
 from .widgets.calendars import (
     calendar_choices,
@@ -292,6 +295,9 @@ class Window(Adw.ApplicationWindow):
         self.clipboard: list[tuple[Event, timedelta]] = []  # events and offsets from the first
         self.history = History()
         self.trash = Trash(backend.local.root)
+        self.accounts = Accounts(backend, config, self.trash, agent=USER_AGENT)
+        self.accounts.connect("changed", lambda *_args: self._update_banner())
+        self.accounts.connect("synced", lambda _a, report: self._on_synced(report))
         self.templates = Templates(backend.local.root)
         self._picked: Template | None = None  # in quick add: an event used before
         self._deleted_dialog: DeletedDialog | None = None
@@ -370,9 +376,8 @@ class Window(Adw.ApplicationWindow):
         drop.connect("leave", lambda *_args: self.drop_overlay.set_visible(False))
         drop.connect("drop", self._on_drop)
         self.add_controller(drop)
-        self.banner.connect(
-            "button-clicked", lambda *_args: self.get_application().activate_action("calendars")
-        )
+        self._banner_action: Callable[[], None] = lambda: None
+        self.banner.connect("button-clicked", lambda *_args: self._banner_action())
 
         # Search: Ctrl+F, the search button, or just start typing.
         self.search_bar.set_key_capture_widget(self)
@@ -859,7 +864,19 @@ class Window(Adw.ApplicationWindow):
             self._update_search()
 
     def _update_banner(self) -> None:
+        def banner(title: str, button: str = "", action: Callable[[], None] = lambda: None) -> None:
+            self.banner.set_title(title)
+            self.banner.set_button_label(button)
+            self._banner_action = action
+            self.banner.set_revealed(True)
+
+        app = self.get_application()
         failed = [c for c in self.backend.calendars.values() if c.error]
+        signed_out = [
+            a
+            for a in self.accounts.all
+            if (p := self.accounts.problems.get(a.id)) and p.kind == accounts.PASSWORD
+        ]
         online = [c for c in self.backend.calendars.values() if c.backend_name not in LOCAL_BACKENDS]
         if failed:
             title = (
@@ -869,13 +886,17 @@ class Window(Adw.ApplicationWindow):
                     "{n} calendar couldn’t be loaded", "{n} calendars couldn’t be loaded", len(failed)
                 ).format(n=len(failed))
             )
-            self.banner.set_title(title)
-            self.banner.set_button_label(_("_Manage Calendars"))
-            self.banner.set_revealed(True)
+            banner(title, _("_Manage Calendars"), lambda: app.activate_action("calendars"))
+        elif signed_out:
+            banner(
+                _("“{name}” needs you to sign in again").format(name=signed_out[0].name),
+                _("_Sign In"),
+                lambda: self.sign_in_again(signed_out[0]),
+            )
+        elif self.accounts.all and self.config["work-offline"]:
+            banner(_("You’re working offline, so changes sync later"), _("_Go Online"), self._go_online)
         elif online and not self._network.get_network_available():
-            self.banner.set_title(_("You’re offline, so changes to online calendars sync later"))
-            self.banner.set_button_label("")
-            self.banner.set_revealed(True)
+            banner(_("You’re offline, so changes to online calendars sync later"))
         else:
             self.banner.set_revealed(False)
 
@@ -1754,7 +1775,7 @@ class Window(Adw.ApplicationWindow):
             calendar_color=cal.color if cal else None,
             new=new,
             overlaps=self._overlaps_for(draft.uid),
-            online=self.config["online"],
+            online=self.config.online,
             near=places.home(self.config),
             me=self.my_email,
             on_count_down=on_count_down,
@@ -2752,14 +2773,57 @@ class Window(Adw.ApplicationWindow):
 
     def refresh_calendars(self) -> None:
         """Ctrl+R: online calendars sync now (the spinner shows while they do)."""
+        if self.config["work-offline"]:
+            self.toast(_("You’re working offline"))
+            return
+        waiting = [2]  # Din's own accounts, and GNOME's
 
         def done() -> None:
-            self.spinner.set_visible(self.backend.busy)
+            waiting[0] -= 1
+            if waiting[0] <= 0:
+                self.spinner.set_visible(self.backend.busy)
 
-        if self.backend.refresh(done):
+        own, gnomes = self.accounts.sync_now(done), self.backend.refresh(done)
+        waiting[0] -= (not own) + (not gnomes)
+        if own or gnomes:
             self.spinner.set_visible(True)
         else:
             self.toast(_("There are no online calendars to refresh"))
+
+    # -- accounts --------------------------------------------------------------------
+
+    def add_account(self) -> None:
+        AddAccountDialog(self.accounts).present(self.get_visible_dialog() or self)
+
+    def sign_in_again(self, account: Account) -> None:
+        PasswordDialog(self.accounts, account, lambda: self.toast(_("Signed in"))).present(self)
+
+    def _go_online(self) -> None:
+        self.config["work-offline"] = False
+        self.online_changed()
+
+    def online_changed(self) -> None:
+        """Work Offline was turned on or off."""
+        self.weather.refresh()
+        self.apply_settings()
+        self._update_banner()
+        self.accounts.sync_now(lambda: None)
+
+    def _on_synced(self, report: Report) -> None:
+        """Only what needs the person's attention: syncing itself is silent."""
+        if report.conflicts:
+            n = report.conflicts
+            self.toast(
+                ngettext(
+                    "{n} event was changed in two places. Your version is in Recently Deleted",
+                    "{n} events were changed in two places. Your versions are in Recently Deleted",
+                    n,
+                ).format(n=n)
+            )
+        for title in report.refused[:1]:
+            self.toast(
+                _("The server didn’t accept “{title}”, so it’s only on this computer").format(title=title)
+            )
 
     def _on_drag_value(self, target: Gtk.DropTarget, _param) -> None:
         """Only a drag with calendar files shows the overlay (judged by their names:
@@ -2802,7 +2866,10 @@ class Window(Adw.ApplicationWindow):
 
     def _begin_with_account(self) -> None:
         self.begin([s.get_uid() for s in self.backend.others_calendars()])
-        open_online_accounts()
+        if accounts.available():
+            self.add_account()
+        else:
+            open_online_accounts()
 
     def bring_calendars(self) -> None:
         """Copy calendars GNOME Calendar and Evolution keep, or choose a file."""

@@ -31,6 +31,7 @@ from contextlib import ExitStack, contextmanager, nullcontext
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import gi
 
@@ -532,6 +533,20 @@ class Backend(GObject.Object):
 
     def deleted_entry(self, cal: Calendar, comps: list[I.Component]) -> Deleted:
         return self._deleted(cal, comps, comps[0].get_uid())
+
+    def also_in_gnome(self, address: str, user: str) -> str:
+        """The name of the same account in GNOME's Online Accounts (or Evolution), if it
+        seems to be there: its calendars would show twice."""
+        if self.registry is None:
+            return ""
+        for source in self.registry.list_enabled(E.SOURCE_EXTENSION_COLLECTION):
+            ext = source.get_extension(E.SOURCE_EXTENSION_COLLECTION)
+            if not ext.get_calendar_enabled() or (ext.get_identity() or "").casefold() != user.casefold():
+                continue
+            theirs = urlsplit(ext.get_calendar_url() or "").hostname
+            if theirs in (None, "", urlsplit(address).hostname):
+                return source.get_display_name()
+        return ""
 
     def add_account(self, account: Account) -> None:
         self.accounts.append(account)

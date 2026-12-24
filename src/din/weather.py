@@ -216,7 +216,7 @@ class WeatherService(GObject.Object):
 
     @property
     def enabled(self) -> bool:
-        return bool(self.config["online"] and self.config["weather"] and self.config["weather-place"])
+        return bool(self.config.online and self.config["weather"] and self.config["weather-place"])
 
     def refresh(self) -> None:
         place = self.config["weather-place"] if self.enabled else None

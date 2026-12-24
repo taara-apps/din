@@ -132,6 +132,7 @@ button.event-color.more { background-color: var(--taara-fill); }
 /* A calendar's check: in the sidebar (20px) and in the bottom bar's chips (16px). */
 checkbutton > check { border-radius: 6px; }
 checkbutton > check:checked { -gtk-icon-source: -gtk-icontheme("object-select-symbolic"); -gtk-icon-size: 14px; }
+.account-icon { min-width: 36px; min-height: 36px; border-radius: 10px; background: var(--taara-fill); }
 checkbutton.calendar-check, checkbutton.calendar-check > check { margin: 0; }
 checkbutton.calendar-check > check { min-width: 14px; min-height: 14px; padding: 3px; border-radius: 6px; }
 .chip-check { min-width: 16px; min-height: 16px; border-radius: 6px; -gtk-icon-size: 10px; }

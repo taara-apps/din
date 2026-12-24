@@ -158,6 +158,19 @@ def fmt_date_time(day_text: str, dt: datetime) -> str:
     return pgettext("day and time", "{day}, {time}").format(day=day_text, time=fmt_time(dt))
 
 
+def fmt_when(at: datetime) -> str:
+    """Something in the past: "Today, 3:00 PM"."""
+    today = date.today()
+    if at.date() == today:
+        day = _("Today")
+    elif at.date() == today - timedelta(days=1):
+        day = _("Yesterday")
+    else:
+        far = at.year != today.year
+        day = at.strftime(date_format(N_("%A, %B %-d, %Y") if far else N_("%A, %B %-d")))
+    return fmt_date_time(day, at)
+
+
 def fmt_time_short(dt: datetime) -> str:
     """Compact time for tight spaces: "9:30" or "9:30a"."""
     if uses_12h_clock():

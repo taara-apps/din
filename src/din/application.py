@@ -27,6 +27,7 @@ from .reminders import SUMMARY_HOUR, ReminderService
 from .resources import RESOURCE_BASE, load_font
 from .search_provider import SearchProvider
 from .widgets import style, workhours
+from .widgets.accounts import AccountsPage
 from .widgets.calendars import CalendarsPage
 from .widgets.datapage import DataPage, daily
 from .widgets.dock import DockPage
@@ -176,6 +177,7 @@ class Application(Adw.Application):
     def do_shutdown(self):
         if self.window:
             self.window.save_state()
+            self.window.accounts.close()
         if hasattr(self, "reminders"):  # not if starting up failed
             self.reminders.save()
             self.wait_after = self.reminders.hand_over()
@@ -482,7 +484,15 @@ class Application(Adw.Application):
             ),
         )
 
+        offline = switch("work_offline", "work-offline", apply=False)
+        offline.connect("notify::active", lambda *_args: window.online_changed())
         online = switch("online", "online")
+        offline.bind_property(
+            "active",
+            online,
+            "sensitive",
+            GObject.BindingFlags.SYNC_CREATE | GObject.BindingFlags.INVERT_BOOLEAN,
+        )
         show_weather = switch("show_weather", "weather")
         place_row = get("weather_place")
         combo(
@@ -499,7 +509,7 @@ class Application(Adw.Application):
             window.weather.refresh()
 
         search = PlaceSearch(
-            place_row, picked, near=lambda: places.home(config), enabled=lambda: config["online"]
+            place_row, picked, near=lambda: places.home(config), enabled=lambda: config.online
         )
         search.set_text(place["name"] if place else "")
 
@@ -520,6 +530,7 @@ class Application(Adw.Application):
         pages = [
             get("general"),
             get("views"),
+            AccountsPage(window),
             CalendarsPage(self.backend, window, window.toast),
             get("notifications"),
             get("online_extras"),
