@@ -58,7 +58,8 @@ Preferences are stored in GSettings (schema `io.github.taara_apps.Din`), so desk
 
 ## Calendars
 
-- **Preferences → Calendars** (`Ctrl+,`) lists every calendar with where it lives and how many events it holds. Each opens its own page to rename it, change its color, show or hide it, export it or remove it (removing asks first, offers to export, and keeps the file in `backups/removed/`). The page also has **New Calendar…**, **Import From File…**, **Export Events…**, **Subscribe to Calendar…** (a webcal/https `.ics` link, refreshed daily), **Add Public Holidays…** and **Online Accounts**.
+- **Preferences → Calendars** (`Ctrl+,`) lists every calendar with where it lives and how many events it holds. Each opens its own page to rename it, change its color, show or hide it, export it or remove it (removing asks first, offers to export, and keeps the file in `backups/removed/`). The page also has **New Calendar…**, **Import From File…**, **Export Events…**, **Subscribe to Calendar…** (a webcal/https `.ics` link, refreshed daily) and **Add Public Holidays…**.
+- **Preferences → Accounts → Add Account…** connects Din to iCloud, Nextcloud or any other CalDAV server (Fastmail, mailbox.org, your own) by itself, on any desktop. Choose which calendars and task lists to use. They work offline: changes show at once and are sent when there’s a connection. If an event was changed in two places, the server’s version stays and yours goes to **Recently Deleted**. Passwords are kept in your computer’s password store, never in Din’s files, and are only sent to that server, over https. Google, Microsoft 365 and Exchange accounts are added in GNOME Settings → Online Accounts and show in Din too.
 - **The sidebar:** right-click a calendar (or press the Menu key) for **Edit Calendar…**, **Export…** and **Remove Calendar**; **New Calendar…** is at the bottom of the list.
 - **Opening calendar files:** double-click an `.ics` file in Files, open an invitation attached to an email, or drop files on Din's window (it shows “Drop to Add Events”). A single event asks “Add “Quarterly review”?” with its date, and which calendar it goes in. Several files are added one after another.
 - **Refresh** (`Ctrl+R`, main menu) asks online calendars to sync now.
@@ -197,6 +198,8 @@ Preferences (`Ctrl+,`) apply right away. The window has a search of its own.
 - **New events:** the calendar they go in, their length, and reminders for timed and all-day events; and what dragging snaps to.
 - **Calendar view:** first day of the week, whether the week view shows 7, 4 or 3 days, hiding weekends, tasks in the calendar, week numbers, the Year view, and a **second calendar**: Hijri, Hebrew or Chinese dates beside the usual ones, worked out on your computer.
 - **Time:** 12 or 24-hour times (the system's setting unless you choose), the time zone Din shows times in, and a second time zone next to the hours.
+- **Accounts:** adding and removing them, how often they sync (every 15 minutes unless you choose), and whether to sync on mobile data.
+- **Work Offline** turns off everything online at once: weather, places, looking for updates and syncing Din’s accounts.
 - **Weather and places:** looking things up online (off until you turn it on), showing the weather, and the weather's place.
 - **GNOME:** showing Din's calendars in GNOME Calendar and the top bar (on by default).
 - **Working hours:** different ones for each day, and whether to shade the time outside them in the day and week views.
@@ -280,6 +283,10 @@ src/din/
     localstore.py   Din's own calendar files: safe writes, backups, other apps' data kept
     eds.py          the backend: Din's files and Evolution Data Server (online accounts,
                     subscriptions, task lists); live cache, recurrence, saving, import/export
+    accounts.py     Din's own accounts: when they sync, and their list
+    caldav.py       talking to a calendar server (with the caldav package)
+    sync.py         keeping a server's calendar and its copy here the same
+    passwords.py    the accounts' passwords, in the computer's password store
     repeat.py       how an event repeats, in one sentence
     dates.py        date formats that follow the region
     quickadd.py     parses “Lunch with Sam tomorrow 1pm”
@@ -299,6 +306,7 @@ src/din/
     eventpopover.py what clicking an event shows
     editor.py       the event dialog, with its Repeat page
     calendars.py    the calendar list's dialogs and the Calendars page in Preferences
+    accounts.py     adding accounts, and their pages in Preferences
     minicalendar.py the sidebar's month
     dock.py         the bottom bar and its Preferences page
     deleted.py      Recently Deleted
