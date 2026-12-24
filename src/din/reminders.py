@@ -19,7 +19,7 @@ import math
 import sys
 from collections.abc import Iterator
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, time, timedelta
 
 from gi.repository import Gio, GLib
 
@@ -29,13 +29,16 @@ from .i18n import _, ngettext
 from .model.dates import fmt_day
 from .model.eds import Backend, LocalCalendar
 from .model.meetings import find_meeting
-from .model.models import Occurrence
+from .model.models import Occurrence, Task
 from .widgets.draw import fmt_time
 
 CHECK_INTERVAL_S = 20
 MAX_CATCH_UP = timedelta(days=2)  # don't replay reminders older than this
 MAX_REMINDER = timedelta(weeks=5)  # how far ahead to look for reminders
 SAVE_INTERVAL = timedelta(minutes=5)  # how often to remember the last check when nothing fired
+SUMMARY_HOUR = 8  # the morning summary
+SUMMARY_LINES = 5
+TASK_HOUR = 9  # tasks due on a day, without a time
 AHEAD = timedelta(weeks=5)  # how much of what's to come the helper gets
 READY_S = 60  # started only to look: give up on a calendar that doesn't load by then
 # Who shows calendar reminders: in newer versions of GNOME the Shell's own calendar
@@ -105,6 +108,22 @@ class DesktopReminders:
 
 
 @dataclass
+class Notice:
+    """Something of a day, not of an event: a task that's due, or the morning summary."""
+
+    at: datetime
+    kind: str  # "task" or "summary"
+    title: str
+    body: str
+    uid: str = ""  # the task's list and uid
+
+    def item(self, _now: datetime, missed: bool = False) -> dict:
+        day = self.at.date().isoformat()
+        ident = f"{self.kind}-{self.uid or day}"
+        return {"title": self.title, "body": self.body, "day": day, "id": ident, "join": "", "task": self.uid}
+
+
+@dataclass
 class Due:
     """Something to notify of: a reminder, or that it's time to leave."""
 
@@ -131,6 +150,7 @@ class Due:
             "day": start.date().isoformat(),
             "id": f"{kind}-{ev.calendar}-{ev.uid}-{start.isoformat()}",
             "join": join,
+            "task": "",
         }
 
 
@@ -154,7 +174,10 @@ class ReminderService:
         if (
             not self._ready
             and self.backend.calendars
-            and all(c.loaded or c.error for c in self.backend.calendars.values())
+            and all(
+                c.loaded or c.error
+                for c in (*self.backend.calendars.values(), *self.backend.task_lists.values())
+            )
         ):
             self._ready = True
             GLib.idle_add(lambda: self.check() and False)
@@ -173,12 +196,53 @@ class ReminderService:
             if travel and self.config["leave-reminders"] and not occ.event.all_day:
                 if since < leave_at <= until:
                     yield Due(leave_at, occ, leave=True)
-            if self._left_to_desktop(occ):
+            if self._left_to_desktop(occ) or not self.config["event-reminders"]:
                 continue
             for minutes in occ.event.reminders:
                 fire_at = occ.start - timedelta(minutes=minutes)
                 if since < fire_at <= until:
                     yield Due(fire_at, occ)
+
+    def _notices(self, since: datetime, until: datetime) -> Iterator[Notice]:
+        """Tasks due and morning summaries after since, up to until."""
+        tasks = [task for task in self.backend.tasks() if task.due and not task.done]
+        if self.config["task-reminders"]:
+            for task in tasks:
+                timed = isinstance(task.due, datetime)
+                at = task.due if timed else datetime.combine(task.due, time(TASK_HOUR))
+                if since < at <= until:
+                    body = _("Task due today at {time}").format(time=fmt_time(at)) if timed else ""
+                    yield Notice(
+                        at, "task", task.title, body or _("Task due today"), f"{task.list}\x1f{task.uid}"
+                    )
+        if self.config["morning-summary"]:
+            day = since.date()
+            while day <= until.date():
+                at = datetime.combine(day, time(SUMMARY_HOUR))
+                if since < at <= until and (summary := self._summary(day, tasks)):
+                    yield Notice(at, "summary", *summary)
+                day += timedelta(days=1)
+
+    def _summary(self, day: date, tasks: list[Task]) -> tuple[str, str] | None:
+        """What's on that day. None if nothing is: no news is no notification."""
+        midnight = datetime.combine(day, time())
+        occs = self.backend.occurrences(midnight, midnight + timedelta(days=1))
+        due = [task for task in tasks if task.due_date == day]
+        if not occs and not due:
+            return None
+        counts = []
+        if occs:
+            counts.append(ngettext("{n} event today", "{n} events today", len(occs)).format(n=len(occs)))
+        if due:
+            counts.append(ngettext("{n} task due", "{n} tasks due", len(due)).format(n=len(due)))
+        lines = [
+            occ.event.title if occ.is_banner else f"{fmt_time(occ.start)} · {occ.event.title}" for occ in occs
+        ]
+        lines += [task.title for task in due]
+        more = len(lines) - SUMMARY_LINES
+        if more > 0:
+            lines[SUMMARY_LINES:] = [ngettext("and {n} more", "and {n} more", more).format(n=more)]
+        return ", ".join(counts), "\n".join(lines)
 
     def _left_to_desktop(self, occ: Occurrence) -> bool:
         """The desktop reminds of the calendars it sees: Evolution's, and Din's own when
@@ -195,7 +259,12 @@ class ReminderService:
         for one in self._due(since, now):
             due.setdefault(one.item(now)["id"], one)
         for one in due.values():
-            self._send(one.item(now, missed=one.at < self._started))
+            missed = one.at < self._started
+            if not missed or self.config["missed-reminders"]:
+                self._send(one.item(now, missed=missed))
+        for notice in self._notices(max(since, datetime.combine(now.date(), time())), now):  # not yesterday's
+            if notice.at >= self._started or self.config["missed-reminders"]:
+                self._send(notice.item(now))
         # Save at once after a notification, so a restart doesn't show it again.
         if due or now - self._saved_check >= SAVE_INTERVAL:
             self.save()
@@ -212,7 +281,8 @@ class ReminderService:
             return not self.desktop.active or bool(notify.read_list()[1] or self.config["snoozed"])
         now = datetime.now()
         items = {}
-        for due in self._due(now, now + AHEAD):
+        until = now + AHEAD
+        for due in (*self._due(now, until), *self._notices(now, until)):
             item = {**due.item(due.at), "at": due.at.timestamp()}
             items[item["id"], item["at"]] = item
         try:

@@ -17,6 +17,7 @@ from ..layout import MIN_BLOCK, DragState, assign_lanes, layout_columns
 from ..model import ical
 from ..model.dates import date_format, fmt_day
 from ..model.models import Event, Occurrence, TaskMark, days_covered, overlaps
+from . import workhours
 from .canvas import Canvas
 from .draw import (
     GHOST,
@@ -807,14 +808,15 @@ class _Grid(Canvas):
 
         config = self.host.config
         if config["shade-work-hours"]:
-            work_start, work_end = config["work-start"], max(config["work-end"], config["work-start"])
+            week = workhours.of(config)
             for c, d in enumerate(dates):
                 x = m.gutter + c * cw
-                if is_weekend(d):
+                if (hours := week[d.weekday()]) is None:
                     fill_rect(cr, x, 0, cw, h, pal.off)
                     continue
-                fill_rect(cr, x, 0, cw, work_start * m.hour_h, pal.off)
-                fill_rect(cr, x, work_end * m.hour_h, cw, (24 - work_end) * m.hour_h, pal.off)
+                start, end = (minutes / 60 for minutes in hours)
+                fill_rect(cr, x, 0, cw, start * m.hour_h, pal.off)
+                fill_rect(cr, x, end * m.hour_h, cw, (24 - end) * m.hour_h, pal.off)
         for hour in range(24):
             y = hour * m.hour_h
             if hour:

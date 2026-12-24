@@ -11,9 +11,10 @@ from datetime import date, datetime, time, timedelta
 from gi.repository import Adw, Gtk
 
 from ..i18n import N_, _
-from ..model import ical
+from ..model import ical, workhours
 from ..model.dates import date_format
 from ..model.freetimes import Span, free_times, next_days
+from ..model.workhours import USUAL, Hours
 from .dialogs import FormDialog
 from .draw import fmt_time_range
 from .pickers import TimeButton
@@ -46,11 +47,14 @@ def as_text(free: dict[date, list[Span]], tzid: str) -> str:
 
 def free_times_dialog(
     busy: Callable[[datetime, datetime], list[Span]],
-    opens: time,
-    closes: time,
+    week: list[Hours | None],
     on_copy: Callable[[str], None],
 ) -> FormDialog:
-    """busy: the times that are taken between two moments."""
+    """busy: the times that are taken between two moments. week: the working hours."""
+    known = [hours for hours in week if hours] or [USUAL]
+    opens, closes = min(start for start, _end in known), max(end for _start, end in known)
+    # Midnight is no time of the same day: a day that ends then ends a minute before.
+    opens, closes = (time(*divmod(min(m, 24 * 60 - 1), 60)) for m in (opens, closes))
     days = Adw.ComboRow(title=_("Days"), model=Gtk.StringList.new([_(label) for label, *_rest in DAYS]))
     least = Adw.ComboRow(title=_("At Least"), model=Gtk.StringList.new([_(label) for label, _m in LEAST]))
     least.set_selected(1)
@@ -79,17 +83,19 @@ def free_times_dialog(
 
     def update(*_args) -> None:
         _label, count, workdays = DAYS[days.get_selected()]
-        dates = next_days(date.today(), count, workdays)
+        dates = next_days(date.today(), count, workhours.workdays(week) if workdays else range(7))
         start = datetime.combine(dates[0], time())
         taken = busy(start - ROOM, datetime.combine(dates[-1], time()) + timedelta(days=1) + ROOM)
         between = sorted((first.get_time(), last.get_time()))
-        free = free_times(
-            taken,
-            dates,
-            *between,
-            timedelta(minutes=LEAST[least.get_selected()][1]),
-            ROOM if room.get_active() else timedelta(),
-        )
+        long = timedelta(minutes=LEAST[least.get_selected()][1])
+        around = ROOM if room.get_active() else timedelta()
+        free = {}
+        for day in dates:
+            opens_at, closes_at = between
+            hours = week[day.weekday()]
+            if hours and between == [opens, closes]:  # not changed here: each day's own
+                opens_at, closes_at = (time(*divmod(min(m, 24 * 60 - 1), 60)) for m in hours)
+            free |= free_times(taken, [day], opens_at, closes_at, long, around)
         text.get_buffer().set_text(as_text(free, zones[zone.get_selected()]))
 
     def copy() -> None:

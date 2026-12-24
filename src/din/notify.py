@@ -7,7 +7,8 @@ Used by the app (reminders.py) and by the small helper that waits while the app 
 closed (waiting.py). No GTK here: that's most of what makes the app big.
 
 An item is a plain dictionary: title, body, day (ISO date to show when it's clicked),
-id, join (a video meeting's link, or ""), and in the list also at (Unix time).
+id, join (a video meeting's link, or ""), task (its list and uid, or ""), and in the
+list also at (Unix time).
 """
 
 from __future__ import annotations
@@ -24,7 +25,7 @@ from .model.files import atomic_write
 
 LIMIT = 500  # items kept in the list: far more than a day's worth
 MAX_FILE = 4 * 1024 * 1024
-TEXTS = ("title", "body", "day", "id", "join")
+TEXTS = ("title", "body", "day", "id", "join", "task")
 
 
 def list_path() -> Path:
@@ -61,6 +62,12 @@ def send(app: Gio.Application, item: dict, snooze_minutes: int) -> None:
     note.set_body(item["body"])
     day = GLib.Variant.new_string(item["day"])
     note.set_default_action_and_target("app.show-date", day)
+    if item["id"].startswith("summary-"):  # nothing to do about it
+        app.send_notification(item["id"], note)
+        return
+    if item.get("task"):
+        task = GLib.Variant.new_string(item["task"])
+        note.add_button_with_target(_("Mark as Done"), "app.finish-task", task)
     note.add_button_with_target(
         ngettext("Snooze {n} Minute", "Snooze {n} Minutes", snooze_minutes).format(n=snooze_minutes),
         "app.snooze",
@@ -68,6 +75,6 @@ def send(app: Gio.Application, item: dict, snooze_minutes: int) -> None:
     )
     if item.get("join"):
         note.add_button_with_target(_("Join"), "app.join", GLib.Variant.new_string(item["join"]))
-    else:
+    elif not item.get("task"):
         note.add_button_with_target(_("Open"), "app.show-date", day)
     app.send_notification(item["id"], note)

@@ -5,19 +5,19 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from datetime import date, datetime, time, timedelta
 
 Span = tuple[datetime, datetime]
 STEP = timedelta(minutes=30)  # free times begin and end on the half hour
 
 
-def next_days(after: date, count: int, workdays: bool) -> list[date]:
-    """The count days after one, or that many from Monday to Friday."""
+def next_days(after: date, count: int, weekdays: Collection[int] = range(7)) -> list[date]:
+    """The next count days after one that are one of the weekdays (Monday is 0)."""
     out, day = [], after
     while len(out) < count:
         day += timedelta(days=1)
-        if not workdays or day.weekday() < 5:
+        if day.weekday() in weekdays:
             out.append(day)
     return out
 

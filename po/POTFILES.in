@@ -67,3 +67,4 @@ src/din/widgets/templates.py
 src/din/widgets/pickers.py
 src/din/widgets/shortcuts.py
 src/din/widgets/datapage.py
+src/din/widgets/workhours.py

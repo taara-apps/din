@@ -89,7 +89,7 @@ class Waiting(Gio.Application):
         self.made, self.items = notify.read_list()
         self._began = time.monotonic()
         # Where the desktop hands a click to the program that sent the notification.
-        for name in ("show-date", "join", "snooze"):
+        for name in ("show-date", "join", "snooze", "finish-task"):
             action = Gio.SimpleAction.new(name, GLib.VariantType.new("s"))
             action.connect("activate", self._on_action)
             self.add_action(action)
