@@ -11,6 +11,7 @@ from datetime import date, datetime, time, timedelta
 
 from ..i18n import N_, _, ngettext
 from ..layout import DragState
+from ..model import otherdates
 from ..model.dates import date_format
 from ..model.models import Occurrence, TaskMark, days_covered
 from .canvas import Canvas
@@ -270,12 +271,20 @@ class MonthView(Canvas):
             fill_rect(cr, num_x, num_y, num_w, num_h, pal.accent_bg, num_h / 2)
         color = pal.accent_fg if d == today else pal.fg if in_month else pal.dim
         text(cr, self, label, num_x, num_y, num_w, num_h, color, font=date_font, align="center")
+        num_right = num_x + num_w
+        kind = "" if compact or narrow else self.host.config["second-calendar"]
+        if kind:  # small, after the date
+            other = otherdates.label(kind, d, month=d.day == 1 and in_month)
+            other_w = text_width(self, other, tiny)
+            if other and num_right + PAD + other_w < x + cw - PAD:
+                text(cr, self, other, num_right + PAD, num_y, other_w + 1, num_h, pal.dim, font=tiny)
+                num_right += PAD + other_w
         cond = None if compact else self.host.weather.day(d)
         if cond:  # the day's forecast high, on the date's line at the right
             icon = line_height(self, tiny)
             tw = text_width(self, cond.temperature_text, tiny)
             right = x + cw - 2 * PAD
-            if right - tw - icon - 4 > num_x + num_w:
+            if right - tw - icon - 4 > num_right:
                 text(cr, self, cond.temperature_text, right - tw, num_y, tw + 1, num_h, pal.dim, font=tiny)
                 symbolic_icon(
                     cr, self, cond.icon, right - tw - icon - 4, num_y + (num_h - icon) / 2, icon, pal.dim

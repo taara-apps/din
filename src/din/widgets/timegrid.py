@@ -14,7 +14,7 @@ from gi.repository import Gdk, GLib, Gtk
 from .. import worldclock
 from ..i18n import N_, _, ngettext, pgettext
 from ..layout import MIN_BLOCK, DragState, assign_lanes, layout_columns
-from ..model import ical
+from ..model import ical, otherdates
 from ..model.dates import date_format, fmt_day
 from ..model.models import Event, Occurrence, TaskMark, days_covered, overlaps
 from . import workhours
@@ -565,6 +565,14 @@ class _Header(Canvas):
                 font=title,
                 align="center",
             )
+            if kind := self.host.config["second-calendar"]:  # small, after the date
+                tiny = self.theme.font("draw-tiny")
+                other = otherdates.label(kind, d, month=d == self.view.dates()[0])
+                number = max(num_h, text_width(self, str(d.day), title) + 12)
+                other_x = x + (cw + number) / 2 + 4
+                if text_width(self, other, tiny) > x + cw - other_x:
+                    other = otherdates.label(kind, d).split(" ")[0]
+                text(cr, self, other, other_x, num_y, x + cw - other_x, num_h, pal.dim, font=tiny)
             cond = self.host.weather.day(d) if m.weather_h else None
             if cond:  # the day's forecast: icon, high and low, centered under the date
                 icon = m.caption_h

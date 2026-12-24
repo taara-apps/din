@@ -27,6 +27,5 @@ def test_under_the_title():
     task = Task("Trip", due=date.today(), rrule="FREQ=YEARLY", steps=[Task("a", done=True), Task("b")])
     assert row_text(task) == "Due today · Every year · 1 of 2 steps"
     assert row_text(Task("Someday")) == ""
-    assert row_text(Task("Done", due=datetime.now(), done=True, rrule="FREQ=DAILY")).startswith(
-        "Due today at"
-    )
+    done = Task("Done", due=datetime.now(), done=True, rrule="FREQ=DAILY")
+    assert row_text(done).startswith("Due today at") and "Every" not in row_text(done)

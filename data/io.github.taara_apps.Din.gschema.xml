@@ -71,6 +71,16 @@
       <default>false</default>
       <summary>Hide weekends in the week and month views</summary>
     </key>
+    <key name="second-calendar" type="s">
+      <choices>
+        <choice value=""/>
+        <choice value="hijri"/>
+        <choice value="hebrew"/>
+        <choice value="chinese"/>
+      </choices>
+      <default>""</default>
+      <summary>Dates of another calendar beside the usual ones</summary>
+    </key>
     <key name="show-tasks" type="b">
       <default>true</default>
       <summary>Show open tasks on the day they're due, in the day, week and month views</summary>
