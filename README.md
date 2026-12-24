@@ -287,6 +287,7 @@ src/din/
     caldav.py       talking to a calendar server (with the caldav package)
     sync.py         keeping a server's calendar and its copy here the same
     passwords.py    the accounts' passwords, in the computer's password store
+    oauth.py        signing in on the service's own page in the browser (Google)
     repeat.py       how an event repeats, in one sentence
     dates.py        date formats that follow the region
     quickadd.py     parses “Lunch with Sam tomorrow 1pm”
@@ -347,6 +348,17 @@ data/             desktop entry, app metadata, settings schema and D-Bus service
 design/taara/     the Taara brand book: principles, layout, components, logos and icons
 build-aux/        the Flatpak manifests (release, and Devel for development builds)
 ```
+
+## Google accounts
+
+Din has its own Google sign-in, but shows it only once Din is registered with Google. Until then, add Google in GNOME Settings → Online Accounts. To register it:
+
+1. At [console.cloud.google.com](https://console.cloud.google.com), make a project and turn on the **CalDAV API** and the **Google Calendar API**.
+2. Set up the consent screen for external users, with the scopes `openid`, `email` and `https://www.googleapis.com/auth/calendar`.
+3. Make an OAuth client of the type **Desktop app**.
+4. Try it from source: `DIN_GOOGLE_CLIENT="ID:SECRET" uv run din`. Then put both in `GOOGLE_CLIENT` and `GOOGLE_SECRET` in `src/din/model/oauth.py`. (For desktop apps, Google doesn't treat this secret as one.)
+
+Until Google has verified Din, it warns people when they sign in and allows only 100 of them.
 
 ## License
 

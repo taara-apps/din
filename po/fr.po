@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Din\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 11:58-0500\n"
+"POT-Creation-Date: 2026-12-24 12:02-0500\n"
 "PO-Revision-Date: 2026-09-26 12:00-0400\n"
 "Last-Translator: Din contributors\n"
 "Language-Team: French\n"
@@ -918,160 +918,204 @@ msgstr "{degrees}°"
 msgid "{high}° / {low}°"
 msgstr "{high}° / {low}°"
 
-#: src/din/widgets/accounts.py:44
+#: src/din/widgets/accounts.py:45
 msgid "Needs an app-specific password"
 msgstr ""
 
-#: src/din/widgets/accounts.py:46
+#: src/din/widgets/accounts.py:47
 msgid "Apple Account _Email"
 msgstr ""
 
-#: src/din/widgets/accounts.py:47
+#: src/din/widgets/accounts.py:48
 msgid "App-Specific _Password"
 msgstr ""
 
-#: src/din/widgets/accounts.py:49
+#: src/din/widgets/accounts.py:50
 msgid ""
 "Make an app-specific password at account.apple.com, under Sign-In and "
 "Security. Your usual password doesn’t work here."
 msgstr ""
 
-#: src/din/widgets/accounts.py:57
+#: src/din/widgets/accounts.py:58
+msgid "Sign in in your browser"
+msgstr ""
+
+#: src/din/widgets/accounts.py:63
+msgid ""
+"Google’s own page opens in your browser. Din never sees your password: it "
+"gets a key for your calendars, and keeps it in your computer’s password "
+"store."
+msgstr ""
+
+#: src/din/widgets/accounts.py:70
 msgid "Your server’s address"
 msgstr ""
 
-#: src/din/widgets/accounts.py:59 src/din/widgets/accounts.py:71
+#: src/din/widgets/accounts.py:72 src/din/widgets/accounts.py:84
 #, fuzzy
 msgid "_User Name"
 msgstr "_Nom"
 
-#: src/din/widgets/accounts.py:60
+#: src/din/widgets/accounts.py:73
 msgid "App _Password"
 msgstr ""
 
-#: src/din/widgets/accounts.py:62
+#: src/din/widgets/accounts.py:75
 msgid ""
 "In Nextcloud, make an app password under Settings, then Security. You can "
 "turn it off there at any time."
 msgstr ""
 
-#: src/din/widgets/accounts.py:68
+#: src/din/widgets/accounts.py:81
 #, fuzzy
 msgid "Other CalDAV Server"
 msgstr "Agendas"
 
-#: src/din/widgets/accounts.py:69
+#: src/din/widgets/accounts.py:82
 msgid "Fastmail, mailbox.org, your own server"
 msgstr ""
 
-#: src/din/widgets/accounts.py:72
+#: src/din/widgets/accounts.py:85
 msgid "_Password"
 msgstr ""
 
-#: src/din/widgets/accounts.py:73
+#: src/din/widgets/accounts.py:86
 msgid "If your provider has app passwords, use one here."
 msgstr ""
 
-#: src/din/widgets/accounts.py:86
+#: src/din/widgets/accounts.py:104
+msgid ""
+"Google didn’t let Din in. Sign in again, and allow it to see and change your "
+"calendars."
+msgstr ""
+
+#: src/din/widgets/accounts.py:106
 msgid ""
 "The server didn’t accept this password. Check it, or make a new app password."
 msgstr ""
 
-#: src/din/widgets/accounts.py:87
+#: src/din/widgets/accounts.py:107
 #, fuzzy
 msgid "There are no calendars at this address. Check it for mistakes."
 msgstr "Il n’y a pas d’agenda en ligne à actualiser"
 
-#: src/din/widgets/accounts.py:88
+#: src/din/widgets/accounts.py:108
 msgid "The server didn’t answer. Check the address and your connection."
 msgstr ""
 
-#: src/din/widgets/accounts.py:89
+#: src/din/widgets/accounts.py:109
 msgid "The server couldn’t prove who it is, so your password wasn’t sent."
 msgstr ""
 
-#: src/din/widgets/accounts.py:90
+#: src/din/widgets/accounts.py:110
 msgid "This address isn’t secure (https), so your password wasn’t sent."
 msgstr ""
 
-#: src/din/widgets/accounts.py:91
+#: src/din/widgets/accounts.py:111
 msgid "The server gave an answer Din doesn’t understand. Try again later."
 msgstr ""
 
-#: src/din/widgets/accounts.py:92
+#: src/din/widgets/accounts.py:112
+msgid "That’s another account. Sign in with the one that’s here already."
+msgstr ""
+
+#: src/din/widgets/accounts.py:113
 #, fuzzy
 msgid "The calendars couldn’t be saved on this computer. Is the disk full?"
 msgstr "L’agenda est enregistré sur cet ordinateur."
 
-#: src/din/widgets/accounts.py:93
+#: src/din/widgets/accounts.py:114
 #, fuzzy
 msgid "Something went wrong. Try again later."
 msgstr "Un problème est survenu"
 
-#: src/din/widgets/accounts.py:100
+#: src/din/widgets/accounts.py:121
 #, fuzzy
 msgid "syncing…"
 msgstr "Chargement…"
 
-#: src/din/widgets/accounts.py:102
+#: src/din/widgets/accounts.py:123
 msgid "sign in again"
 msgstr ""
 
-#: src/din/widgets/accounts.py:104
+#: src/din/widgets/accounts.py:125
 msgid "the server didn’t answer"
 msgstr ""
 
-#: src/din/widgets/accounts.py:106
+#: src/din/widgets/accounts.py:127
 #, fuzzy, python-brace-format
 msgid "“{calendar}” didn’t sync"
 msgstr "Cet agenda n’est pas disponible pour le moment"
 
-#: src/din/widgets/accounts.py:108
+#: src/din/widgets/accounts.py:129
 msgid "didn’t sync"
 msgstr ""
 
-#: src/din/widgets/accounts.py:112
+#: src/din/widgets/accounts.py:133
 #, fuzzy, python-brace-format
 msgid "synced at {time}"
 msgstr "Fermé à {time}"
 
-#: src/din/widgets/accounts.py:113
+#: src/din/widgets/accounts.py:134
 #, python-brace-format
 msgid "synced {when}"
 msgstr ""
 
-#: src/din/widgets/accounts.py:114
+#: src/din/widgets/accounts.py:135
 msgid "not synced yet"
 msgstr ""
 
-#: src/din/widgets/accounts.py:165
+#: src/din/widgets/accounts.py:186
 msgid "Sign _In"
 msgstr ""
 
-#: src/din/widgets/accounts.py:170
+#: src/din/widgets/accounts.py:191
 msgid "Server _Address"
 msgstr ""
 
-#: src/din/widgets/accounts.py:253 src/din/widgets/updates.py:202
+#: src/din/widgets/accounts.py:274 src/din/widgets/accounts.py:331
+#: src/din/widgets/updates.py:202
 msgid "_Try Again"
 msgstr ""
 
-#: src/din/widgets/accounts.py:262 src/din/widgets/accounts.py:266
+#: src/din/widgets/accounts.py:286
+msgid "_Open Browser"
+msgstr ""
+
+#: src/din/widgets/accounts.py:302
+msgid "You’re Signed In"
+msgstr ""
+
+#: src/din/widgets/accounts.py:303
+msgid "You can close this page and go back to Din."
+msgstr ""
+
+#: src/din/widgets/accounts.py:309
+#, fuzzy
+msgid "_Open Again"
+msgstr "_Ouvrir"
+
+#: src/din/widgets/accounts.py:310
+#, python-brace-format
+msgid "Finish signing in to {service} in your browser."
+msgstr ""
+
+#: src/din/widgets/accounts.py:347 src/din/widgets/accounts.py:351
 #, fuzzy
 msgid "Add Account"
 msgstr "_Comptes en ligne"
 
-#: src/din/widgets/accounts.py:269
+#: src/din/widgets/accounts.py:354
 msgid "Din connects by itself. No other calendar app is needed."
 msgstr ""
 
-#: src/din/widgets/accounts.py:286
+#: src/din/widgets/accounts.py:371
 msgid ""
 "Only calendars and tasks are used. Passwords go into your computer’s "
 "password store, never into Din’s files."
 msgstr ""
 
-#: src/din/widgets/accounts.py:317 src/din/widgets/calendars.py:408
+#: src/din/widgets/accounts.py:403 src/din/widgets/calendars.py:408
 #: src/din/widgets/calendars.py:546 src/din/widgets/editor.py:151
 #: src/din/widgets/editor.py:348 src/din/widgets/editor.py:785
 #: src/din/widgets/editor.py:872 src/din/widgets/tasks.py:213
@@ -1079,77 +1123,77 @@ msgstr ""
 msgid "_Add"
 msgstr "_Ajouter"
 
-#: src/din/widgets/accounts.py:322 src/din/widgets/accounts.py:510
+#: src/din/widgets/accounts.py:408 src/din/widgets/accounts.py:598
 #: src/din/widgets/calendars.py:117 src/din/widgets/calendars.py:129
 #: src/din/widgets/dock.py:26 src/din/widgets/dock.py:95
 #: src/din/ui/window.blp:246
 msgid "Calendars"
 msgstr "Agendas"
 
-#: src/din/widgets/accounts.py:322 src/din/widgets/accounts.py:510
+#: src/din/widgets/accounts.py:408 src/din/widgets/accounts.py:598
 #: src/din/widgets/calendars.py:134
 #, fuzzy
 msgid "Task Lists"
 msgstr "Tâches"
 
-#: src/din/widgets/accounts.py:336 src/din/widgets/accounts.py:581
+#: src/din/widgets/accounts.py:422 src/din/widgets/accounts.py:671
 msgid "Read-only"
 msgstr "Lecture seule"
 
-#: src/din/widgets/accounts.py:348
+#: src/din/widgets/accounts.py:434
 #, python-brace-format
 msgid ""
 "“{account}” in GNOME’s Online Accounts seems to be the same account. Turn "
 "off Calendar for it there, or its events show twice."
 msgstr ""
 
-#: src/din/widgets/accounts.py:354
+#: src/din/widgets/accounts.py:440
 msgid "Those you leave out stay on the server. You can add them later."
 msgstr ""
 
-#: src/din/widgets/accounts.py:382 src/din/widgets/accounts.py:391
+#: src/din/widgets/accounts.py:468 src/din/widgets/accounts.py:477
 #, fuzzy
 msgid "Accounts"
 msgstr "_Comptes en ligne…"
 
-#: src/din/widgets/accounts.py:393
+#: src/din/widgets/accounts.py:479
 msgid ""
 "Din connects to these by itself. Passwords are kept in your computer’s "
 "password store."
 msgstr ""
 
-#: src/din/widgets/accounts.py:395
+#: src/din/widgets/accounts.py:481
 #, fuzzy
 msgid "_Add Account…"
 msgstr "_Comptes en ligne"
 
-#: src/din/widgets/accounts.py:399 src/din/widgets/accounts.py:516
+#: src/din/widgets/accounts.py:485 src/din/widgets/accounts.py:604
 msgid "Syncing"
 msgstr ""
 
-#: src/din/widgets/accounts.py:401
+#: src/din/widgets/accounts.py:487
 msgid "_Check for Changes"
 msgstr ""
 
-#: src/din/widgets/accounts.py:410
+#: src/din/widgets/accounts.py:496
 msgid "Sync on _Mobile Data"
 msgstr ""
 
-#: src/din/widgets/accounts.py:411
+#: src/din/widgets/accounts.py:497
 msgid "Otherwise it waits when the connection is charged by use"
 msgstr ""
 
-#: src/din/widgets/accounts.py:417 src/din/widgets/accounts.py:521
+#: src/din/widgets/accounts.py:503 src/din/widgets/accounts.py:609
 #: src/din/ui/window.blp:67
 msgid "_Sync Now"
 msgstr ""
 
-#: src/din/widgets/accounts.py:420
+#: src/din/widgets/accounts.py:506
 #, fuzzy
 msgid "GNOME’s Online Accounts"
 msgstr "_Comptes en ligne…"
 
-#: src/din/widgets/accounts.py:422
+#: src/din/widgets/accounts.py:508
 #, fuzzy
 msgid ""
 "Google, Microsoft 365 and Exchange accounts are added in GNOME Settings, and "
@@ -1159,128 +1203,132 @@ msgstr ""
 "serveurs CalDAV s’ajoutent dans Comptes en ligne et apparaissent ici "
 "automatiquement."
 
-#: src/din/widgets/accounts.py:424
+#: src/din/widgets/accounts.py:510
 msgid "_Online Accounts"
 msgstr "_Comptes en ligne"
 
-#: src/din/widgets/accounts.py:427
+#: src/din/widgets/accounts.py:513
 msgid "Moving From Another App"
 msgstr ""
 
-#: src/din/widgets/accounts.py:428
+#: src/din/widgets/accounts.py:514
 #, fuzzy
 msgid "_Bring Calendars Over…"
 msgstr "_Nouvel agenda…"
 
-#: src/din/widgets/accounts.py:458 src/din/widgets/calendars.py:66
+#: src/din/widgets/accounts.py:544 src/din/widgets/calendars.py:66
 msgid "On This Computer"
 msgstr "Sur cet ordinateur"
 
-#: src/din/widgets/accounts.py:459 src/din/widgets/datapage.py:47
+#: src/din/widgets/accounts.py:545 src/din/widgets/datapage.py:47
 #, python-brace-format
 msgid "{calendars}, {lists}"
 msgstr ""
 
-#: src/din/widgets/accounts.py:460 src/din/widgets/datapage.py:43
+#: src/din/widgets/accounts.py:546 src/din/widgets/datapage.py:43
 #, fuzzy, python-brace-format
 msgid "{n} calendar"
 msgid_plural "{n} calendars"
 msgstr[0] "agenda {name}"
 msgstr[1] "agenda {name}"
 
-#: src/din/widgets/accounts.py:461 src/din/widgets/datapage.py:46
+#: src/din/widgets/accounts.py:547 src/din/widgets/datapage.py:46
 #, fuzzy, python-brace-format
 msgid "{n} task list"
 msgid_plural "{n} task lists"
 msgstr[0] "{n} tâche pour aujourd’hui"
 msgstr[1] "{n} tâches pour aujourd’hui"
 
-#: src/din/widgets/accounts.py:470 src/din/widgets/calendars.py:214
+#: src/din/widgets/accounts.py:556 src/din/widgets/calendars.py:214
 #, python-brace-format
 msgid "{place} · {status}"
 msgstr ""
 
-#: src/din/widgets/accounts.py:492
+#: src/din/widgets/accounts.py:580
 msgid "Only when asked"
 msgstr ""
 
-#: src/din/widgets/accounts.py:494
+#: src/din/widgets/accounts.py:582
 #, fuzzy
 msgid "Every hour"
 msgstr "Tous les ans"
 
-#: src/din/widgets/accounts.py:495
+#: src/din/widgets/accounts.py:583
 #, fuzzy, python-brace-format
 msgid "Every {n} minute"
 msgid_plural "Every {n} minutes"
 msgstr[0] "{n} minute avant"
 msgstr[1] "{n} minutes avant"
 
-#: src/din/widgets/accounts.py:517
+#: src/din/widgets/accounts.py:605
 #, fuzzy
 msgid "Last Synced"
 msgstr "Semaine"
 
-#: src/din/widgets/accounts.py:524
+#: src/din/widgets/accounts.py:612
 msgid "Sign-In"
 msgstr ""
 
-#: src/din/widgets/accounts.py:525
+#: src/din/widgets/accounts.py:613
 msgid "Server Address"
 msgstr ""
 
-#: src/din/widgets/accounts.py:528
+#: src/din/widgets/accounts.py:617
 msgid "User Name"
 msgstr ""
 
-#: src/din/widgets/accounts.py:531
+#: src/din/widgets/accounts.py:620
+msgid "_Sign In Again…"
+msgstr ""
+
+#: src/din/widgets/accounts.py:620
 msgid "Change _Password…"
 msgstr ""
 
-#: src/din/widgets/accounts.py:534
+#: src/din/widgets/accounts.py:624
 #, fuzzy
 msgid "_Remove Account…"
 msgstr "Supprimer l’agenda"
 
-#: src/din/widgets/accounts.py:554
+#: src/din/widgets/accounts.py:644
 #, fuzzy
 msgid "Not yet"
 msgstr "Pas encore de réponse"
 
-#: src/din/widgets/accounts.py:556
+#: src/din/widgets/accounts.py:646
 #, fuzzy
 msgid "Syncing…"
 msgstr "Chargement…"
 
-#: src/din/widgets/accounts.py:559
+#: src/din/widgets/accounts.py:649
 #, python-brace-format
 msgid ""
 "“{calendar}” isn’t on the server any more, or can’t be read. Its copy stays "
 "here."
 msgstr ""
 
-#: src/din/widgets/accounts.py:601 src/din/window.py:2783
+#: src/din/widgets/accounts.py:691 src/din/window.py:2783
 msgid "You’re working offline"
 msgstr ""
 
-#: src/din/widgets/accounts.py:606 src/din/window.py:2805
+#: src/din/widgets/accounts.py:696 src/din/window.py:2805
 msgid "Signed in"
 msgstr ""
 
-#: src/din/widgets/accounts.py:610
+#: src/din/widgets/accounts.py:700
 #, fuzzy
 msgid "Remove Account?"
 msgstr "Retirer l’invité"
 
-#: src/din/widgets/accounts.py:612
+#: src/din/widgets/accounts.py:702
 #, fuzzy, python-brace-format
 msgid ""
 "“{name}” and its calendars will no longer show in Din. Nothing changes on "
 "the server."
 msgstr "« {name} » et tous ses évènements seront définitivement supprimés."
 
-#: src/din/widgets/accounts.py:615 src/din/widgets/calendars.py:603
-#: src/din/widgets/dialogs.py:31 src/din/widgets/dialogs.py:56
+#: src/din/widgets/accounts.py:705 src/din/widgets/calendars.py:603
+#: src/din/widgets/dialogs.py:50 src/din/widgets/dialogs.py:75
 #: src/din/widgets/editor.py:211 src/din/widgets/editor.py:1328
 #: src/din/widgets/updates.py:171 src/din/widgets/updates.py:181
 #: src/din/window.py:2731 src/din/ui/editor.blp:21
@@ -1288,7 +1336,7 @@ msgstr "« {name} » et tous ses évènements seront définitivement supprimé
 msgid "_Cancel"
 msgstr "_Annuler"
 
-#: src/din/widgets/accounts.py:616 src/din/widgets/calendars.py:606
+#: src/din/widgets/accounts.py:706 src/din/widgets/calendars.py:606
 msgid "_Remove"
 msgstr "_Supprimer"
 
@@ -3479,16 +3527,16 @@ msgstr[1] "Trajet · {n} min"
 msgid "Travel · {n} h"
 msgstr "Trajet · {n} h"
 
-#: src/din/widgets/updates.py:63
+#: src/din/widgets/updates.py:64
 #, python-brace-format
 msgid "Din {version} is available"
 msgstr ""
 
-#: src/din/widgets/updates.py:69 src/din/ui/print-dialog.blp:117
+#: src/din/widgets/updates.py:70 src/din/ui/print-dialog.blp:117
 msgid "_Show"
 msgstr "_Afficher"
 
-#: src/din/widgets/updates.py:76
+#: src/din/widgets/updates.py:77
 msgid "See what’s new and how to get it"
 msgstr ""
 
