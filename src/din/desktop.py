@@ -72,6 +72,14 @@ def _write_if_changed(path: Path, content: str) -> bool:
     return False
 
 
+def _from_source(path: Path) -> bool:
+    """Was this entry written by a Din that ran from its source folder?"""
+    try:
+        return " -m din" in path.read_text(errors="replace")
+    except OSError:
+        return False
+
+
 def install() -> None:
     """Register Din with the desktop so it has a name and icon.
 
@@ -81,10 +89,14 @@ def install() -> None:
         return  # the Flatpak brings its own launcher, icons and D-Bus service
     if COMMAND or flatpak_installed():
         # The package has its own launcher. One left by running Din from the source
-        # folder would open that copy from the app grid instead.
-        for path in (LAUNCHER_PATH, DBUS_SERVICE_PATH, ICON_PATH, SYMBOLIC_ICON_PATH):
-            path.unlink(missing_ok=True)
-        if COMMAND and AUTOSTART_PATH.exists():
+        # folder would open that copy from the app grid instead. (One the person changed
+        # with a menu editor is theirs.)
+        if _from_source(LAUNCHER_PATH):
+            for path in (LAUNCHER_PATH, ICON_PATH, SYMBOLIC_ICON_PATH):
+                path.unlink(missing_ok=True)
+        if _from_source(DBUS_SERVICE_PATH):
+            DBUS_SERVICE_PATH.unlink()
+        if COMMAND and _from_source(AUTOSTART_PATH):
             set_autostart(True)
         return
     if _write_if_changed(LAUNCHER_PATH, _desktop_entry(background=False)):
