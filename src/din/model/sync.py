@@ -250,6 +250,7 @@ class Sync:
         self._removed_folder = removed_folder
         self._readonly = readonly
         self.result = Result()
+        self.refused_new: set[str] = set()  # UIDs the server didn't take as new events
 
     def run(self) -> Result:
         """Raises DavError, or GLib.Error if the copy can't be written. What was done until
@@ -264,6 +265,16 @@ class Sync:
         finally:
             self.state.save()
         return self.result
+
+    def try_again(self) -> None:
+        """Send the refused new events once more. An event moved between two calendars of
+        an account can only be added to one once it's gone from the other: many servers
+        don't take the same UID twice."""
+        for uid in self.refused_new:
+            self.state.refused.pop(uid, None)
+        self.refused_new = set()
+        self.result.refused = []
+        self.run()
 
     def _round(self) -> bool:
         """One comparison of both sides. True: something was in the way, compare again."""
@@ -398,12 +409,14 @@ class Sync:
         known = self.state.items.get(uid)
         href = known.href if known and not new else urljoin(self.url.rstrip("/") + "/", _file_name(uid))
         answer = self.server.put(href, text, known.etag if known and not new else None)
-        if answer.status in (404, 409, 410, 412):
-            if answer.status != 412 and new:
-                raise DavError(caldav.ADDRESS, f"PUT answered {answer.status}")
+        if answer.status == 412 or (answer.status in (404, 409, 410) and not new):
             return True  # changed or deleted there meanwhile
+        if answer.status in (404, 410):
+            raise DavError(caldav.ADDRESS, f"PUT answered {answer.status}")
         if 400 <= answer.status < 500 and answer.status not in (408, 423, 425, 429):
             self.state.refused[uid] = now  # not sent again until it's changed
+            if new:
+                self.refused_new.add(uid)
             self.result.refused.append(self._on_worker(lambda: self.mirror.title(uid)))
             return False
         if not 200 <= answer.status < 300:

@@ -199,7 +199,7 @@ Preferences (`Ctrl+,`) apply right away. The window has a search of its own.
 - **Calendar view:** first day of the week, whether the week view shows 7, 4 or 3 days, hiding weekends, tasks in the calendar, week numbers, the Year view, and a **second calendar**: Hijri, Hebrew or Chinese dates beside the usual ones, worked out on your computer.
 - **Time:** 12 or 24-hour times (the system's setting unless you choose), the time zone Din shows times in, and a second time zone next to the hours.
 - **Accounts:** adding and removing them, how often they sync (every 15 minutes unless you choose), and whether to sync on mobile data.
-- **Work Offline** turns off everything online at once: weather, places, looking for updates and syncing Din’s accounts.
+- **Work Offline** turns off weather, places and looking for updates, and pauses syncing Din’s accounts.
 - **Weather and places:** looking things up online (off until you turn it on), showing the weather, and the weather's place.
 - **GNOME:** showing Din's calendars in GNOME Calendar and the top bar (on by default).
 - **Working hours:** different ones for each day, and whether to shade the time outside them in the day and week views.

@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import sys
+import time
 from collections.abc import Callable
 from datetime import date
 from importlib.resources import files
@@ -76,6 +77,9 @@ def _add_donate_row(about: Adw.AboutDialog, parent: Gtk.Window) -> bool:
             listbox.append(donate)
             return True
     return False
+
+
+SEND_S = 4  # how long quitting waits for the calendar servers
 
 
 class Application(Adw.Application):
@@ -186,7 +190,7 @@ class Application(Adw.Application):
 
     def _on_close_request(self, window: Window) -> bool:
         window.save_state()
-        if not self.backend.writing:
+        if not (self.backend.writing or window.accounts.unsent):
             return False
         window.set_visible(False)
         self._when_written(window.destroy)
@@ -196,15 +200,25 @@ class Application(Adw.Application):
         self._when_written(self.quit)
 
     def _when_written(self, then: Callable[[], None]) -> None:
-        """Quit only once every change is in its calendar, and in the undo history."""
+        """Quit only once every change is in its calendar, and in the undo history. A
+        server gets a few seconds too; what it didn't get is sent next time."""
+        began = time.monotonic()
+
+        def unfinished() -> bool:
+            if self.backend.writing:
+                return True
+            if self.window is None or time.monotonic() - began > SEND_S:
+                return False
+            self.window.accounts.send_now()
+            return self.window.accounts.unsent
 
         def look() -> bool:
-            if self.backend.writing:
+            if unfinished():
                 return GLib.SOURCE_CONTINUE
             then()
             return GLib.SOURCE_REMOVE
 
-        if self.backend.writing:
+        if unfinished():
             GLib.timeout_add(50, look)
         else:
             then()
