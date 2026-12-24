@@ -297,6 +297,12 @@ class Window(Adw.ApplicationWindow):
         self.trash = Trash(backend.local.root)
         self.accounts = Accounts(backend, config, self.trash, agent=USER_AGENT)
         self.accounts.connect("changed", lambda *_args: self._update_banner())
+        self.accounts.connect(
+            "not-stored",
+            lambda *_args: self.toast(
+                _("Your password couldn’t be stored, so Din asks for it when it starts again")
+            ),
+        )
         self.accounts.connect("synced", lambda _a, report: self._on_synced(report))
         self.templates = Templates(backend.local.root)
         self._picked: Template | None = None  # in quick add: an event used before
@@ -2807,7 +2813,10 @@ class Window(Adw.ApplicationWindow):
         self.weather.refresh()
         self.apply_settings()
         self._update_banner()
-        self.accounts.sync_now(lambda: None)
+        if self.config["work-offline"]:
+            self.accounts.pause()
+        else:
+            self.accounts.sync_now(lambda: None)
 
     def _on_synced(self, report: Report) -> None:
         """Only what needs the person's attention: syncing itself is silent."""

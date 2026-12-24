@@ -6,21 +6,26 @@ server on this computer. Run via tests/run-eds-tests.sh."""
 
 import os
 import stat
+import threading
 from dataclasses import replace
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import pytest
 
 if not os.environ.get("DIN_EDS_TEST"):
     pytest.skip("needs a private EDS session: run tests/run-eds-tests.sh", allow_module_level=True)
 
+import gi
+
+gi.require_version("ECal", "2.0")
+from gi.repository import ECal
 from test_eds import pump
-from test_sync import PASSWORD, USER, World, ics, titles
+from test_sync import MKCOL, PASSWORD, USER, World, ics, titles
 
 from din.model import accounts
 from din.model.accounts import Accounts, links_of
 from din.model.eds import SHARED_PREFIX, AccountCalendar, Backend
-from din.model.models import Event, Scope, Task
+from din.model.models import Attendee, Event, Reply, Scope, Task
 from din.model.trash import Trash
 
 NINE = datetime(2026, 12, 24, 9)
@@ -281,3 +286,117 @@ def test_gnome_sees_an_accounts_calendars(world, make):
     pump(din.backend, lambda: din.backend.shared(cal))
     din.accounts.remove(account)
     pump(din.backend, lambda: din.backend.registry.ref_source(SHARED_PREFIX + "copy-of-work") is None)
+
+
+@pytest.mark.parametrize("status", ["403 Forbidden", "409 Conflict", "412 Precondition Failed"])
+@pytest.mark.parametrize("target_first", [True, False])
+def test_moving_an_event_between_two_calendars(world, make, tmp_path, status, target_first):
+    """Many servers don't take an event that's still in another of the person's calendars."""
+    body = MKCOL.format(name="Home", comps='<C:comp name="VEVENT"/>')
+    assert world.other._write("MKCOL", world.url("home"), body, {}).status == 201
+    world.put("event-to-move", ics("event-to-move", "Moving"))
+    world.log.clear()
+    din = make()
+    account = din.add(world)
+    account.links.sort(key=lambda link: (link.name == "Home") != target_first)
+
+    def once(method, path, _environ):
+        name = path.rpartition("/")[2]
+        homes = tmp_path.glob(f"server/server/collection-root/{USER}/*/{name}")
+        if method == "PUT" and any(home.parent.name not in path for home in homes):
+            return status, [], b""
+        return None
+
+    world.hook = once
+    work, home = (din.backend.calendar(f"copy-of-{name}") for name in ("work", "home"))
+
+    def move():
+        [comp] = work.client.get_objects_for_uid_sync("event-to-move")[1]
+        home.client.create_object_sync(comp)
+        work.client.remove_object_sync("event-to-move", None, ECal.ObjModType.ALL)
+
+    din.backend.on_worker(move)
+    for _n in range(2):
+        din.sync()
+    assert din.titles("home") == ["Moving"] and din.titles() == []
+    assert titles(world.stored("home")) == {"event-to-move": ["Moving"]} and world.stored() == {}
+    assert din.reports == [] and not din.accounts.problems
+
+
+def test_invitations(world, make):
+    """Answering changes only your answer; inviting writes who invites whom."""
+    guests = (
+        "ORGANIZER:mailto:sam@example.org\r\nATTENDEE;PARTSTAT=ACCEPTED:mailto:sam@example.org\r\n"
+        "ATTENDEE;PARTSTAT=NEEDS-ACTION;RSVP=TRUE;X-ODD=1:mailto:ana@example.org\r\n"
+    )
+    world.put("invited", ics("invited", "Dinner", guests))
+    din = make()
+    account = din.add(world)
+    account.email = "ana@example.org"
+    din.backend.update_account(account)
+    cal = din.backend.calendar("copy-of-work")
+    assert cal.email == "ana@example.org"
+    [o] = din.backend.occurrences(datetime(2026, 12, 24), datetime(2026, 12, 25))
+    o.event.load_people()
+    assert o.event.my_reply(cal.email) == Reply.NONE
+    o.event.attendee(cal.email).reply = Reply.YES
+    din.edit(o)
+    din.backend.create(cal.uid, Event("Party", NINE, TEN, attendees=[Attendee("kim@example.org")]))
+    pump(din.backend, lambda: len(world.stored()) == 2)
+    din.settled()
+    stored = {
+        comps[0].get_summary(): comps[0].as_ical_string().replace("\r\n ", "")
+        for comps in world.stored().values()
+    }
+    dinner, party = stored["Dinner"], stored["Party"]
+    assert "PARTSTAT=ACCEPTED;RSVP=TRUE;X-ODD=1:mailto:ana" in dinner and "ORGANIZER:mailto:sam" in dinner
+    assert "ORGANIZER:mailto:ana@example.org" in party and "mailto:kim@example.org" in party
+    # Nothing here may tell the server, and so the guests, that a meeting is off.
+    world.log.clear()
+    din.accounts.use(account, next(link for link in account.links if link.name == "Work"), False)
+    din.accounts.remove(account)
+    pump(din.backend, lambda: not din.backend.writing)
+    assert world.writes() == []
+
+
+def test_reminders_while_din_is_closed(world, make):
+    """GNOME doesn't see the calendars: the small helper gets their reminders."""
+    from collections import defaultdict
+
+    from din import notify, reminders
+
+    din = make()
+    din.add(world)
+    soon = datetime.now().replace(microsecond=0) + timedelta(hours=2)
+    din.backend.create("copy-of-work", Event("Dentist", soon, soon + timedelta(hours=1), reminders=[10]))
+    pump(din.backend, lambda: din.titles() == ["Dentist"])
+    settings = defaultdict(lambda: None, {"event-reminders": True, "run-in-background": True})
+    service = reminders.ReminderService(None, din.backend, settings)
+    service._ready = True
+    assert service.hand_over()
+    assert any("Dentist" in str(item) for item in notify.read_list()[1])
+
+
+def test_stopping_a_calendar_while_it_syncs(world, make):
+    world.put("e", ics("e", "Theirs"))
+    din = make()
+    account = din.add(world)
+    go = threading.Event()
+    world.hook = lambda *_a: go.wait(5) and None
+    din.accounts.sync(account.id, asked=True)
+    din.accounts.use(account, next(link for link in account.links if link.name == "Work"), False)
+    go.set()
+    din.settled()
+    assert not din.accounts.problems and din.backend.calendar("copy-of-work") is None
+    assert "e" in world.stored()
+
+
+def test_quitting_sends_what_was_just_changed(world, make, monkeypatch):
+    din = make()
+    din.add(world)
+    monkeypatch.setattr(accounts, "AFTER_CHANGE_S", 60)
+    din.backend.create("copy-of-work", Event("Just now", NINE, TEN))
+    pump(din.backend, lambda: din.accounts._waiting)
+    din.accounts.send_now()
+    pump(din.backend, lambda: not din.accounts.unsent)
+    assert len(world.stored()) == 1

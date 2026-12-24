@@ -128,11 +128,13 @@ def available() -> bool:
 
 class Accounts(GObject.Object):
     """changed: an account was added, removed or synced, or has a problem.
-    synced: a sync ended with something to tell (a Report)."""
+    synced: a sync ended with something to tell (a Report).
+    not-stored: an account's password couldn't be put in the password store."""
 
     __gsignals__ = {
         "changed": (GObject.SignalFlags.RUN_LAST, None, ()),
         "synced": (GObject.SignalFlags.RUN_LAST, None, (object,)),
+        "not-stored": (GObject.SignalFlags.RUN_LAST, None, ()),
     }
 
     def __init__(self, backend, config, trash, passwords=None, agent: str = "Din"):
@@ -272,6 +274,23 @@ class Accounts(GObject.Object):
                 waiting[0] -= 1
         return waiting[0]
 
+    @property
+    def unsent(self) -> bool:
+        """Is there a change to send, or one on its way?"""
+        return bool(self._waiting or self._stops)
+
+    def send_now(self) -> None:
+        """Din is about to quit: don't wait for more changes."""
+        for account_id, source in list(self._waiting.items()):
+            GLib.source_remove(source)
+            del self._waiting[account_id]
+            self.sync(account_id)
+
+    def pause(self) -> None:
+        """Work Offline was turned on."""
+        for stop in self._stops.values():
+            stop.cancel()
+
     # -- syncing ----------------------------------------------------------------------
 
     @staticmethod
@@ -313,6 +332,7 @@ class Accounts(GObject.Object):
         try:
             found = server.find() if look else None
             report, problem = Report(account.id), None
+            jobs = []
             for link, cal in calendars:
                 if cal.client is None or cal.error:
                     continue
@@ -326,15 +346,20 @@ class Accounts(GObject.Object):
                     self.backend.local.backups / "removed",
                     cal.readonly,
                 )
+                jobs.append(job)
                 try:
                     job.run()
                 except DavError as e:
                     if e.kind not in (ADDRESS, SERVER):
                         raise
                     problem = Problem(e.kind, str(e), link.name)  # the others may still work
-                finally:
-                    report.conflicts += job.result.conflicts
-                    report.refused += job.result.refused
+            if len(jobs) > 1:
+                for job in jobs:
+                    if job.refused_new:  # it may only now be gone from another calendar
+                        job.try_again()
+            for job in jobs:
+                report.conflicts += job.result.conflicts
+                report.refused += job.result.refused
             return found, report, problem
         finally:
             server.close()
@@ -352,7 +377,12 @@ class Accounts(GObject.Object):
         if self._stops.get(account.id) is stop:
             del self._stops[account.id]
         told = self._told.pop(account.id, [])
-        if self.get(account.id) is None or stop.is_cancelled():  # removed meanwhile, or quitting
+        if self.get(account.id) is None or stop.is_cancelled():
+            # The account was removed, or this sync was stopped: maybe to start another.
+            if account.id in self._again:
+                self._again.discard(account.id)
+                self._soon(account.id, 1)
+            self.emit("changed")
             for done in told:
                 done()
             return
@@ -441,8 +471,10 @@ class Accounts(GObject.Object):
         def store() -> bool:
             return self.passwords.set(account.id, password, f"Din: {name}")
 
-        def after(_ok, _error) -> None:
+        def after(ok, _error) -> None:
             self._stops.pop(account.id, None)
+            if not ok:
+                self.emit("not-stored")
             self._when_open(account.id)
 
         self._thread(store, after)
@@ -459,7 +491,9 @@ class Accounts(GObject.Object):
                 done(problem)
                 return
 
-            def after(_ok, _error) -> None:
+            def after(ok, _error) -> None:
+                if not ok:
+                    self.emit("not-stored")
                 self.problems.pop(account.id, None)
                 self.sync(account.id, asked=True)
                 self.emit("changed")
@@ -478,6 +512,9 @@ class Accounts(GObject.Object):
             link.id = str(uuid.uuid4())
             self.backend.open_link(account, link)
         else:
+            if stop := self._stops.get(account.id):  # it may be using the copy: start over
+                stop.cancel()
+                self._again.add(account.id)
             self.backend.close_link(link)
             link.id = ""
         self._save()
@@ -495,6 +532,7 @@ class Accounts(GObject.Object):
             stop.cancel()
         if source := self._waiting.pop(account.id, 0):
             GLib.source_remove(source)
+        self._again.discard(account.id)
         self.problems.pop(account.id, None)
         self.backend.remove_account(account)
         self._save()
