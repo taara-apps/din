@@ -418,12 +418,19 @@
           <ul>
             <li>open a calendar’s own page to rename it, change its color, show or hide it, export it or remove it (removing asks first, and offers to export);</li>
             <li>create a calendar on this computer;</li>
-            <li>copy calendars from the other apps on your computer, with <b>Bring Calendars Over…</b>;</li>
             <li>subscribe to a calendar link (webcal or https .ics);</li>
-            <li><b>Add Public Holidays…</b> for your country or region, worked out on your computer, with no account needed;</li>
-            <li>open Online Accounts to add Google, Microsoft 365, Nextcloud or iCloud.</li>
+            <li><b>Add Public Holidays…</b> for your country or region, worked out on your computer, with no account needed.</li>
           </ul>
           <p>Events take their calendar’s color, unless you pick one for an event. Birthdays from your contacts, holidays and subscriptions are read-only.</p>
+          <h3 id="accounts">Accounts</h3>
+          <p><b>Preferences → Accounts → Add Account…</b> connects Din to iCloud, Nextcloud or any other CalDAV server, such as Fastmail or your own. Sign in, then choose which calendars and task lists to use; you can change that at any time on the account’s page.</p>
+          <ul>
+            <li><b>iCloud</b> needs an app-specific password, made at account.apple.com under Sign-In and Security.</li>
+            <li><b>Nextcloud</b> needs your server’s address and an app password, made under Settings, then Security.</li>
+            <li><b>Google, Microsoft 365 and Exchange</b> accounts are added in GNOME Settings → Online Accounts, and show in Din too.</li>
+          </ul>
+          <p>Your changes show at once, also without a connection, and are sent when there is one. If an event was changed in two places, the server’s version stays and yours goes to <b>Recently Deleted</b>. Accounts sync while Din is open: every 15 minutes, after a change, and when you press <b>Sync Now</b>. Passwords are kept in your computer’s password store, never in Din’s files.</p>
+          <p><b>Preferences → Accounts</b> also has <b>Bring Calendars Over…</b>, which copies calendars from the other apps on your computer. <b>Work Offline</b>, under Online Extras, pauses everything that uses the internet in Din.</p>
           <h3 id="import-export">Import, export and backups</h3>
           <p>Each calendar on your computer is a plain .ics file in Din’s folder, and Din keeps a backup of each file’s previous version. <b>Import From File…</b> and <b>Export Events…</b> read and write standard .ics files, which other calendar apps understand. Exporting “All calendars” is a full backup, and importing it brings everything back. Importing takes seconds even for thousands of events, and importing the same file again updates the events it added the first time instead of adding them twice.</p>
           <p>You can also open an .ics file straight from Files, open an invitation attached to an email, or drop files on Din’s window. An import can be undone from its toast, and a big one shows its progress, with <b>Stop</b>. For a single event Din asks “Add “Quarterly review”?”, with its date and the calendar it goes in.</p>
@@ -450,6 +457,7 @@
                 <tr><td>Appearance</td><td>The system’s style, light or dark, and a compact mode.</td></tr>
                 <tr><td>New Events</td><td>The calendar they go in, their length and reminders, and what dragging snaps to.</td></tr>
                 <tr><td>Calendar View</td><td>First day of the week; 7, 4 or 3 days in the week view; hiding weekends; tasks in the calendar; week numbers; the Year view; a second time zone; and Hijri, Hebrew or Chinese dates beside the usual ones.</td></tr>
+                <tr><td>Accounts</td><td>Your calendar servers, how often they sync, and syncing on mobile data.</td></tr>
                 <tr><td>Weather and Places</td><td>Looking things up online, showing the weather, your place, and °C or °F.</td></tr>
                 <tr><td>Working Hours</td><td>Different ones for each day, and whether to shade the time outside them in the day and week views.</td></tr>
                 <tr><td>Notifications</td><td>A switch for each kind, how long Snooze waits, and missed reminders.</td></tr>

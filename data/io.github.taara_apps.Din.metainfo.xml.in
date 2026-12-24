@@ -15,7 +15,7 @@
     <ul>
       <li>Day, week, month and agenda views, and a year view if you want one</li>
       <li>Repeating events, reminders and snooze</li>
-      <li>Calendars from your online accounts in GNOME Settings, such as Google, Microsoft 365, Nextcloud or any CalDAV server</li>
+      <li>Your iCloud, Nextcloud or other CalDAV calendars, and the accounts in GNOME Settings, such as Google and Microsoft 365</li>
       <li>Tasks next to your events</li>
       <li>Quick add: type “Lunch with Sam tomorrow 1pm”</li>
       <li>If you turn it on: the forecast and opening hours for the places you go</li>
