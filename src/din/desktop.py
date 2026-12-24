@@ -3,9 +3,9 @@
 
 """Desktop integration: the .desktop entry, app icon and start-at-login.
 
-Run from the source folder, Din registers itself with the desktop. Installed
-as a Flatpak, the package provides all that, and start-at-login goes through
-the Background portal.
+Run from the source folder, Din registers itself with the desktop. Installed, the
+package provides all that; as a Flatpak, start-at-login goes through the Background
+portal.
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from pathlib import Path
 
 from gi.repository import Gio, GLib
 
-from . import APP_ID, PROFILE, waiting
+from . import APP_ID, COMMAND, PROFILE, waiting
 
 DEVEL = PROFILE == "development"
 IN_FLATPAK = os.path.exists("/.flatpak-info")
@@ -42,7 +42,7 @@ DBUS_SERVICE_PATH = _data_home() / "dbus-1" / "services" / f"{APP_ID}.service"
 
 def _desktop_entry(background: bool) -> str:
     # The project's own interpreter, so the entry works without `uv run`.
-    command = f'"{sys.executable}" -m din'
+    command = COMMAND or f'"{sys.executable}" -m din'
     if background:
         command += f" --{waiting.BACKGROUND_OPTION}"
     else:
@@ -79,11 +79,13 @@ def install() -> None:
     """
     if IN_FLATPAK:
         return  # the Flatpak brings its own launcher, icons and D-Bus service
-    if flatpak_installed():
-        # Run from the source folder while the Flatpak is installed: leave the
-        # launcher to the Flatpak, or this copy would open from the app grid.
+    if COMMAND or flatpak_installed():
+        # The package has its own launcher. One left by running Din from the source
+        # folder would open that copy from the app grid instead.
         for path in (LAUNCHER_PATH, DBUS_SERVICE_PATH, ICON_PATH, SYMBOLIC_ICON_PATH):
             path.unlink(missing_ok=True)
+        if COMMAND and AUTOSTART_PATH.exists():
+            set_autostart(True)
         return
     if _write_if_changed(LAUNCHER_PATH, _desktop_entry(background=False)):
         # So "Open With" lists Din for .ics files (the launcher's MimeType).

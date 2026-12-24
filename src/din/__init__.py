@@ -7,6 +7,7 @@ VERSION = "1.0.0"
 # Set by the installed launcher (src/bin/din.in); these are the values when run from source.
 APP_ID = "io.github.taara_apps.Din"
 PROFILE = "default"  # or "development"
+COMMAND = ""  # the installed `din`, as in /usr/bin/din
 WEBSITE = "https://taara-apps.github.io/din/"
 HELP_URL = WEBSITE + "guide.html"
 ISSUE_URL = "https://github.com/taara-apps/din/issues"
@@ -27,4 +28,14 @@ def main() -> int:
     return run()
 
 
-__all__ = ["APP_ID", "DONATE_URL", "HELP_URL", "ISSUE_URL", "PROFILE", "VERSION", "WEBSITE", "main"]
+__all__ = [
+    "APP_ID",
+    "COMMAND",
+    "DONATE_URL",
+    "HELP_URL",
+    "ISSUE_URL",
+    "PROFILE",
+    "VERSION",
+    "WEBSITE",
+    "main",
+]
