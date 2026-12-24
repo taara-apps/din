@@ -35,7 +35,7 @@ else
   add() { log apt-get install -y --no-install-recommends "$@"; }
   again() { log apt-get install -y --reinstall "$pkg"; }
   remove() { log apt-get purge -y din; }
-  pkg=$(ls -t /dist/din_*.deb | head -1); extra="weston dbus-daemon procps"
+  pkg=$(ls -t /dist/din-*.deb | head -1); extra="weston dbus-daemon procps"
   log apt-get update
 fi
 add "$pkg"; echo "  ok   installs"
@@ -72,7 +72,7 @@ try_old() {
   local bad=0 system out
   for system in debian:bookworm ubuntu:24.04; do
     out=$(podman run --rm --memory=1g -v "$PWD/dist:/dist:ro" --security-opt label=disable "docker.io/library/$system" bash -c '
-      apt-get update >/dev/null; apt-get install -y "$(ls -t /dist/din_*.deb | head -1)" 2>&1; ! dpkg -s din >/dev/null 2>&1' 2>&1) &&
+      apt-get update >/dev/null; apt-get install -y "$(ls -t /dist/din-*.deb | head -1)" 2>&1; ! dpkg -s din >/dev/null 2>&1' 2>&1) &&
       echo "  ok   $system refuses: $(grep -m1 "Depends:" <<<"$out")" || { echo "  FAIL $system"; tail -n 5 <<<"$out"; bad=1; }
   done
   return $bad

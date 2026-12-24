@@ -389,6 +389,8 @@ td kbd + kbd { margin-left: 3px; }
 .steps p { margin: 0 0 12px; color: var(--muted); }
 .steps p:last-child { margin-bottom: 0; }
 .steps .code + p { margin-top: 12px; }
+.steps.files > li { grid-template-columns: minmax(0, 1fr); }
+.steps.files > li::before { content: none; }
 .requirements { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 24px 0 0; padding: 0; }
 .requirements li { padding: 16px; border-radius: var(--radius); background: var(--card); border: 1px solid var(--line); }
 .requirements b { display: block; color: var(--strong); }

@@ -52,6 +52,24 @@
   </supports>
   <translation type="gettext">din</translation>
   <releases>
+    <release version="2.0.0" date="2026-12-24">
+      <description>
+        <p>Din 2.0 has a new look, its own online accounts, and much more to help you plan.</p>
+        <ul>
+          <li>A new look, in light and dark, with its own icons, and movement that shows where things went.</li>
+          <li>Online accounts in Din: iCloud, Nextcloud and other calendar servers. They sync by themselves, and your changes wait when you’re offline.</li>
+          <li>Move many things at once: drag several events together, copy with Alt, line them up, and drag a task onto the hours to set time aside.</li>
+          <li>Repeating events can change from one day on, with This and Following.</li>
+          <li>Templates and countdowns for events you add often, and for those you look forward to.</li>
+          <li>Hard to lose anything: a backup every day, restored in two clicks, and Recently Deleted for 30 days.</li>
+          <li>More about your days: tasks with steps and reminders, working hours, holidays of 250 countries, and Hijri, Hebrew or Chinese dates beside the usual ones.</li>
+          <li>Quick Add understands more, and marks what it understood as you type.</li>
+          <li>On touchscreens, tap an event to pick it up, and hold another to bring it along.</li>
+          <li>An RPM and a deb beside the Flatpak, for Fedora, Ubuntu and Debian.</li>
+          <li>The Flatpak has its translations again. French was missing from 1.0.0.</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.0.0" date="2026-11-28">
       <description>
         <p>Din 1.0 keeps your calendars safe on your computer and fits right into GNOME.</p>
