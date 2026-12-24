@@ -71,6 +71,14 @@ def describe(occ: Occurrence, now: datetime) -> str:
     return f"{when} · {ev.location}" if ev.location else when
 
 
+def _day_words(day: date, seen_on: date) -> str:
+    if day == seen_on:
+        return _("today")
+    if day == seen_on + timedelta(days=1):
+        return _("tomorrow")
+    return fmt_day(datetime.combine(day, time()))
+
+
 class DesktopReminders:
     """Does the desktop show the reminders of the calendars it knows? Kept up to date as
     its services come and go."""
@@ -86,6 +94,10 @@ class DesktopReminders:
             ),
         ):
             Gio.bus_watch_name(Gio.BusType.SESSION, name, Gio.BusNameWatcherFlags.NONE, appeared, vanished)
+
+    @property
+    def evolution(self) -> bool:
+        return self._evolution
 
     @property
     def active(self) -> bool:
@@ -209,12 +221,13 @@ class ReminderService:
         if self.config["task-reminders"]:
             for task in tasks:
                 timed = isinstance(task.due, datetime)
-                at = task.due if timed else datetime.combine(task.due, time(TASK_HOUR))
-                if since < at <= until:
-                    body = _("Task due today at {time}").format(time=fmt_time(at)) if timed else ""
-                    yield Notice(
-                        at, "task", task.title, body or _("Task due today"), f"{task.list}\x1f{task.uid}"
-                    )
+                due = task.due if timed else datetime.combine(task.due, time())
+                early = -TASK_HOUR * 60 if task.reminder is None and not timed else task.reminder or 0
+                at = due - timedelta(minutes=early)
+                if since < at <= until and not self._task_left_to_desktop(task):
+                    body = _("Task due {day} at {time}") if timed else _("Task due {day}")
+                    body = body.format(day=_day_words(task.due_date, at.date()), time=fmt_time(due))
+                    yield Notice(at, "task", task.title, body, f"{task.list}\x1f{task.uid}")
         if self.config["morning-summary"]:
             day = since.date()
             while day <= until.date():
@@ -222,6 +235,11 @@ class ReminderService:
                 if since < at <= until and (summary := self._summary(day, tasks)):
                     yield Notice(at, "summary", *summary)
                 day += timedelta(days=1)
+
+    def _task_left_to_desktop(self, task: Task) -> bool:
+        """Evolution's reminders include those set on the tasks of its own lists."""
+        cal = self.backend.calendar(task.list)
+        return task.reminder is not None and self.desktop.evolution and not isinstance(cal, LocalCalendar)
 
     def _summary(self, day: date, tasks: list[Task]) -> tuple[str, str] | None:
         """What's on that day. None if nothing is: no news is no notification."""

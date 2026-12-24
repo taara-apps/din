@@ -46,6 +46,7 @@ from .files import CALENDARS_DIR, atomic_write, data_dir, fsync_dir
 PRODID = "-//Taara//Din//EN"
 NAME_PROPERTY = "X-WR-CALNAME"  # the name most calendar apps read and write
 COLOR_PROPERTY = "X-APPLE-CALENDAR-COLOR"  # a hex color, understood widely
+KIND_PROPERTY = "X-DIN-KIND"  # TASKS for a task list; not there for a calendar
 BACKUPS_DIR = "backups"
 REMOVED_DIR = "removed"
 STATE_FILE = "state.json"
@@ -171,6 +172,10 @@ class CalendarFile:
     @color.setter
     def color(self, value: str) -> None:
         _set_x_value(self.root, COLOR_PROPERTY, value)
+
+    @property
+    def kind(self) -> str:
+        return "tasks" if (_x_value(self.root, KIND_PROPERTY) or "").upper() == "TASKS" else "events"
 
     def items(self) -> list[I.Component]:
         return _items(self.root)
@@ -550,6 +555,7 @@ class LocalStore:
         self.state: dict = {"hidden": [], "migrated": [], "turned-off": [], "migration-done": False}
         self.state["left-out"] = []  # Evolution calendars the person chose not to bring over
         self.state["has-calendar"] = False  # there was a calendar to add events to, once
+        self.state["has-task-list"] = False  # and a task list
 
     def load_state(self) -> None:
         try:
@@ -560,7 +566,7 @@ class LocalStore:
             for key in ("hidden", "migrated", "turned-off", "left-out"):
                 if isinstance(state.get(key), list):
                     self.state[key] = [str(v) for v in state[key]]
-            for key in ("migration-done", "has-calendar"):
+            for key in ("migration-done", "has-calendar", "has-task-list"):
                 self.state[key] = state.get(key) is True
 
     def save_state(self) -> None:
@@ -597,12 +603,15 @@ class LocalStore:
         color: str,
         comps: list[I.Component] = (),
         zones: list[I.Component] = (),
+        kind: str = "events",
     ) -> Path:
-        """A new calendar file. Never replaces an existing one."""
+        """A new calendar file, or a task list's. Never replaces an existing one."""
         path = self.path_for(calendar_id)
         if path.exists():
             raise FileExistsError(path)
         file = CalendarFile.create(path, name, color, self.backups)
+        if kind == "tasks":
+            _set_x_value(file.root, KIND_PROPERTY, "TASKS")
         for vtz in zones:
             vtz = vtz.clone()
             plain_tzids(vtz)

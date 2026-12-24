@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import sys
 from collections.abc import Callable
-from dataclasses import replace
 from datetime import date
 from importlib.resources import files
 
@@ -23,6 +22,7 @@ from .i18n import _, ngettext
 from .model import ical
 from .model.eds import Backend
 from .model.models import Task
+from .model.tasks import finish
 from .reminders import SUMMARY_HOUR, ReminderService
 from .resources import RESOURCE_BASE, load_font
 from .search_provider import SearchProvider
@@ -168,8 +168,9 @@ class Application(Adw.Application):
         self.window.open_files(files)
 
     def _ensure_calendar(self, *_args) -> None:
-        """The first time, there's always a calendar to add events to."""
-        if self.backend.ensure_calendar(_("Personal")):
+        """The first time, there's always a calendar to add events to, and a task list."""
+        lists = self.backend.ensure_task_list(_("To Do"))
+        if self.backend.ensure_calendar(_("Personal")) and lists:
             self.backend.disconnect_by_func(self._ensure_calendar)
 
     def do_shutdown(self):
@@ -306,7 +307,7 @@ class Application(Adw.Application):
             if error:
                 print(f"Din: couldn’t mark a task as done: {error.message}", file=sys.stderr)
 
-        self.backend.run(self.backend.plan_save_task(replace(task, done=True)), written)
+        self.backend.run(self.backend.plan_save_task(finish(task, date.today())), written)
 
     def _show_help(self) -> None:
         """The user guide, on Din's website, in the browser."""

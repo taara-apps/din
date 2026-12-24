@@ -5,6 +5,7 @@
 calendars, through the same code. Run via tests/run-eds-tests.sh."""
 
 import os
+from dataclasses import replace
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -698,6 +699,45 @@ def test_tasks(backend):
     pump(backend, lambda: not any(t.uid == task_uid for t in backend.tasks()))
     backend.restore(snap)  # undo brings back the unfinished task
     pump(backend, lambda: any(t.uid == task_uid and not t.done for t in backend.tasks()))
+
+
+def test_steps_and_undo(backend):
+    from din.model.models import Task
+
+    lists = [backend.add_local_calendar(n, "#3a944a", kind="tasks") for n in ("One", "Two")]
+    one, two = lists
+    pump(backend, lambda: all(backend.calendar(u).loaded for u in lists))
+    assert one not in backend.calendars  # a list, not a calendar
+    find = lambda: next((t for t in backend.tasks() if t.uid == uid), None)  # noqa: E731
+    uid = backend.plan_create_task(one, Task("Trip", steps=[Task("Passport"), Task("Fares")]))()
+    pump(backend, lambda: find() and len(find().steps) == 2)
+    trip = find()
+    assert [s.title for s in trip.steps] == ["Passport", "Fares"]
+    trip = replace(trip, steps=[replace(trip.steps[1], done=True), Task("Hotel", uid="hotel")])
+    before = backend.task_snapshots(trip)
+    backend.plan_save_task(trip)()
+    pump(backend, lambda: [(s.title, s.done) for s in find().steps] == [("Fares", True), ("Hotel", False)])
+    redo = backend.plan_restore_all(before)()
+    pump(backend, lambda: [s.title for s in find().steps] == ["Passport", "Fares"])
+    backend.plan_restore_all(redo)()
+    pump(backend, lambda: [s.title for s in find().steps] == ["Fares", "Hotel"])
+    moved = replace(find(), new_list=two)
+    backend.plan_save_task(moved)()
+    pump(backend, lambda: find() and find().list == two and len(find().steps) == 2)
+    assert not backend.calendar(one).items
+    kept = backend.plan_keep_task(find())()
+    backend.plan_remove_task(find())()
+    pump(backend, lambda: not backend.calendar(two).items)
+    op, snaps = backend.plan_undelete(kept, two)
+    op()
+    pump(backend, lambda: find() and [s.title for s in find().steps] == ["Fares", "Hotel"])
+    assert {s[1] for s in snaps} == {uid, *(s.uid for s in find().steps)}
+    # The file says what it is, so it's a list again next time (and in backups).
+    again = Backend(local_root=backend.local.root)
+    pump(again, lambda: not again.starting)
+    assert two in again.task_lists and [t.title for t in again.tasks() if t.list == two] == ["Trip"]
+    again.backups.make()
+    assert again.backups.list()[0].task_lists >= 2
 
 
 # -- Din's own files, the import's undo and the one-time copy from Evolution -----------

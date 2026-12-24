@@ -246,6 +246,12 @@ class Task:
     uid: str | None = None
     readonly: bool = False
     raw: Any = field(default=None, repr=False, compare=False)
+    priority: int = 0  # 1 (high) to 9 (low), 0 for none, as in iCalendar
+    rrule: str = ""  # repeats: done, it's due again at the next of these times
+    reminder: int | None = None  # minutes before it's due (before that day, without a time)
+    parent: str | None = None  # it's a step of this task
+    order: int = 0  # among the steps
+    steps: list[Task] = field(default_factory=lambda: [])  # (list is a field here)
 
     @property
     def due_date(self) -> date | None:
