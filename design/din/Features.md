@@ -55,8 +55,8 @@ Reminders and preferences:
 
 Data:
 
-- [ ] Daily backups
-- [ ] Restore a backup
+- [x] Daily backups
+- [x] Restore a backup
 - [ ] Work Offline switch
 - [ ] Sync: how often, and on mobile data
 - [ ] First start: a welcome page

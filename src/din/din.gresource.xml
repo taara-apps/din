@@ -19,6 +19,11 @@
     <file preprocess="xml-stripblanks">icons/scalable/actions/din-free-times-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/din-countdowns-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/din-templates-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/din-back-up-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/din-bring-over-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/din-data-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/din-restore-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/din-start-fresh-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/din-recently-deleted-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/din-bottom-bar-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/din-find-date-symbolic.svg</file>

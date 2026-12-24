@@ -996,3 +996,27 @@ def test_several_changes_write_each_file_once(backend, monkeypatch):
             op()
     assert saved == [old.uid]
     pump(backend, lambda: not occs(backend, old))
+
+
+def test_restore_a_backup(tmp_path):
+    fresh = Backend(local_root=tmp_path / "din")
+    pump(fresh, lambda: not fresh.starting)
+    home, work = (fresh.add_local_calendar(n, "#3584e4") for n in ("Home", "Work"))
+    pump(fresh, lambda: all(u in fresh.calendars and fresh.calendars[u].loaded for u in (home, work)))
+    start = datetime(2026, 11, 25, 9)
+    uid = fresh.create(home, Event("Kept", start, start + timedelta(hours=1)))
+    pump(fresh, lambda: uid in fresh.calendars[home].items)
+    backup = fresh.backups.make()
+    fresh.create(home, Event("Added since", start, start + timedelta(hours=1)))
+    fresh.remove(next(o for o in occs(fresh, fresh.calendars[home], "Kept")), Scope.ALL)
+    fresh.remove_calendar(fresh.calendars[work])
+    pump(fresh, lambda: work not in fresh.calendars and uid not in fresh.calendars[home].items)
+    said = []
+    fresh.restore_backup(backup, lambda names, error: said.append((sorted(names or []), error)))
+    pump(fresh, lambda: work in fresh.calendars and uid in fresh.calendars[home].items and said)
+    assert said == [(sorted([f"{home}.ics", f"{work}.ics"]), None)]
+    assert [o.event.title for o in occs(fresh, fresh.calendars[home])] == ["Kept"]
+    # What was there before is a backup too, and the calendar can be written to again.
+    assert len(fresh.backups.list()) == 2
+    fresh.create(home, Event("After", start, start + timedelta(hours=1)))
+    pump(fresh, lambda: len(occs(fresh, fresh.calendars[home])) == 2)
