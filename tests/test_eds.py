@@ -1149,3 +1149,43 @@ def test_a_source_no_app_can_open_isnt_a_calendar(backend):
         assert "no-backend" not in backend.calendars
     finally:
         backend.registry.ref_source("no-backend").remove_sync(None)
+
+
+# -- telling the views -----------------------------------------------------------------
+
+
+def seen(backend, op, look):
+    """Run op as the window does: what look() gives at each "changed", and when the
+    write's own callback ran ("saved")."""
+    log = []
+    settle(backend, lambda: False, 0.3)  # nothing older is waiting
+    handler = backend.connect("changed", lambda _b: log.append(look()))
+    backend.run(op, lambda _result, error: log.append(error or "saved"))
+    settle(backend, lambda: False, 0.6)
+    backend.disconnect(handler)
+    return log
+
+
+def test_a_change_to_a_file_shows_as_soon_as_it_is_saved(backend, monkeypatch):
+    monkeypatch.setattr("din.model.eds.GATHER_MS", 60_000)  # far longer than this test
+    cal = new_calendar(backend, "file", "At once", "#3584e4")
+    start = datetime(2026, 9, 21, 9)
+    titles = lambda: [o.event.title for o in occs(backend, cal)]  # noqa: E731
+    new = backend.plan_create(cal.uid, Event("New", start, start + timedelta(hours=1)))
+    assert seen(backend, new, titles) == ["saved", ["New"]]
+    [occ] = occs(backend, cal)
+    change = backend.plan_save(occ, occ.event.clone(title="Changed"), Scope.ALL)
+    assert seen(backend, change, titles) == ["saved", ["Changed"]]
+    more = backend.plan_import(cal.uid, _ics(range(450)))
+    assert seen(backend, more, lambda: len(cal.items) > 400) == ["saved", True]  # told of once
+
+
+def test_a_moved_event_is_never_gone_or_there_twice(backend):
+    a, b = (new_calendar(backend, "file", name, "#3584e4") for name in ("Old", "New"))
+    start = datetime(2026, 9, 21, 9)
+    backend.create(a.uid, Event("Moving", start, start + timedelta(hours=1)))
+    pump(backend, lambda: occs(backend, a))
+    [occ] = occs(backend, a)
+    plan = backend.plan_save(occ, occ.event.clone(calendar=b.uid), Scope.ALL)
+    log = seen(backend, plan, lambda: (len(occs(backend, a)), len(occs(backend, b))))
+    assert log == ["saved", (0, 1)]
