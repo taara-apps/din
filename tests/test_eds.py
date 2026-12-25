@@ -1387,6 +1387,20 @@ def test_busy_days_follow_every_kind_of_change(backend, cal):
         backend.busy_days(2026)
 
 
+def test_the_dots_follow_a_color_changed_by_another_program(backend, cal, kind):
+    dentist(backend, cal)
+    for other in backend.calendars.values():
+        if other is not cal and other.visible:
+            backend.set_visible(other, False)
+    day = date(2026, 9, 21)
+    assert backend.busy_days(2026)[day] == ["#3584e4"]
+    if kind == "file":
+        cal.details["color"] = "#e62d42"
+    else:
+        cal._ext.set_color("#e62d42")
+    assert backend.busy_days(2026)[day] == ["#e62d42"]
+
+
 def test_changing_one_event_works_out_only_its_own_days(backend):
     cal = new_calendar(backend, "file", "Only one", "#3584e4")
     for n in range(5):

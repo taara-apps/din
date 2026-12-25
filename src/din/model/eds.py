@@ -93,7 +93,8 @@ class Calendar:
     tasks: list[Task] | None = None  # a task list's, with their steps: the same
     zones: dict = field(default_factory=dict)
     email: str = ""  # your address in this calendar's account (for invitations), if it has one
-    # The Year view's busy days, by year: {date: [colors]}. Kept until the calendar changes.
+    # The Year view's busy days, by year and the calendar's color (another program can change
+    # it): {date: [colors]}. Kept until the calendar changes.
     busy: dict = field(default_factory=dict)
     # What one repeating event adds to them: uid -> {year -> [(color, dates)]} (_days_of)
     event_days: dict = field(default_factory=dict)
@@ -1123,7 +1124,6 @@ class Backend(GObject.Object):
         else:
             cal._ext.set_color(color)
             cal.source.write(None, None, None)
-        cal.busy.clear()  # the dots are in its color
         self.emit("calendars-changed")
         self._queue_changed()
 
@@ -1324,9 +1324,10 @@ class Backend(GObject.Object):
         for cal in self.calendars.values():
             if not cal.visible:
                 continue
-            days = cal.busy.get(year)
+            key = (year, cal.color)
+            days = cal.busy.get(key)
             if days is None:
-                days = cal.busy[year] = self._busy_of(cal, year)
+                days = cal.busy[key] = self._busy_of(cal, year)
             for d, colors in days.items():
                 out[d].extend(colors)
         return out
