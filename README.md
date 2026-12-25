@@ -144,6 +144,8 @@ The event editor supports:
 
 As you type, each phrase Din understood is underlined with dots, and the date, time, repeat and place are highlighted too; what will be added shows below.
 
+**Quick add from any app:** `din --quick-add` (in the Flatpak, `flatpak run io.github.taara_apps.Din --quick-add`) opens a small window to add an event or a task, and closes when it's added; Shift+Enter keeps it open for the next one. Make a shortcut for that command in your system's keyboard settings. Preferences → General has the command to copy.
+
 Quick add understands English phrasing: dates (today, tomorrow, friday, next friday, sep 30, 9/30, the 1st, in 3 days), several days (oct 3-7, this weekend), times (1pm, 13:00, noon, half past seven, 1-2pm, from 9 to 11am, at 8 in the evening, in 20 minutes), lengths (for 2 hours), “all day”, repeats (every day, every monday and thursday, weekdays, every other week) that can end (until june, for 10 days, 6 times) and places (@ Room 4, or “at” followed by a name). The preview under the text shows what it understood.
 
 ## Printing

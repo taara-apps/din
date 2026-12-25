@@ -75,6 +75,32 @@ Adw.PreferencesPage general {
   }
 
   Adw.PreferencesGroup {
+    title: _("Quick Add from Any App");
+    description: _("In your system’s keyboard settings, add a shortcut that runs this command. It opens a small window to add an event or a task.");
+
+    Adw.ActionRow quick_add_command {
+      title: _("Command");
+      use-markup: false;
+      subtitle-selectable: true;
+
+      styles [
+        "property",
+      ]
+
+      Button copy_quick_add_command {
+        icon-name: "edit-copy-symbolic";
+        tooltip-text: _("Copy Command");
+        valign: center;
+
+        styles [
+          "flat",
+          "circular",
+        ]
+      }
+    }
+  }
+
+  Adw.PreferencesGroup {
     title: _("Moving and Resizing");
 
     Adw.ComboRow snap_minutes {

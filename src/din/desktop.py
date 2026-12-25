@@ -40,6 +40,16 @@ AUTOSTART_PATH = _config_home() / "autostart" / f"{APP_ID}.desktop"
 DBUS_SERVICE_PATH = _data_home() / "dbus-1" / "services" / f"{APP_ID}.service"
 
 
+QUICK_ADD_OPTION = "quick-add"
+
+
+def quick_add_command() -> str:
+    """The command for a shortcut that opens quick add from any app."""
+    if IN_FLATPAK:
+        return f"flatpak run {APP_ID} --{QUICK_ADD_OPTION}"
+    return f"{COMMAND or f'"{sys.executable}" -m din'} --{QUICK_ADD_OPTION}"
+
+
 def _desktop_entry(background: bool) -> str:
     # The project's own interpreter, so the entry works without `uv run`.
     command = COMMAND or f'"{sys.executable}" -m din'

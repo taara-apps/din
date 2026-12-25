@@ -12,3 +12,8 @@ StartupNotify=true
 MimeType=text/calendar;
 DBusActivatable=true
 X-GNOME-UsesNotifications=true
+Actions=quick-add;
+
+[Desktop Action quick-add]
+Name=Quick Add
+Exec=din --quick-add

@@ -62,3 +62,11 @@ def test_an_update_goes_where_din_is(tmp_path, monkeypatch, where, command):
     load = desktop.GLib.KeyFile.load_from_file
     monkeypatch.setattr(desktop.GLib.KeyFile, "load_from_file", lambda self, _p, f: load(self, str(info), f))
     assert desktop.flatpak_install_command("din-9.flatpak") == command
+
+
+def test_the_command_for_a_quick_add_shortcut(monkeypatch):
+    monkeypatch.setattr(desktop, "IN_FLATPAK", True)
+    assert desktop.quick_add_command() == f"flatpak run {desktop.APP_ID} --quick-add"
+    monkeypatch.setattr(desktop, "IN_FLATPAK", False)
+    monkeypatch.setattr(desktop, "COMMAND", "/usr/bin/din")
+    assert desktop.quick_add_command() == "/usr/bin/din --quick-add"
