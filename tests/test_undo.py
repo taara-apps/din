@@ -111,3 +111,41 @@ def test_changes_of_the_same_calendar_are_never_undone_out_of_order(tmp_path):
     window.history.undo.insert(1, ("moved", [("good", "x", []), ("bad", "x", [])], []))
     window.undo(3)
     assert window.left == ["old", "moved", "new"]
+
+
+# -- what was dropped, until its calendar has it ------------------------------------------
+
+
+def dropped(calendar: str) -> Drop:
+    event = Event("Lunch", datetime(2026, 5, 4, 12), datetime(2026, 5, 4, 13), calendar=calendar)
+    return Drop(None, Occurrence(event, event.start, event.end), saved=True)
+
+
+def test_a_dropped_event_waits_for_its_own_calendar():
+    file, evolution, unsaved = dropped("file"), dropped("evolution"), dropped("file")
+    unsaved.saved = False
+    window = SimpleNamespace(
+        backend=SimpleNamespace(reported={"file"}),
+        refresh=lambda: None,
+        _refresh_lists=lambda: None,
+        _drops=[file, evolution, unsaved],
+    )
+    Window._on_backend_changed(window)
+    assert window._drops == [evolution, unsaved]
+
+
+def test_a_copy_of_an_event_that_cant_be_changed_waits_for_the_calendar_its_in():
+    drop = dropped("read only")
+    copy = drop.shown.event.clone()
+    window = SimpleNamespace(
+        backend=SimpleNamespace(
+            calendar=lambda uid: SimpleNamespace(readonly=uid == "read only"),
+            plan_create=lambda _calendar, _event: None,
+        ),
+        config={},
+        default_calendar=lambda: "mine",
+        refresh=lambda: None,
+        _write=lambda _ops, _label, _snapshots, created, **_more: created(["new uid"]),
+    )
+    Window.add_events(window, [copy], "Copy", drops=[drop])
+    assert (drop.shown.event.calendar, drop.shown.event.uid) == ("mine", "new uid")

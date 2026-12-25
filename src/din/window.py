@@ -1703,8 +1703,10 @@ class Window(Adw.ApplicationWindow):
         ops = [self.backend.plan_create(ev.calendar, ev) for ev in events]
 
         def created(uids):
-            for drop, uid in zip(drops, uids, strict=False):  # so the saved copy replaces the dropped one
-                drop.shown.event.uid = uid
+            # So the saved copy replaces the dropped one: a copy of an event that can't be
+            # changed is in another calendar.
+            for drop, ev, uid in zip(drops, events, uids, strict=False):
+                drop.shown.event.calendar, drop.shown.event.uid = ev.calendar, uid
             self._select_after_refresh = {
                 (ev.calendar, uid, ev.start) for ev, uid in zip(events, uids, strict=False)
             }
@@ -2498,13 +2500,13 @@ class Window(Adw.ApplicationWindow):
                     self._save_trash()
             self.history.save()
             self._update_actions()
+            self._swapping = False
+            if self._swaps:
+                self._swap(*self._swaps.pop(0))
 
         operation = self.backend.plan_restore_all(snapshots)
         self._swapping = True
         self.backend.run(operation, restored)
-            self._swapping = False
-            if self._swaps:
-                self._swap(*self._swaps.pop(0))
         self.selection = []
         self._update_actions()
 
