@@ -11,7 +11,7 @@ from gi.repository import GLib, Gtk
 
 from ..i18n import _, ngettext
 from ..model.models import Occurrence
-from .canvas import Canvas, Hits
+from .canvas import Canvas, Hits, keep_scroll_on_focus
 from .draw import fill_rect, focus_ring, line_height, spoken_day, stroke_rect, text, week_start
 
 MIN_MONTH_W = 196
@@ -25,6 +25,7 @@ class YearView(Gtk.ScrolledWindow):
         self.host = host
         self.canvas = _YearCanvas(host, self)
         self.set_child(self.canvas)
+        keep_scroll_on_focus(self)
         self.anchor = date.today()
         self.target: date = self.anchor
         self.colors: dict[date, list[str]] = {}
