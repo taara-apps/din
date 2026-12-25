@@ -1820,6 +1820,7 @@ class Backend(GObject.Object):
         def op() -> None:
             with batch:
                 self._add_zones(new.client, tzids)
+                self._remove_stored(new.client, uid)  # a copy of it, which this one replaces
                 new.client.create_object_sync(comp, FLAGS, None)
                 for extra in extras:
                     new.client.modify_object_sync(extra, ECal.ObjModType.THIS, FLAGS, None)
@@ -2034,6 +2035,8 @@ class Backend(GObject.Object):
                         if comp.get_uid() == task.uid or comp.as_ical_string() != before[comp.get_uid()]:
                             old.client.modify_object_sync(comp, ECal.ObjModType.ALL, FLAGS, None)
                     else:
+                        if target is not old:  # a copy that's there already is replaced
+                            self._remove_stored(target.client, comp.get_uid())
                         target.client.create_object_sync(comp, FLAGS, None)
                 if target is old:
                     for uid in there - kept:
@@ -2055,7 +2058,7 @@ class Backend(GObject.Object):
         uids = self.task_uids(task)
         snaps = [self.snapshot(task.list, uid) for uid in uids]
         if task.new_list:
-            snaps += [(task.new_list, uid, []) for uid in uids]
+            snaps += [self.snapshot(task.new_list, uid) for uid in uids]
         return snaps
 
     def plan_remove_task(self, task: Task) -> Callable[[], None]:
@@ -2073,9 +2076,11 @@ class Backend(GObject.Object):
     # -- undo snapshots ----------------------------------------------------------
 
     def snapshot(self, calendar_uid: str, uid: str) -> tuple[str, str, list[str]]:
-        """Everything stored for one event (series plus edited instances)."""
+        """Everything stored for one event (series plus edited instances): nothing in a
+        calendar that's gone."""
         cal = self.calendar(calendar_uid)
-        return (calendar_uid, uid, [comp.as_ical_string() for comp in cal.components(uid)])
+        comps = cal.components(uid) if cal is not None else []
+        return (calendar_uid, uid, [comp.as_ical_string() for comp in comps])
 
     def plan_restore(self, snap: tuple[str, str, list[str]]) -> Callable[[], None]:
         calendar_uid, uid, texts = snap

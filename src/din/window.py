@@ -1994,7 +1994,8 @@ class Window(Adw.ApplicationWindow):
         ev = occ.event
         snapshots = [self.backend.snapshot(ev.calendar, ev.uid)]
         if edited.calendar and edited.calendar != ev.calendar:
-            snapshots.append((edited.calendar, ev.uid, []))  # undo removes the moved copy
+            # Undo removes it there again, or puts back the copy that was there already.
+            snapshots.append(self.backend.snapshot(edited.calendar, ev.uid))
         drops = [drop] if drop else []
 
         def apply(scope: str | None):
