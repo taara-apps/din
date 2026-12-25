@@ -10,6 +10,7 @@ portal.
 
 from __future__ import annotations
 
+import hashlib
 import os
 import sys
 from importlib.resources import files
@@ -45,6 +46,9 @@ SYMBOLIC_ICON_PATH = _data_home() / "icons" / "hicolor" / "symbolic" / "apps" / 
 AUTOSTART_PATH = _config_home() / "autostart" / f"{APP_ID}.desktop"
 # Lets GNOME Shell start Din for searches when it isn't running.
 DBUS_SERVICE_PATH = _data_home() / "dbus-1" / "services" / f"{APP_ID}.service"
+
+# Icons written before Din signed them, up to 2.0.1.
+UNSIGNED = ("bd65478a0e205c20", "d7bc7c5d7b359a84", "7e5301f8488c5b90")
 
 
 QUICK_ADD_OPTION = "quick-add"
@@ -120,24 +124,45 @@ def can_change_icon() -> bool:
     return bool({"xdg-data/icons", "xdg-data/icons:create"}.intersection(allowed))
 
 
+def _seal(svg: str) -> str:
+    return hashlib.sha256(svg.encode()).hexdigest()[:16]
+
+
+def _sealed(look: str) -> str:
+    """The icon as Din writes it: signed, so that Din knows it again, also in later versions."""
+    svg = _icon(look)
+    return f"{svg}<!-- Written by Din {_seal(svg)} -->\n"
+
+
+def _is_theirs() -> bool:
+    """Is there an icon the person made, or one of Din's that they changed?"""
+    try:
+        svg = ICON_PATH.read_text()
+    except FileNotFoundError:
+        return ICON_PATH.is_symlink()
+    except (OSError, UnicodeDecodeError):
+        return True
+    svg, _mark, seal = svg.partition("<!-- Written by Din ")
+    return _seal(svg) not in (seal[:16], *UNSIGNED)
+
+
 def set_icon(look: str) -> bool:
     """Give Din this look in the list of apps. False if that can't be done."""
-    if not can_change_icon():
+    if not can_change_icon() or _is_theirs():
         return False
     try:
-        if ICON_PATH.exists() and "Din's icon" not in ICON_PATH.read_text(errors="replace"):
-            return False  # one the person made
         if look == "night" and (IN_FLATPAK or COMMAND or flatpak_installed()):
             ICON_PATH.unlink(missing_ok=True)  # the package has it
         else:
             ICON_PATH.parent.mkdir(parents=True, exist_ok=True)
             new = ICON_PATH.with_suffix(".new")
-            new.write_text(_icon(look))
+            new.write_text(_sealed(look))
             new.replace(ICON_PATH)
         os.utime(ICON_PATH.parents[2])  # the desktop looks for new icons when this folder changed
-        if not IN_FLATPAK and LAUNCHER_PATH.parent.is_dir():
+        if not IN_FLATPAK:
             # GNOME does so within seconds when the launchers' folder changes, otherwise
             # when it next needs an icon.
+            LAUNCHER_PATH.parent.mkdir(parents=True, exist_ok=True)
             nudge = LAUNCHER_PATH.with_suffix(".new")
             nudge.touch()
             nudge.unlink()
@@ -160,7 +185,7 @@ def install(look: str = "night") -> None:
         # folder would open that copy from the app grid instead. (One the person changed
         # with a menu editor is theirs.)
         if _from_source(LAUNCHER_PATH):
-            for path in (LAUNCHER_PATH, ICON_PATH, SYMBOLIC_ICON_PATH):
+            for path in (LAUNCHER_PATH, SYMBOLIC_ICON_PATH, *([] if _is_theirs() else [ICON_PATH])):
                 path.unlink(missing_ok=True)
         if _from_source(DBUS_SERVICE_PATH):
             DBUS_SERVICE_PATH.unlink()
@@ -177,7 +202,8 @@ def install(look: str = "night") -> None:
             )
         except GLib.Error:
             pass  # not installed: GNOME catches up on its own later
-    _write_if_changed(ICON_PATH, _icon(look))
+    if not _is_theirs():
+        _write_if_changed(ICON_PATH, _sealed(look))
     _write_if_changed(SYMBOLIC_ICON_PATH, files("din").joinpath("data/icon-symbolic.svg").read_text())
     _write_if_changed(
         DBUS_SERVICE_PATH,
@@ -189,11 +215,12 @@ def install(look: str = "night") -> None:
 
 def _refresh_icon(look: str) -> None:
     """The look that was chosen, if this version of Din draws it differently or it's gone."""
-    try:
-        if look != "night" and not (ICON_PATH.exists() and ICON_PATH.read_text() == _icon(look)):
-            set_icon(look)
-    except (OSError, UnicodeDecodeError):
-        pass  # one the person made, or out of reach
+    if (
+        look != "night"
+        and not _is_theirs()
+        and not (ICON_PATH.exists() and ICON_PATH.read_text() == _sealed(look))
+    ):
+        set_icon(look)
 
 
 def flatpak_install_command(file: str) -> str:

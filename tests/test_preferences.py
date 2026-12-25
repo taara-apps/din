@@ -71,6 +71,8 @@ def test_every_look_of_the_icon_can_be_chosen():
     assert all(theme.has_icon(f"din-look-{look}") and desktop._icon(look) for look in LOOKS)
     chosen = []
     row = IconRow(title="App Icon")
-    row.fill("print", chosen.append)
+    row.fill("print", lambda look: chosen.append(look) or ("print" if look == "kde" else look))
     row._buttons["glow"].set_active(True)
     assert chosen == ["glow"] and not row._buttons["print"].get_active()
+    row._buttons["kde"].set_active(True)  # can't be: it goes back
+    assert row._buttons["print"].get_active() and not row._buttons["kde"].get_active()

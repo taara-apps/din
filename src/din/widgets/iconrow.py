@@ -39,7 +39,8 @@ class IconRow(Adw.PreferencesRow):
         super().__init__(activatable=False, focusable=False, **kwargs)
         self._buttons: dict[str, Gtk.ToggleButton] = {}
 
-    def fill(self, chosen: str, on_change: Callable[[str], None]) -> None:
+    def fill(self, chosen: str, on_change: Callable[[str], str]) -> None:
+        """on_change returns the look it has then."""
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, css_classes=["icon-row"])
         box.append(Gtk.Label(label=self.get_title(), xalign=0, css_classes=["title"]))
         box.append(
@@ -73,10 +74,12 @@ class IconRow(Adw.PreferencesRow):
         )
         button.update_property([Gtk.AccessibleProperty.LABEL], [name])
 
+        buttons = self._buttons
+
         def toggled(button: Gtk.ToggleButton) -> None:
             check.set_visible(button.get_active())  # so the choice doesn't rely on color alone
-            if button.get_active():
-                on_change(look)
+            if button.get_active() and (now := on_change(look)) != look:
+                buttons[now].set_active(True)
 
         button.connect("toggled", toggled)
         self._buttons[look] = button

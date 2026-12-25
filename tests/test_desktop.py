@@ -60,12 +60,23 @@ def test_the_chosen_icon_stays_when_din_starts_again(home, monkeypatch):
     assert desktop.set_icon("night") and not list(home.iterdir())  # the package has it
 
 
-def test_an_icon_the_person_made_is_theirs(home, monkeypatch):
-    monkeypatch.setattr(desktop, "COMMAND", "/usr/bin/din")
-    desktop.ICON_PATH.write_text("<svg/>")
-    desktop.install("kde")
-    assert not desktop.set_icon("kde") and not desktop.set_icon("night")
-    assert desktop.ICON_PATH.read_text() == "<svg/>"
+@pytest.mark.parametrize("command", ["", "/usr/bin/din"])
+@pytest.mark.parametrize(
+    "icon", ["<svg/>", desktop._icon("night") + "<!-- mine -->", desktop._sealed("kde")[1:]]
+)
+def test_an_icon_the_person_made_is_theirs(home, monkeypatch, command, icon):
+    desktop.install()  # what the source copy left is taken away, but not this
+    desktop.ICON_PATH.write_text(icon)
+    monkeypatch.setattr(desktop, "COMMAND", command)
+    for look in ("kde", "night"):
+        desktop.install(look)
+        assert not desktop.set_icon(look) and desktop.ICON_PATH.read_text() == icon
+
+
+def test_an_icon_older_versions_wrote_is_replaced(home):
+    desktop.ICON_PATH.write_text(desktop._icon("night"))
+    desktop.install("glow")
+    assert "Glow set" in desktop.ICON_PATH.read_text()
 
 
 def test_an_icon_that_cant_be_written_is_no_disaster(home, monkeypatch):
