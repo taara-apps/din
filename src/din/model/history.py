@@ -40,7 +40,8 @@ class History:
         self.undo: list[Entry] = []
         self.redo: list[Entry] = []
         self._failed: list[Entry] = []  # those that couldn't be restored lately
-        self._taken: tuple[list[Entry], Entry, int] | None = None  # stack, entry, how many are under it
+        # Stack, entry, and how many are under it (-1: it can't go back there).
+        self._taken: tuple[list[Entry], Entry, int] | None = None
         self._forgotten: set[tuple[str, str]] = set()  # meanwhile
         try:
             data = json.loads(self.path.read_text())
@@ -56,7 +57,7 @@ class History:
         self.redo.clear()
         if self._taken:
             stack, entry, place = self._taken
-            self._taken = None if stack is self.redo else (stack, entry, max(0, place - over))
+            self._taken = (stack, entry, -1 if stack is self.redo else max(0, place - over))
         self.save()
 
     def take(self, stack: list[Entry]) -> Entry | None:
@@ -80,9 +81,10 @@ class History:
         """The entry taken couldn't be restored: it stays, to try again. When it fails again,
         the newest one that has nothing to do with it comes first, so that calendars that
         can't be changed don't hold up the others."""
-        if self._taken is None:
-            return  # there's been a new change, or it was deleted for good
-        (stack, entry, place), self._taken = self._taken, None
+        taken, self._taken = self._taken, None
+        if taken is None or taken[2] < 0:
+            return  # it was deleted for good, or there's been a new change since it was undone
+        stack, entry, place = taken
         stack.insert(place, entry)
         if not any(entry is failed for failed in self._failed):
             self._failed.append(entry)
@@ -108,7 +110,8 @@ class History:
         self._forgotten |= events
         if self._taken:
             stack, entry, place = self._taken
-            under, entry = sum(left(e) is not None for e in stack[:place]), left(entry)
+            under = place if place < 0 else sum(left(e) is not None for e in stack[:place])
+            entry = left(entry)
             self._taken = (stack, entry, under) if entry else None
         for stack in (self.undo, self.redo):
             stack[:] = [entry for entry in map(left, stack) if entry]
