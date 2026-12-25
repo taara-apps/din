@@ -242,6 +242,8 @@ class Window(Adw.ApplicationWindow):
         self._visible_range = None
         self._select_after_refresh: set | None = None
         self._undo_toast: Adw.Toast | None = None  # the one about the last change
+        self._swapping = False  # an undo or redo is being written
+        self._swaps: list[tuple[list, list]] = []  # those asked for meanwhile
         self._drops: list[Drop] = []  # dragged events waiting for the calendar to save them
 
         self.set_default_size(config["width"], config["height"])
@@ -2473,17 +2475,22 @@ class Window(Adw.ApplicationWindow):
     # -- undo / redo --------------------------------------------------------------
 
     def _swap(self, source: list, target: list) -> None:
-        """Restore the newest entry of source, saving the current state to target."""
+        """Restore the newest entry of source, saving the current state to target. One at a
+        time: which one is next depends on whether this one can be restored."""
+        if self._swapping:
+            self._swaps.append((source, target))
+            return
         if not source:
             return
         self._dismiss_undo()
-        label, snapshots, deleted = source.pop()
+        entry = label, snapshots, deleted = source.pop()
+        place = len(source)  # under what's changed meanwhile
 
         def restored(before, error) -> None:
             if error is not None:
                 print(f"Din: undo failed: {error.message}", file=sys.stderr)
                 self.toast(_("Couldn’t undo the change"))
-                source.append((label, snapshots, deleted))  # to try again
+                self.history.put_back(source, entry, place)
             else:
                 target.append((label, before, deleted))
                 if deleted:
@@ -2492,7 +2499,12 @@ class Window(Adw.ApplicationWindow):
             self.history.save()
             self._update_actions()
 
-        self.backend.run(self.backend.plan_restore_all(snapshots), restored)
+        operation = self.backend.plan_restore_all(snapshots)
+        self._swapping = True
+        self.backend.run(operation, restored)
+            self._swapping = False
+            if self._swaps:
+                self._swap(*self._swaps.pop(0))
         self.selection = []
         self._update_actions()
 
