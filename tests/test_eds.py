@@ -1417,8 +1417,11 @@ def test_the_dots_follow_a_color_changed_by_another_program(backend, cal, kind):
             backend.set_visible(other, False)
     day = date(2026, 9, 21)
     assert backend.busy_days(2026)[day] == ["#3584e4"]
-    if kind == "file":
-        cal.details["color"] = "#e62d42"
+    if kind == "file":  # the file is all another program can change
+        text = cal.path.read_text()
+        assert "#3584e4" in text
+        cal.path.write_text(text.replace("#3584e4", "#e62d42"))
+        pump(backend, lambda: cal.color == "#e62d42")
     else:
         cal._ext.set_color("#e62d42")
     assert backend.busy_days(2026)[day] == ["#e62d42"]
@@ -1456,3 +1459,4 @@ def test_busy_days_after_one_occurrence_is_reported_gone(backend):
     backend._forget(cal, [ECal.ComponentId.new(late.event.uid, rid)])
     after = check_busy_days(backend, cal)
     assert after != before and "#e62d42" not in after[late.start.date()]
+    assert len(cal.busy) == 1
