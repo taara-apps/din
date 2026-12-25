@@ -320,6 +320,16 @@ Adw.PreferencesPage advanced {
   icon-name: "din-advanced-symbolic";
 
   Adw.PreferencesGroup {
+    title: _("Name");
+
+    Adw.ComboRow app_name {
+      title: _("App _Name");
+      subtitle: _("Din can call itself Calendar in its window. Your list of apps still says Din.");
+      use-underline: true;
+    }
+  }
+
+  Adw.PreferencesGroup {
     title: _("Quick Add from Any App");
     description: _("In your system’s keyboard settings, add a shortcut that runs this command. It opens a small window to add an event or a task.");
 

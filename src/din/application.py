@@ -580,6 +580,7 @@ class Application(Adw.Application):
         )
         search.set_text(place["name"] if place else "")
 
+        combo("app_name", "app-name", [("Din", "din"), (_("Calendar"), "calendar")])
         switch("share_with_gnome", "share-with-gnome")
         switch("system_search", "system-search", apply=False)
         switch("check_updates", "check-updates", apply=False)

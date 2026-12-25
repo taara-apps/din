@@ -52,6 +52,14 @@ def test_values_round_trip(config):
     assert config["default-calendar"] is None
 
 
+def test_the_name_in_the_window(config):
+    assert config.app_name == "Din"
+    config["app-name"] = "calendar"
+    assert config.app_name == "Calendar"
+    config["app-name"] = "din"
+    assert config.app_name == "Din"
+
+
 def test_schema_types_cover_converters(config):
     schema = config.settings.props.settings_schema
     for key in schema.list_keys():

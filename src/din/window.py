@@ -161,6 +161,7 @@ class Window(Adw.ApplicationWindow):
     __gtype_name__ = "DinWindow"
 
     toasts: Adw.ToastOverlay = Gtk.Template.Child()
+    app_name: Gtk.Label = Gtk.Template.Child()
     split_view: Adw.OverlaySplitView = Gtk.Template.Child()
     calendar_box: Gtk.Box = Gtk.Template.Child()
     calendar_list: Gtk.ListBox = Gtk.Template.Child()
@@ -779,7 +780,8 @@ class Window(Adw.ApplicationWindow):
         period, year = view.period_title(), self._period_year()
         self.period_label.set_label(period)
         self.year_label.set_label(year)
-        self.set_title(f"{period} {year} – Din".replace("  ", " "))
+        self.set_title(f"{period} {year} – {self.config.app_name}".replace("  ", " "))
+        self.app_name.set_label(self.config.app_name)
         self.calendar.select(self.current)
         self._update_actions()
         self._refresh_day_list()

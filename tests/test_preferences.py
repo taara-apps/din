@@ -27,7 +27,7 @@ PAGES = {
     "notifications": "event_reminders leave_reminders task_reminders morning_summary snooze_minutes "
     "missed_reminders run_in_background autostart",
     "online_extras": "work_offline online show_weather weather_place temperature_unit check_updates",
-    "advanced": "quick_add_command share_with_gnome system_search",
+    "advanced": "app_name quick_add_command share_with_gnome system_search",
 }
 
 
