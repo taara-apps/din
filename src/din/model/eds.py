@@ -30,6 +30,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, contextmanager, nullcontext
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
+from functools import partial
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -372,6 +373,8 @@ class Backend(GObject.Object):
         # One worker keeps writes in order. It also reads Din's own files, so file
         # work never blocks the window.
         self._worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="din-eds")
+        # On the worker, in a batch: what's to be taken out of Evolution's calendars (_take_out).
+        self._leaving: list[tuple] | None = None
         self._pending = 0
         self._local_ready = False  # Din's own calendars are read (Evolution's wait for that)
         self._migrating: set[str] = set()  # Evolution calendars being copied into Din's files
@@ -1635,9 +1638,48 @@ class Backend(GObject.Object):
         Each of Din's own files is written once, at the end, or not at all if one of
         them fails. The calendar given last is written first, so when moving an event,
         name the one it leaves first: the event is saved in its new place before it's
-        taken out of the old one."""
+        taken out of the old one. What leaves an Evolution calendar for one of the files
+        (_take_out) is only taken out once they are written."""
         cals = [self.calendar(uid) for uid in dict.fromkeys(calendar_uids)]
-        return _batch([cal.client for cal in cals if cal is not None and cal.client is not None])
+        return self._batch([cal.client for cal in cals if cal is not None and cal.client is not None])
+
+    @contextmanager
+    def _batch(self, clients: list):
+        outermost = self._leaving is None
+        if outermost:
+            self._leaving = []
+        try:
+            with ExitStack() as stack:
+                for client in clients:
+                    stack.enter_context(getattr(client, "batch", nullcontext)())
+                yield
+            if outermost:
+                leaving, self._leaving = self._leaving, None
+                self._finish_leaving(leaving)
+        finally:
+            if outermost:
+                self._leaving = None
+
+    def _take_out(self, client, uid: str, put_back: Callable[[], None]) -> None:
+        """On the worker, in a batch: an event that's stored elsewhere now. put_back: takes it
+        out there again, if it can't be taken out here."""
+        if self._leaving is None or hasattr(client, "batch"):  # a file changes with the others
+            client.remove_object_sync(uid, None, ECal.ObjModType.ALL, FLAGS, None)
+        else:
+            self._leaving.append((client, uid, put_back))
+
+    def _finish_leaving(self, leaving: list) -> None:
+        """The files are written. Whatever goes wrong now, every event is still stored: in
+        doubt in both places, rather than in none."""
+        for n, (client, uid, _put_back) in enumerate(leaving):
+            try:
+                client.remove_object_sync(uid, None, ECal.ObjModType.ALL, FLAGS, None)
+            except GLib.Error:
+                if not self._stored(client, uid):
+                    continue  # it's gone all the same
+                for _client, _uid, put_back in leaving[n:]:
+                    put_back()
+                raise
 
     def plan_create(self, calendar_uid: str, ev: Event) -> Callable[[], str]:
         client = self.calendars[calendar_uid].client
@@ -1759,7 +1801,7 @@ class Backend(GObject.Object):
                 new.client.create_object_sync(comp, FLAGS, None)
                 for extra in extras:
                     new.client.modify_object_sync(extra, ECal.ObjModType.THIS, FLAGS, None)
-                old.client.remove_object_sync(uid, None, ECal.ObjModType.ALL, FLAGS, None)
+                self._take_out(old.client, uid, lambda: self._remove_stored(new.client, uid))
 
         return op
 
@@ -1971,8 +2013,12 @@ class Backend(GObject.Object):
                             old.client.modify_object_sync(comp, ECal.ObjModType.ALL, FLAGS, None)
                     else:
                         target.client.create_object_sync(comp, FLAGS, None)
-                for uid in there if target is not old else there - kept:
-                    old.client.remove_object_sync(uid, None, ECal.ObjModType.ALL, FLAGS, None)
+                if target is old:
+                    for uid in there - kept:
+                        old.client.remove_object_sync(uid, None, ECal.ObjModType.ALL, FLAGS, None)
+                else:
+                    for uid in there:
+                        self._take_out(old.client, uid, partial(self._remove_stored, target.client, uid))
 
         before = {uid: old.items[uid][None][0].as_ical_string() for uid in there if None in old.items[uid]}
         return op
@@ -2016,12 +2062,19 @@ class Backend(GObject.Object):
             return lambda: None
         client = cal.client
 
-        def op() -> None:
-            if self._stored(client, uid):
-                client.remove_object_sync(uid, None, ECal.ObjModType.ALL, FLAGS, None)
+        def op(put_back: Callable[[], None] = lambda: None) -> None:
+            if not texts:
+                if self._stored(client, uid):
+                    self._take_out(client, uid, put_back)
+                return
+            self._remove_stored(client, uid)
             self._put(client, [I.Component.new_from_string(text) for text in texts])
 
         return op
+
+    def _remove_stored(self, client, uid: str) -> None:
+        if self._stored(client, uid):
+            client.remove_object_sync(uid, None, ECal.ObjModType.ALL, FLAGS, None)
 
     @staticmethod
     def _stored(client, uid: str) -> list[I.Component]:
@@ -2049,11 +2102,17 @@ class Backend(GObject.Object):
                     (calendar, uid, [c.as_ical_string() for c in self._stored(client, uid)])
                     for client, calendar, uid in there
                 ]
-                for restore in ops:
-                    restore()
+                for restore, (_calendar, uid, _texts) in zip(ops, snaps, strict=True):
+                    restore(partial(self._undo_elsewhere, before, uid))
             return before
 
         return op
+
+    def _undo_elsewhere(self, before: list, uid: str) -> None:
+        """An event couldn't be taken out of its calendar: the others have it as before."""
+        for snap in before:
+            if snap[1] == uid and isinstance(self.calendar(snap[0]), LocalCalendar):
+                self.restore(snap)
 
     def restore(self, snap: tuple[str, str, list[str]]) -> None:
         self.plan_restore(snap)()
@@ -2154,14 +2213,6 @@ class Backend(GObject.Object):
 
 def _report_bad(comp: I.Component, error: Exception) -> None:
     print(f"Din: skipped an event it can't read ({comp.get_uid()}): {error!r}", file=sys.stderr)
-
-
-@contextmanager
-def _batch(clients: list):
-    with ExitStack() as stack:
-        for client in clients:
-            stack.enter_context(getattr(client, "batch", nullcontext)())
-        yield
 
 
 def _report_source(what: str, finish: str):
