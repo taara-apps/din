@@ -46,6 +46,23 @@ def test_the_form_says_when_the_event_would_be_after_every_change():
     assert times[-1] is None
 
 
+def test_choosing_another_time_zone_moves_it():
+    """Quarter to two in Tokyo is another time here."""
+    times = []
+    form = EventEditor(
+        Event("", START, END, calendar="mine"),
+        heading="New Event",
+        calendars=[CalendarChoice("mine", "Mine", "#3584e4")],
+        on_save=lambda _ev: None,
+        new=True,
+        on_times=times.append,
+    )
+    for zone in ("Asia/Tokyo", "Pacific/Honolulu"):
+        form.tz_row.set_selected(form._zones.index(zone))
+        ev = form.result_event()
+        assert times[-1] == (ev.start, ev.end) and ev.tzid == zone
+
+
 class Adding:
     """A window about to add an event to a calendar."""
 
