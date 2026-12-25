@@ -24,6 +24,7 @@ The design's feature list has 158 features and marks some as New: they weren't i
 - [x] Compact mode
 - [x] 12 or 24-hour time
 - [x] Search in Preferences
+- [x] App Icon: Night, Glow, Print, Windows and KDE, in Preferences under Appearance (the Flatpak needs a permission for it)
 - [x] Countdowns
 - [x] Templates, also while typing
 

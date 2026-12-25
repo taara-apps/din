@@ -43,6 +43,12 @@
     <!-- The app's symbolic icon, for empty states, found even when not installed. -->
     <file preprocess="xml-stripblanks" alias="icons/scalable/apps/io.github.taara_apps.Din-symbolic.svg">data/icon-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="icons/scalable/apps/io.github.taara_apps.Din.Devel-symbolic.svg">data/icon-symbolic.svg</file>
+    <!-- The app icon's looks, for Preferences and the About dialog. -->
+    <file preprocess="xml-stripblanks" alias="icons/scalable/apps/din-look-night.svg">data/icon.svg</file>
+    <file preprocess="xml-stripblanks" alias="icons/scalable/apps/din-look-glow.svg">data/looks/glow.svg</file>
+    <file preprocess="xml-stripblanks" alias="icons/scalable/apps/din-look-print.svg">data/looks/print.svg</file>
+    <file preprocess="xml-stripblanks" alias="icons/scalable/apps/din-look-windows.svg">data/looks/windows.svg</file>
+    <file preprocess="xml-stripblanks" alias="icons/scalable/apps/din-look-kde.svg">data/looks/kde.svg</file>
     <!-- For the About dialog (AdwAboutDialog.new_from_appdata). -->
     <file alias="metainfo.xml">../../data/io.github.taara_apps.Din.metainfo.xml.in</file>
   </gresource>

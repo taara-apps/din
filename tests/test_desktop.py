@@ -49,6 +49,43 @@ def test_installed_keeps_entries_the_person_changed(home, monkeypatch):
     assert all(p.read_text() == theirs for p in home.iterdir()) and len(list(home.iterdir())) == 3
 
 
+def test_the_chosen_icon_stays_when_din_starts_again(home, monkeypatch):
+    desktop.install("glow")
+    assert "Glow set" in desktop.ICON_PATH.read_text()
+    assert desktop.set_icon("night") and "Night set" in desktop.ICON_PATH.read_text()  # there's no other
+    monkeypatch.setattr(desktop, "COMMAND", "/usr/bin/din")
+    desktop.install("print")  # also takes away what the source copy left
+    assert [p.name for p in home.iterdir()] == ["ICON_PATH"]
+    assert "Print set" in desktop.ICON_PATH.read_text()
+    assert desktop.set_icon("night") and not list(home.iterdir())  # the package has it
+
+
+def test_an_icon_the_person_made_is_theirs(home, monkeypatch):
+    monkeypatch.setattr(desktop, "COMMAND", "/usr/bin/din")
+    desktop.ICON_PATH.write_text("<svg/>")
+    desktop.install("kde")
+    assert not desktop.set_icon("kde") and not desktop.set_icon("night")
+    assert desktop.ICON_PATH.read_text() == "<svg/>"
+
+
+def test_an_icon_that_cant_be_written_is_no_disaster(home, monkeypatch):
+    monkeypatch.setattr(desktop, "COMMAND", "/usr/bin/din")
+    (home / "file").touch()
+    monkeypatch.setattr(desktop, "ICON_PATH", home / "file" / "apps" / "icon.svg")
+    assert not desktop.set_icon("kde")
+    desktop.install("kde")
+
+
+def test_a_flatpak_changes_its_icon_only_when_allowed(home, monkeypatch):
+    monkeypatch.setattr(desktop, "IN_FLATPAK", True)
+    monkeypatch.setattr(desktop, "can_change_icon", lambda: False)
+    desktop.install("kde")
+    assert not desktop.set_icon("kde") and not list(home.iterdir())
+    monkeypatch.setattr(desktop, "can_change_icon", lambda: True)
+    desktop.install("kde")
+    assert [p.name for p in home.iterdir()] == ["ICON_PATH"]
+
+
 @pytest.mark.parametrize(
     ("where", "command"),
     [

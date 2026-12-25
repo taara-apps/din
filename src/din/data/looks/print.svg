@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+<!-- Din's icon from Taara's Print set. -->
+  
+  <path d="M14 36h100v42H14z" fill="#f1e9db"/>
+  <path d="M14 78h100v24a12 12 0 0 1-12 12H26a12 12 0 0 1-12-12z" fill="#d9480f"/>
+  <path d="M26 14h76a12 12 0 0 1 12 12v10H14V26a12 12 0 0 1 12-12z" fill="#663a12"/>
+  
+  <path d="M46 78a30 30 0 0 1 60 0z" fill="#f2a01e"/>
+  <path d="M46 78a30 30 0 0 0 60 0z" fill="#f28a4b"/>
+  
+  <rect x="33" y="19" width="6" height="12" rx="3" fill="#f1e9db"/>
+  <rect x="89" y="19" width="6" height="12" rx="3" fill="#f1e9db"/>
+
+</svg>

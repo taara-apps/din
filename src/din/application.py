@@ -34,6 +34,7 @@ from .widgets.datapage import DataPage, daily
 from .widgets.dock import DockPage
 from .widgets.draw import fmt_hour, set_time_format
 from .widgets.editor import REMINDER_CHOICES, open_uri
+from .widgets.iconrow import IconRow
 from .widgets.place_search import PlaceSearch
 from .widgets.preferences import PreferencesDialog, subpage
 from .widgets.shortcuts import ShortcutsDialog
@@ -150,8 +151,9 @@ class Application(Adw.Application):
         Adw.Application.do_startup(self)
         GLib.set_application_name("Din")
         style.install()
-        desktop.install()
         self.config = Config()
+        desktop.install(self.config["app-icon"])
+        self.config.settings.connect("changed::app-icon", self._on_icon_changed)
         ical.set_display_zone(self.config["time-zone"] or None)  # before anything reads a time
         set_time_format(self.config["time-format"])
         style.set_style(self.config["style"])
@@ -367,6 +369,10 @@ class Application(Adw.Application):
 
         self.backend.run(self.backend.plan_save_task(finish(task, date.today())), written)
 
+    def _on_icon_changed(self, *_args) -> None:
+        if not desktop.set_icon(self.config["app-icon"]) and self.window:
+            self.window.toast(_("Couldn’t change the icon in your list of apps"))
+
     def _show_help(self) -> None:
         """The user guide, on Din's website, in the browser."""
         self.activate()
@@ -381,7 +387,7 @@ class Application(Adw.Application):
         """Built from the AppStream file, so About and Flathub always match: name,
         developer, license, links and this version's release notes."""
         about = Adw.AboutDialog.new_from_appdata(f"{RESOURCE_BASE}/metainfo.xml", VERSION)
-        about.set_application_icon(desktop.APP_ID)
+        about.set_application_icon(desktop.icon_name(self.config["app-icon"]))
         about.set_version(VERSION)
         about.set_developers(["Nave Kuhar"])
         about.set_copyright("© 2026 Nave Kuhar")
@@ -580,6 +586,9 @@ class Application(Adw.Application):
         )
         search.set_text(place["name"] if place else "")
 
+        icons: IconRow = get("app_icon")
+        icons.set_visible(desktop.can_change_icon())
+        icons.fill(config["app-icon"], lambda look: config.__setitem__("app-icon", look))
         combo("app_name", "app-name", [("Din", "din"), (_("Calendar"), "calendar")])
         switch("share_with_gnome", "share-with-gnome")
         switch("system_search", "system-search", apply=False)
