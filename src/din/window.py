@@ -2579,7 +2579,8 @@ class Window(Adw.ApplicationWindow):
             try:
                 if error is not None:
                     print(f"Din: undo failed: {error.message}", file=sys.stderr)
-                    self.toast(_("Couldn’t undo the change"))
+                    redo = source is self.history.redo
+                    self.toast(_("Couldn’t redo the change") if redo else _("Couldn’t undo the change"))
                     self.history.put_back()
                 else:
                     self.history.done(target, before)
