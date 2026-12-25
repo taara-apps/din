@@ -6,6 +6,7 @@ calendars, through the same code. Run via tests/run-eds-tests.sh."""
 
 import os
 import re
+import threading
 from dataclasses import replace
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -1340,8 +1341,15 @@ def test_an_event_left_in_both_calendars_can_be_moved_again(backend, to):
     assert backend._stored(b.client, uid)[0].get_summary() == "Dentist"
 
 
-class CantCreate:
-    """An Evolution calendar that takes nothing new after the first few."""
+@pytest.fixture
+def on_a_server(monkeypatch):
+    """Evolution's calendars as if they were on a server."""
+    monkeypatch.setattr("din.model.eds._on_this_computer", lambda client: False)
+
+
+class CantStore:
+    """An Evolution calendar that stores nothing any more after the first few. It still
+    takes events out, like a server that's full."""
 
     def __init__(self, client, after=0):
         self._client, self._after = client, after
@@ -1349,21 +1357,27 @@ class CantCreate:
     def __getattr__(self, name):
         return getattr(self._client, name)
 
-    def create_object_sync(self, *args):
+    def _store(self, name, args):
         self._after -= 1
-        if self._after == -1:
-            raise GLib.Error("The server doesn't answer")
-        return self._client.create_object_sync(*args)
+        if self._after < 0:
+            raise GLib.Error("The server is full")
+        return getattr(self._client, name)(*args)
+
+    def create_object_sync(self, *args):
+        return self._store("create_object_sync", args)
+
+    def modify_object_sync(self, *args):
+        return self._store("modify_object_sync", args)
 
 
-def test_a_move_that_fails_leaves_the_copy_that_was_there(backend):
+def test_a_move_that_fails_leaves_the_copy_that_was_there(backend, on_a_server):
     """It may be another version of the event."""
     a, b = new_calendar(backend, "file", "From", "#3584e4"), new_calendar(backend, "eds", "To", "#3584e4")
     uid, move, undo = moving(backend, a, b)
     other = backend._stored(a.client, uid)[0].clone()
     other.set_summary("Another version")
     b.client.create_object_sync(other, 0, None)
-    b.client, client = CantCreate(b.client), b.client
+    b.client, client = CantStore(b.client), b.client
     with pytest.raises(GLib.Error):
         move()
     assert stored(backend, a, b) == [{uid}, {uid}]
@@ -1383,7 +1397,7 @@ def test_a_move_its_calendar_refuses_leaves_the_copy_that_was_there(backend):
     assert "Another version" in b.path.read_text()
 
 
-def test_a_task_move_that_fails_leaves_the_copies_that_were_there(backend):
+def test_a_task_move_that_fails_leaves_the_copies_that_were_there(backend, on_a_server):
     a = backend.connect_calendar_sync(backend.add_local_calendar("From", "#3a944a", kind="tasks"))
     b = backend.connect_calendar_sync(backend.add_eds_calendar("To", "#3a944a", kind="tasks"))
     uid = backend.plan_create_task(a.uid, Task("Trip", steps=[Task("Passport"), Task("Fares")]))()
@@ -1393,7 +1407,7 @@ def test_a_task_move_that_fails_leaves_the_copies_that_were_there(backend):
     other = backend._stored(a.client, uid)[0].clone()
     other.set_summary("Another version")
     b.client.create_object_sync(other, 0, None)
-    b.client, client = CantCreate(b.client, after=2), b.client
+    b.client, client = CantStore(b.client, after=2), b.client
     with pytest.raises(GLib.Error):
         move()
     left, there = stored(backend, a, b)
@@ -1401,28 +1415,47 @@ def test_a_task_move_that_fails_leaves_the_copies_that_were_there(backend):
     assert backend._stored(client, uid)[0].get_summary() == "Another version"
 
 
-def test_undoing_an_edit_that_cant_be_stored_keeps_the_event(backend, monkeypatch):
+def test_undoing_an_edit_that_cant_be_stored_keeps_the_event(backend, on_a_server):
+    """Also when nothing can be stored from then on, not even what was there."""
     a = new_calendar(backend, "eds", "Work", "#3584e4")
     occ = dentist(backend, a)
     before = backend.snapshot(a.uid, occ.event.uid)
     backend.save(occ, occ.event.clone(title="Checkup"), Scope.ALL)
     pump(backend, lambda: occs(backend, a, "Checkup"))
-    put, tries = backend._put, []
-
-    def fails_once(client, comps):
-        tries.append(comps)
-        if len(tries) == 1:
-            raise GLib.Error("The server doesn't answer")
-        return put(client, comps)
-
-    monkeypatch.setattr(backend, "_put", fails_once)
+    a.client, client = CantStore(a.client), a.client
     with pytest.raises(GLib.Error):
         backend.restore(before)
-    [kept] = backend._stored(a.client, occ.event.uid)
+    [kept] = backend._stored(client, occ.event.uid)
     assert kept.get_summary() == "Checkup"
+    a.client = client
     backend.restore(before)
-    [kept] = backend._stored(a.client, occ.event.uid)
+    [kept] = backend._stored(client, occ.event.uid)
     assert kept.get_summary() == "Dentist"
+
+
+def test_undoing_works_when_a_calendar_was_removed_since(backend):
+    a, b = new_calendar(backend, "file", "From", "#3584e4"), new_calendar(backend, "file", "To", "#3584e4")
+    uid, move, undo = moving(backend, a, b)
+    move()
+    backend.calendars.pop(b.uid)
+    backend.plan_restore_all(undo)()
+    assert uid in a.path.read_text()
+
+
+def test_a_series_put_over_its_other_version_has_only_its_own_changed_days(backend, cal):
+    series = standup(backend, cal)
+    before = backend.snapshot(cal.uid, series[0].event.uid)
+    for n in (1, 3):
+        one = series[n].event.clone(title=f"Short {n}", start=series[n].start, end=series[n].end)
+        backend.save(series[n], one, Scope.THIS)
+        pump(backend, lambda n=n: occs(backend, cal, f"Short {n}"))
+    both = backend.snapshot(cal.uid, series[0].event.uid)
+    backend.restore(before)
+    pump(backend, lambda: len(occs(backend, cal)) == len(series) and not occs(backend, cal, "Short"))
+    assert len(backend._stored(cal.client, before[1])) == 1
+    backend.restore(both)
+    pump(backend, lambda: len(occs(backend, cal, "Short")) == 2)
+    assert len(occs(backend, cal)) == len(series)
 
 
 def test_undoing_a_move_that_cant_be_saved_loses_nothing(backend, monkeypatch):
@@ -1540,6 +1573,21 @@ def test_busy_days_follow_every_kind_of_change(backend, cal):
     finally:
         ical.set_display_zone(None)
         backend.busy_days(2026)
+
+
+def test_a_color_chosen_while_another_program_changes_the_file_is_kept(backend):
+    cal = new_calendar(backend, "file", "Work", "#3584e4")
+    cal.client.file.color = "#26a269"  # read from the other program's version
+    writing = threading.Event()
+    backend.run(writing.wait, lambda *_args: None)
+    backend.set_color(cal, "#e01b24")
+    backend._read_details(cal)  # its report arrives before the file has the new color
+    writing.set()
+    assert cal.color == "#e01b24"
+    pump(backend, lambda: not backend.writing)
+    assert cal.color == "#e01b24" == cal.client.file.color
+    cal.client.file.color = "#26a269"
+    assert backend._read_details(cal) and cal.color == "#26a269"
 
 
 def test_the_dots_follow_a_color_changed_by_another_program(backend, cal, kind):
