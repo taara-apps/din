@@ -829,7 +829,8 @@ class Window(Adw.ApplicationWindow):
             keys = {o.key for o in self.selection}
             self.selection = [o for o in occs if o.key in keys]
         banners = sum(o.is_banner for o in occs)  # they come first; then tasks, then by time
-        marks = [] if isinstance(view, (YearView, AgendaView)) else self.task_marks(start, end)
+        at_time = self.config["tasks-at-time"] and isinstance(view, TimeGridView)
+        marks = [] if isinstance(view, (YearView, AgendaView)) else self.task_marks(start, end, at_time)
         view.set_occurrences(occs[:banners] + marks + occs[banners:])
         view.set_selected({o.key for o in self.selection})
 
@@ -847,12 +848,13 @@ class Window(Adw.ApplicationWindow):
         self._update_actions()
         self._refresh_day_list()
 
-    def task_marks(self, start: datetime, end: datetime) -> list[TaskMark]:
-        """Open tasks due between two times, for the views to show among the events."""
+    def task_marks(self, start: datetime, end: datetime, at_time: bool = False) -> list[TaskMark]:
+        """Open tasks due between two times, for the views to show among the events.
+        at_time: those with a due time go at that time (see TaskMark)."""
         if not self.config["show-tasks"]:
             return []
         return [
-            TaskMark(t)
+            TaskMark(t, at_time)
             for t in self.backend.tasks()
             if not t.done and t.due_date and start.date() <= t.due_date < end.date()
         ]

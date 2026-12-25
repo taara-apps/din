@@ -286,14 +286,19 @@ class Occurrence:
 class TaskMark(Occurrence):
     """A task on the day it's due, for the views to show among that day's events. It's
     a read-only stand-in: only its task can be ticked or opened, and nothing that
-    changes events ever gets it (Window.select and show_event leave it out)."""
+    changes events ever gets it (Window.select and show_event leave it out).
+    at_time: one with a due time is shown at that time, not among the all-day events."""
 
-    def __init__(self, task: Task):
-        day = datetime.combine(task.due_date, time())
-        event = Event(
-            task.title, day, day + timedelta(days=1), all_day=True, uid=f"task:{task.uid}", readonly=True
-        )
-        super().__init__(event, day, day + timedelta(days=1), color=TASK_COLOR)
+    LENGTH = timedelta(minutes=30)  # the room it takes at its time
+
+    def __init__(self, task: Task, at_time: bool = False):
+        start = datetime.combine(task.due_date, time())
+        end = start + timedelta(days=1)
+        timed = at_time and isinstance(task.due, datetime)
+        if timed:
+            start, end = task.due, min(task.due + self.LENGTH, end)  # never into the next day
+        event = Event(task.title, start, end, all_day=not timed, uid=f"task:{task.uid}", readonly=True)
+        super().__init__(event, start, end, color=TASK_COLOR)
         self.task = task
 
 
