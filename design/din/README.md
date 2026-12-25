@@ -58,7 +58,7 @@ Din uses the shared components plus eight of its own (the Din group).
 | Week view | WeekView |
 | Agenda view | AgendaView |
 | Clicking an event | EventPopover |
-| Quick Add | A popover on New Event: an entry (`widgets/quickentry.py`), what it will add, Edit Details… and Add. Each phrase Din understood gets a dotted underline; the date, time, repeat and place also a soft highlight |
+| Quick Add | A popover on New Event: an entry (`widgets/quickentry.py`), what it will add, Edit Details… and Add. Each phrase Din understood gets a dotted underline; the date, time, repeat and place also a soft highlight. `din --quick-add` shows the same form in a small window of its own (`widgets/quickwindow.py`), with an Event/Task toggle |
 | New and edit event | FormDialog, with DateTimePicker and RepeatEditor |
 | Reminders | Reminder |
 | Search events | Search |

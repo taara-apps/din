@@ -99,8 +99,17 @@ class Application(Adw.Application):
             _("Look at the calendars for reminders, without opening a window"),
             None,
         )
+        self.add_main_option(
+            desktop.QUICK_ADD_OPTION,
+            0,
+            GLib.OptionFlags.NONE,
+            GLib.OptionArg.NONE,
+            _("Add an event or a task in a small window"),
+            None,
+        )
         self.window: Window | None = None
         self._start_hidden = False
+        self._start_quick_add = False
         self.wait_after = False  # become the reminder helper once this has quit
         self.search_provider = SearchProvider(self)
 
@@ -112,6 +121,13 @@ class Application(Adw.Application):
             self.register(None)
             if self.get_is_remote():  # it's open already, and looks by itself
                 return 0
+        if options.contains(desktop.QUICK_ADD_OPTION):
+            self.register(None)
+            if self.get_is_remote():
+                self.activate_action("quick-add", None)
+                self.get_dbus_connection().flush_sync(None)  # sent before this copy ends
+                return 0
+            self._start_quick_add = True
         return -1  # continue normal startup
 
     def do_dbus_register(self, connection, object_path) -> bool:
@@ -152,14 +168,39 @@ class Application(Adw.Application):
             self.hold()
             self.reminders.when_ready(self.release)
             return
-        if self.window is None:
-            self.window = Window(self, self.backend, self.config)
-            self.window.connect("close-request", self._on_close_request)
-            self.reminders.when_ready(self._ask_background)
-            self._daily_check = DailyCheck(self)
-            GLib.timeout_add_seconds(20, lambda: daily(self.backend, self.config) and False)
-            GLib.timeout_add_seconds(1800, lambda: daily(self.backend, self.config) or True)
+        if self._start_quick_add:
+            self._start_quick_add = False
+            self._quick_add()
+            return
+        self._make_window()
+        self.window.quick_only = False
         self.window.present()
+
+    def _make_window(self) -> None:
+        if self.window is not None:
+            return
+        self.window = Window(self, self.backend, self.config)
+        self.window.connect("close-request", self._on_close_request)
+        self.reminders.when_ready(self._ask_background)
+        self._daily_check = DailyCheck(self)
+        GLib.timeout_add_seconds(20, lambda: daily(self.backend, self.config) and False)
+        GLib.timeout_add_seconds(1800, lambda: daily(self.backend, self.config) or True)
+
+    def _quick_add(self) -> None:
+        """Quick add in a window of its own (`din --quick-add`, or the launcher's menu).
+        If Din isn't open, it's made unseen, and quits again when that's done."""
+        if self.backend.asking:  # the very first start: the welcome page first
+            self.activate()
+            return
+        if self.window is None:
+            self._make_window()
+            self.window.quick_only = True
+
+        def closed() -> None:
+            if self.window.quick_only:
+                self._when_written(lambda: self.window.quick_only and self.window.destroy())
+
+        self.window.quick_add_alone(closed)
 
     def _join(self, url: str) -> None:
         """A video meeting from a reminder or a menu. App actions can be called by other
@@ -235,6 +276,7 @@ class Application(Adw.Application):
             ("quit", self._quit),
             ("about", self._show_about),
             ("preferences", self._show_preferences),
+            ("quick-add", self._quick_add),
             ("shortcuts", self._show_shortcuts),
             ("check-updates", self._check_updates),
             ("help", self._show_help),
@@ -395,6 +437,15 @@ class Application(Adw.Application):
 
         look.connect("notify::active-name", restyle)
         switch("compact", "compact")
+        command = desktop.quick_add_command()
+        get("quick_add_command").set_subtitle(command)
+
+        def copy_command(button: Gtk.Button) -> None:
+            button.get_clipboard().set(command)
+            button.set_icon_name("object-select-symbolic")
+            GLib.timeout_add(1500, lambda: button.set_icon_name("edit-copy-symbolic"))
+
+        get("copy_quick_add_command").connect("clicked", copy_command)
         writable = [(c.name, c.uid) for c in self.backend.writable_calendars()]
         combo("new_event_calendar", "new-event-calendar", [(_("Last used"), ""), *writable], apply=False)
         combo(

@@ -85,6 +85,14 @@
       <default>true</default>
       <summary>Show open tasks on the day they're due, in the day, week and month views</summary>
     </key>
+    <key name="quick-add-kind" type="s">
+      <choices>
+        <choice value="event"/>
+        <choice value="task"/>
+      </choices>
+      <default>"event"</default>
+      <summary>What the quick add window adds</summary>
+    </key>
     <key name="tasks-at-time" type="b">
       <default>false</default>
       <summary>Show tasks that have a due time at that time, in the day and week views</summary>

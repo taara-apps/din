@@ -46,6 +46,7 @@ SECTIONS = [  # title, [(what it does, its keys)]
         [
             (N_("New Event"), [N_("Ctrl"), "N"]),
             (N_("Open or Create"), [N_("Enter")]),
+            (N_("Quick Add Window: Add Another"), [N_("Shift"), N_("Enter")]),
             (N_("Copy"), [N_("Ctrl"), "C"]),
             (N_("Cut"), [N_("Ctrl"), "X"]),
             (N_("Paste"), [N_("Ctrl"), "V"]),

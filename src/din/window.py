@@ -81,6 +81,7 @@ from .widgets.month import MonthView
 from .widgets.motion import Turner, ease_by
 from .widgets.print_dialog import PrintDialog
 from .widgets.quickentry import QuickEntry
+from .widgets.quickwindow import QuickAddWindow
 from .widgets.selectionbar import ALIGN, SelectionBar
 from .widgets.style import check_css_class, color_css_class, event_dot, set_color_class
 from .widgets.tasks import TaskDialog, task_row
@@ -306,6 +307,8 @@ class Window(Adw.ApplicationWindow):
         self.accounts.connect("synced", lambda _a, report: self._on_synced(report))
         self.templates = Templates(backend.local.root)
         self._picked: Template | None = None  # in quick add: an event used before
+        self._quick_window: QuickAddWindow | None = None  # quick add on its own (see quick_add_alone)
+        self.quick_only = False  # made for that window, and not shown itself
         self._deleted_dialog: DeletedDialog | None = None
         self._cut: tuple[str, ...] = ()  # what the clipboard took out, as entries of the trash
         self._visible_range = None
@@ -496,7 +499,12 @@ class Window(Adw.ApplicationWindow):
         self.weather.connect("changed", lambda *_args: self._on_weather())
         backend.connect(
             "calendars-changed",
-            lambda *_args: (self._update_banner(), self._refresh_calendar_list(), self.dock.update()),
+            lambda *_args: (
+                self._update_banner(),
+                self._refresh_calendar_list(),
+                self.dock.update(),
+                self._quick_window and self._update_quick_add(),  # there may be a calendar to add to now
+            ),
         )
         backend.connect("notify::busy", lambda *_args: self.spinner.set_visible(backend.busy))
         self._network = Gio.NetworkMonitor.get_default()
@@ -1794,6 +1802,9 @@ class Window(Adw.ApplicationWindow):
     def new_event(self) -> None:
         """Ctrl+N, Enter, the + button: the quick add popover, under whichever
         New Event button shows (the sidebar's, or the header's when it's hidden)."""
+        if self._quick_window is not None:  # it has the form
+            self._quick_window.present()
+            return
         button = (
             self.new_event_end_button if self.new_event_end_button.get_mapped() else self.new_event_button
         )
@@ -1815,9 +1826,59 @@ class Window(Adw.ApplicationWindow):
 
     # -- quick add -------------------------------------------------------------------
 
+    def quick_add_alone(self, on_closed: Callable[[], None]) -> None:
+        """Quick add in a small window, without this one: for a shortcut from any app.
+        The form moves there from its popover, and back when it closes."""
+        if self._quick_window is not None:
+            self._quick_window.present()
+            return
+        popover = self.quick_add_popover
+        popover.popdown()
+        form = popover.get_child()
+        popover.set_child(None)
+
+        def pick_kind(kind: str) -> None:
+            self.config["quick-add-kind"] = kind
+            self._update_quick_add()
+            self.quick_add_entry.grab_focus()
+
+        def closed(window: QuickAddWindow) -> bool:
+            popover.set_child(window.give_back())
+            popover.set_default_widget(self.quick_add_button)
+            self._quick_window = None
+            self._reset_quick_add()
+            on_closed()
+            return False
+
+        self._quick_window = QuickAddWindow(
+            self.get_application(),
+            form,
+            self.quick_add_button,
+            self.config["quick-add-kind"],
+            pick_kind,
+            lambda: self._quick_add(more=True),
+        )
+        self._quick_window.connect("close-request", closed)
+        self._reset_quick_add()
+        self._quick_window.present()
+
+    @property
+    def _quick_is_task(self) -> bool:
+        return (
+            self._quick_window is not None
+            and self.config["quick-add-kind"] == "task"
+            and bool(self.backend.writable_task_lists())
+        )
+
+    def _close_quick_add(self) -> None:
+        if self._quick_window is not None:
+            self._quick_window.close()
+        else:
+            self.quick_add_popover.popdown()
+
     def _quick_parse(self) -> tuple[QuickEvent, Template | None]:
         """What the text means, and the template (or event used before) it names."""
-        target = self.target
+        target = self.target if self._quick_window is None else date.today()
 
         def parse(text: str, length: timedelta | None) -> QuickEvent:
             return quick_parse(
@@ -1858,15 +1919,27 @@ class Window(Adw.ApplicationWindow):
 
     def _reset_quick_add(self) -> None:
         self._picked = None
+        self.quick_add_hint.set_label(_("Type what, when and where"))
         self.quick_add_entry.set_text("")
         self._update_quick_add()
         self.quick_add_entry.grab_focus()
 
     def _update_quick_add(self) -> None:
+        if self._quick_window is not None:
+            self._quick_window.set_tasks_possible(bool(self.backend.writable_task_lists()))
+        task = self._quick_is_task
+        self.quick_add_entry.set_placeholder_text(
+            _("Buy milk tomorrow") if task else _("Lunch with Sam tomorrow 1pm")
+        )
+        self.quick_add_suggestions.set_visible(not task)
+        if task:
+            self._update_quick_task()
+            return
         q, template = self._quick_parse()
         self._suggest(q, template)
         self.quick_add_entry.set_parts(q.parts)
-        self.quick_add_button.set_sensitive(bool(q.title))
+        # On its own, it can be open before the calendars are read.
+        self.quick_add_button.set_sensitive(bool(q.title) and not self.backend.starting)
         self.quick_add_stack.set_visible_child(self.quick_add_result if q.title else self.quick_add_hint)
         cal = self.backend.calendar(self._quick_calendar(template) or "")
         self.quick_add_title.set_label(q.title)
@@ -1892,6 +1965,24 @@ class Window(Adw.ApplicationWindow):
         busy = self._overlaps_for(None)(q.start, q.end) if q.title and not q.all_day else []
         self.quick_add_overlap.set_visible(bool(busy))
         self.quick_add_overlap_text.set_label(overlap_text(busy) if busy else "")
+
+    def _update_quick_task(self) -> None:
+        text = self.quick_add_entry.get_text().strip()
+        self.quick_add_entry.set_parts(
+            quick_parse(self.quick_add_entry.get_text(), datetime.now(), month_first=month_first()).parts
+        )
+        self.quick_add_button.set_sensitive(bool(text))
+        self.quick_add_stack.set_visible_child(self.quick_add_result if text else self.quick_add_hint)
+        self.quick_add_overlap.set_visible(False)
+        if not text:
+            return
+        task = self._parse_task(text)
+        tasks = self.backend.calendar(task.list)
+        self.quick_add_title.set_label(task.title)
+        self.quick_add_when.set_label(self._due_label(task))
+        self.quick_add_details.set_label(tasks.name if tasks else "")
+        if tasks:
+            set_color_class(self.quick_add_dot, tasks.color)
 
     def _quick_event(self) -> Event | None:
         q, template = self._quick_parse()
@@ -1927,17 +2018,37 @@ class Window(Adw.ApplicationWindow):
             new=True,
         )
 
-    def _quick_add(self) -> None:
+    def _quick_add(self, more: bool = False) -> None:
+        """more: keep the window open, for the next one."""
         if not self.quick_add_button.get_sensitive():
             return
-        ev = self._quick_event()
-        self.quick_add_popover.popdown()
-        if ev:
-            self._add([ev], _("Add “{title}”").format(title=ev.title), remember=False)
+        if self._quick_is_task:
+            task = self._parse_task(self.quick_add_entry.get_text())
+            title, add = task.title, lambda: self._create_task(task.list, task)
+        else:
+            ev = self._quick_event()
+            title = ev.title if ev else ""
+            add = lambda: ev and self._add([ev], _("Add “{title}”").format(title=title), remember=False)  # noqa: E731
+        # First, so a window that's only here for quick add waits for it to be written.
+        add()
+        if more:
+            self._reset_quick_add()
+            if title:
+                self.quick_add_hint.set_label(_("Added “{title}”").format(title=title))
+        else:
+            self._close_quick_add()
 
     def _quick_edit(self) -> None:
-        ev = self._quick_event()
-        self.quick_add_popover.popdown()
+        """Edit Details…: the full form, over the calendar."""
+        task, text = self._quick_is_task, self.quick_add_entry.get_text().strip()
+        ev = None if task else self._quick_event()
+        if self._quick_window is not None:
+            self.quick_only = False
+            self.present()
+        self._close_quick_add()
+        if task:
+            self._new_task_details(text)
+            return
         if ev:
             self._edit_new(ev)
 
@@ -2481,19 +2592,21 @@ class Window(Adw.ApplicationWindow):
         due = q.start if q.time_given else (q.start.date() if q.date_given else None)
         return Task(title=q.title or text.strip(), due=due, list=self.default_task_list())
 
+    @staticmethod
+    def _due_label(task: Task) -> str:
+        if isinstance(task.due, datetime):
+            return _("Due: {day}, {time}").format(day=relative_day(task.due.date()), time=fmt_time(task.due))
+        if task.due:
+            return _("Due: {day}").format(day=relative_day(task.due))
+        return _("No due date")
+
     def _update_task_preview(self) -> None:
         text = self._task_entry.get_text().strip()
         self._task_preview.set_visible(bool(text))
         if not text:
             return
         task = self._parse_task(text)
-        if isinstance(task.due, datetime):
-            due = _("Due: {day}, {time}").format(day=relative_day(task.due.date()), time=fmt_time(task.due))
-        elif task.due:
-            due = _("Due: {day}").format(day=relative_day(task.due))
-        else:
-            due = _("No due date")
-        parts = [due]
+        parts = [self._due_label(task)]
         lists = self.backend.writable_task_lists()
         if len(lists) > 1:  # which list it goes in, when there's a choice
             parts += [t.name for t in lists if t.uid == task.list]
@@ -2527,13 +2640,15 @@ class Window(Adw.ApplicationWindow):
         self._task_entry.set_text("")
         self.set_focus(None)  # if what was clicked doesn't take the focus itself
 
-    def _new_task_details(self) -> None:
-        """⋮ beside "New task": the full task dialog, filled in from what was typed."""
+    def _new_task_details(self, text: str | None = None) -> None:
+        """⋮ beside "New task": the full task dialog, filled in from what was typed
+        (there, or as text)."""
         lists = self._task_list_choices()
         if not lists:
             self.toast(_("There’s no task list you can add tasks to"))
             return
-        text = self._task_entry.get_text().strip()
+        if text is None:
+            text = self._task_entry.get_text().strip()
         draft = self._parse_task(text) if text else Task(title="", due=None, list=self.default_task_list())
 
         def save(task: Task) -> None:
@@ -3018,6 +3133,9 @@ class Window(Adw.ApplicationWindow):
             self._undo_toast = None
 
     def toast(self, title: str, undo: bool = False) -> None:
+        if self.quick_only:  # something went wrong with quick add: say it where it's seen
+            self.quick_only = False
+            self.present()
         toast = Adw.Toast(title=title, timeout=5, use_markup=False)
         if undo:
             # Undo is for the last change: the toasts about earlier ones make way.
