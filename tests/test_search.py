@@ -155,11 +155,35 @@ def test_a_calendar_that_changes_doesnt_start_the_reading_time_again(monkeypatch
     assert search.config["recent-searches"] == ["lunch"]
 
 
+@pytest.mark.parametrize(
+    ("typed", "remembered"),
+    [
+        ([("mee", 2000), ("meeting", 100)], "mee"),  # typed on and closed at once
+        ([("meeting", 100), ("me", 1500)], "me"),  # never on screen long enough itself
+        ([("mee", 2000), ("meeting", 2000)], "meeting"),
+        ([("meeting", 2000), ("meet", 100), ("me", 100)], "meeting"),  # being erased
+        ([("mee", 100), ("meeting", 100)], None),
+    ],
+)
+def test_the_last_results_that_were_read_are_remembered(monkeypatch, typed, remembered):
+    clock = [0]
+    monkeypatch.setattr(GLib, "get_monotonic_time", lambda: clock[0])
+    search = Searching(1)
+    for text, ms in typed:
+        before = search.entry.get_text()
+        if before.startswith(text):  # letter by letter: set_text() would empty it first
+            search.entry.delete_text(len(text), -1)
+        else:
+            search.entry.insert_text(text[len(before) :], len(before))
+        search.page.update()
+        clock[0] += ms * 1000
+    search.search("")
+    assert search.config["recent-searches"] == ([remembered] if remembered else [])
+
+
 def test_searches_that_found_something_are_remembered_and_can_be_picked_again(slow_reader):
     search = Searching(1)
     search.search("dinner")
-    search.entry.delete_text(3, -1)  # deleting letters isn't another search
-    search.page.update()
     search.bar.set_search_mode(False)
     assert search.config["recent-searches"] == ["dinner"]
     search.bar.set_search_mode(True)
