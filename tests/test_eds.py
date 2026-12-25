@@ -1340,6 +1340,67 @@ def test_an_event_left_in_both_calendars_can_be_moved_again(backend, to):
     assert backend._stored(b.client, uid)[0].get_summary() == "Dentist"
 
 
+class CantCreate:
+    """An Evolution calendar that takes nothing new after the first few."""
+
+    def __init__(self, client, after=0):
+        self._client, self._after = client, after
+
+    def __getattr__(self, name):
+        return getattr(self._client, name)
+
+    def create_object_sync(self, *args):
+        self._after -= 1
+        if self._after == -1:
+            raise GLib.Error("The server doesn't answer")
+        return self._client.create_object_sync(*args)
+
+
+def test_a_move_that_fails_leaves_the_copy_that_was_there(backend):
+    """It may be another version of the event."""
+    a, b = new_calendar(backend, "file", "From", "#3584e4"), new_calendar(backend, "eds", "To", "#3584e4")
+    uid, move, undo = moving(backend, a, b)
+    other = backend._stored(a.client, uid)[0].clone()
+    other.set_summary("Another version")
+    b.client.create_object_sync(other, 0, None)
+    b.client, client = CantCreate(b.client), b.client
+    with pytest.raises(GLib.Error):
+        move()
+    assert stored(backend, a, b) == [{uid}, {uid}]
+    assert backend._stored(client, uid)[0].get_summary() == "Another version"
+
+
+def test_a_move_its_calendar_refuses_leaves_the_copy_that_was_there(backend):
+    a, b = new_calendar(backend, "eds", "From", "#3584e4"), new_calendar(backend, "file", "To", "#3584e4")
+    uid, move, undo = moving(backend, a, b)
+    other = backend._stored(a.client, uid)[0].clone()
+    other.set_summary("Another version")
+    b.client.create_object_sync(other, 0, None)
+    a.client = Refusing(a.client)
+    with pytest.raises(GLib.Error):
+        move()
+    assert stored(backend, a, b) == [{uid}, {uid}]
+    assert "Another version" in b.path.read_text()
+
+
+def test_a_task_move_that_fails_leaves_the_copies_that_were_there(backend):
+    a = backend.connect_calendar_sync(backend.add_local_calendar("From", "#3a944a", kind="tasks"))
+    b = backend.connect_calendar_sync(backend.add_eds_calendar("To", "#3a944a", kind="tasks"))
+    uid = backend.plan_create_task(a.uid, Task("Trip", steps=[Task("Passport"), Task("Fares")]))()
+    find = lambda: next((t for t in backend.tasks() if t.uid == uid), None)  # noqa: E731
+    pump(backend, lambda: find() and len(find().steps) == 2)
+    move = backend.plan_save_task(replace(find(), new_list=b.uid))
+    other = backend._stored(a.client, uid)[0].clone()
+    other.set_summary("Another version")
+    b.client.create_object_sync(other, 0, None)
+    b.client, client = CantCreate(b.client, after=2), b.client
+    with pytest.raises(GLib.Error):
+        move()
+    left, there = stored(backend, a, b)
+    assert len(left) == 3 and there == {uid}
+    assert backend._stored(client, uid)[0].get_summary() == "Another version"
+
+
 def test_undoing_an_edit_that_cant_be_stored_keeps_the_event(backend, monkeypatch):
     a = new_calendar(backend, "eds", "Work", "#3584e4")
     occ = dentist(backend, a)
