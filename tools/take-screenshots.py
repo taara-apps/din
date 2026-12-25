@@ -282,7 +282,7 @@ def copy_drag(w):
 def quick_add(w):
     show_view("week")(w)
     w.new_event()
-    w.quick_add_entry.set_text("Lunch with Sam at Café Luna tomorrow 1pm for 2 hours")
+    w.quick_add.entry.set_text("Lunch with Sam at Café Luna tomorrow 1pm for 2 hours")
 
 
 def second_calendar(w):
@@ -377,7 +377,7 @@ SHOTS = {
 
 
 def reset(w) -> None:
-    w.quick_add_popover.popdown()
+    w.quick_add.popdown()
     if w.config["second-calendar"]:
         w.config["second-calendar"] = ""
         w.apply_settings()
@@ -396,7 +396,7 @@ def render(w, scale: int = 1) -> GdkPixbuf.Pixbuf:
     snapshot = Gtk.Snapshot()
     snapshot.scale(scale, scale)
     Gtk.WidgetPaintable.new(w).snapshot(snapshot, w.get_width(), w.get_height())
-    popover = w.quick_add_popover
+    popover = w.quick_add
     if popover.get_visible():  # a surface of its own, above the window's
         at, (left, top) = popover.get_surface(), w.get_surface_transform()
         point = Graphene.Point()

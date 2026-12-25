@@ -756,7 +756,7 @@ class _Header(Canvas):
                 adj, grid = self.view.scroller.get_vadjustment(), self.view.grid
                 slot = grid._slot_at(x, y - self.get_height() + adj.get_value())
                 if m.occ.event.all_day:
-                    duration = self.host._default_duration()
+                    duration = self.host.default_duration()
                 else:
                     duration = min(m.occ.end - m.occ.start, timedelta(hours=23))
                 m.crossed = (slot, slot + duration)
@@ -1212,7 +1212,7 @@ class _Grid(Canvas):
 
     def task_drag(self, task, x, y) -> DragState | None:
         slot = self._slot_at(max(x, self.view.metrics().gutter), y)
-        occ = self.host.task_event(task, slot, slot + self.host._default_duration())
+        occ = self.host.task_event(task, slot, slot + self.host.default_duration())
         return DragState(occ, slot, group=[occ], active=True, copy=True, new=True)
 
     def on_drag_begin(self, x, y):
