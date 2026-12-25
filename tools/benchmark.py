@@ -340,13 +340,13 @@ def main() -> None:
                     report.append(f"search from typing until the results show: {summary(times)}")
                     GLib.timeout_add(300, finish)
                     return GLib.SOURCE_REMOVE
-                word, before = words.pop(0), w.search_results.get_first_child()
+                word, before = words.pop(0), w.search_page.results.get_first_child()
                 t = clock.perf_counter()
                 w.search_entry.set_text(word)
 
                 def look():
-                    first = w.search_results.get_first_child()
-                    empty = w.search_stack.get_visible_child_name() == "empty"
+                    first = w.search_page.results.get_first_child()
+                    empty = w.search_page.stack.get_visible_child_name() == "empty"
                     if first in (None, before) and not empty:
                         return GLib.SOURCE_CONTINUE
                     times.append(clock.perf_counter() - t)

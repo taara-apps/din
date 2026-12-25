@@ -63,16 +63,17 @@ from .widgets.dialogs import FormDialog, add_row, menu_item, menu_style, popup_a
 from .widgets.dock import Dock
 from .widgets.draw import (
     Theme,
+    describe_when,
     fmt_date_time,
     fmt_time,
     fmt_time_range,
     on_clock_change,
+    relative_day,
     set_first_weekday,
     set_time_format,
     spoken_event,
 )
 from .widgets.editor import CalendarChoice, EventEditor, ask_scope, open_uri, overlap_text, reminder_label
-from .widgets.emptypage import EmptyPage
 from .widgets.eventpopover import EventDetails, EventPopover
 from .widgets.freetimes import free_times_dialog
 from .widgets.gotodate import go_to_date_dialog
@@ -83,6 +84,7 @@ from .widgets.motion import Turner, ease_by
 from .widgets.print_dialog import PrintDialog
 from .widgets.quickentry import QuickEntry
 from .widgets.quickwindow import QuickAddWindow
+from .widgets.search import SearchPage
 from .widgets.selectionbar import ALIGN, SelectionBar
 from .widgets.style import check_css_class, color_css_class, event_dot, set_color_class
 from .widgets.tasks import TaskDialog, task_row
@@ -101,9 +103,6 @@ VIEWS = [  # name, shortcut, icon (for the bottom switcher), in the order of the
 UPCOMING_DAYS = 14
 MENU_CALENDARS = 8  # shown in an event's own menu; more of them go in a submenu
 PROGRESS_FROM = 200  # imports bigger than this show a progress row
-RECENT_SEARCHES = 5
-FIRST_RESULTS = 20  # rows shown at once, usually more than fit; the rest when Din is idle
-RESULTS_STEP = 10
 SIDEBAR_ROWS = 3  # upcoming events and open tasks shown before "Show More"
 LOCAL_BACKENDS = ("local", "holidays", "contacts", "weather")
 DROP_WAIT_MS = 5000  # longest to show a saved drop the calendar hasn’t reported yet
@@ -139,57 +138,9 @@ def as_date(target: date | datetime) -> date:
     return target.date() if isinstance(target, datetime) else target
 
 
-def relative_day(d: date) -> str:
-    today = date.today()
-    if d == today:
-        return _("Today")
-    if d == today + timedelta(days=1):
-        return _("Tomorrow")
-    if today < d < today + timedelta(days=7):
-        return d.strftime("%A")
-    return d.strftime(date_format(N_("%a, %b %-d")))
-
-
-def how_far(occ: Occurrence) -> str:
-    """ "Past", "Now", "Today" or "In 2 days", for a search result."""
-    now = datetime.now()
-    if occ.end <= now:
-        return _("Past")
-    if occ.start <= now:
-        return _("Now")
-    days = (occ.start.date() - now.date()).days
-    if days < 2:
-        return relative_day(occ.start.date())
-    return ngettext("In {n} day", "In {n} days", days).format(n=days)
-
-
 def describe_occurrence(occ: Occurrence, calendar_name: str = "") -> str:
     """What's announced when an event is selected: as in the grids, with the full date."""
     return spoken_event(occ, calendar_name, date_format(N_("%A, %B %-d")))
-
-
-def describe_when(start: datetime, end: datetime, all_day: bool, full: bool = False) -> str:
-    """ "Thu, November 26 · 6:00 – 7:00 PM"; full: "Thursday, November 26 · …". With the
-    year when it isn't this one."""
-
-    def written(day: datetime) -> str:
-        if day.year != date.today().year:
-            return day.strftime(date_format(N_("%A, %B %-d, %Y") if full else N_("%a, %B %-d, %Y")))
-        return day.strftime(date_format(N_("%A, %B %-d") if full else N_("%a, %B %-d")))
-
-    day = written(start)
-    if all_day:
-        days = (end.date() - start.date()).days
-        if days <= 1:
-            return _("{day} · All day").format(day=day)
-        last = written(end - timedelta(days=1))
-        return _("{first} – {last}").format(first=day, last=last)
-    same_day = end.date() == start.date() or end == datetime.combine(start.date() + timedelta(days=1), time())
-    if same_day:
-        return _("{day} · {time}").format(day=day, time=fmt_time_range(start, end))
-    return _("{day} · {start} – {end} ({end_day})").format(
-        day=day, start=fmt_time(start), end=fmt_time(end), end_day=end.strftime("%a")
-    )
 
 
 def count_label(n: int) -> str:
@@ -241,7 +192,6 @@ class Window(Adw.ApplicationWindow):
     new_event_end_button: Gtk.Button = Gtk.Template.Child()
     menu_button: Gtk.MenuButton = Gtk.Template.Child()
     dock_menu_button: Gtk.MenuButton = Gtk.Template.Child()
-    no_results: Adw.Bin = Gtk.Template.Child()
     quick_add_overlap: Gtk.Box = Gtk.Template.Child()
     quick_add_suggestions: Suggestions = Gtk.Template.Child()
     quick_add_overlap_text: Gtk.Label = Gtk.Template.Child()
@@ -261,9 +211,6 @@ class Window(Adw.ApplicationWindow):
     search_entry: Gtk.SearchEntry = Gtk.Template.Child()
     banner: Adw.Banner = Gtk.Template.Child()
     content_stack: Gtk.Stack = Gtk.Template.Child()
-    search_stack: Gtk.Stack = Gtk.Template.Child()
-    search_results: Gtk.ListBox = Gtk.Template.Child()
-    recent_searches: Gtk.ListBox = Gtk.Template.Child()
     period_label: Gtk.Label = Gtk.Template.Child()
     year_label: Gtk.Label = Gtk.Template.Child()
     spinner: Adw.Spinner = Gtk.Template.Child()
@@ -316,9 +263,6 @@ class Window(Adw.ApplicationWindow):
         self._cut: tuple[str, ...] = ()  # what the clipboard took out, as entries of the trash
         self._visible_range = None
         self._select_after_refresh: set | None = None
-        self._searched = ""  # the search on screen, if it found something
-        self._results_text = ""  # what the rows of results are for
-        self._more_results = 0  # the idle source adding the rest of them
         self._undo_toast: Adw.Toast | None = None  # the one about the last change
         self._drops: list[Drop] = []  # dragged events waiting for the calendar to save them
 
@@ -396,9 +340,17 @@ class Window(Adw.ApplicationWindow):
         # Search: Ctrl+F, the search button, or just start typing.
         self.search_bar.set_key_capture_widget(self)
         self.search_bar.connect_entry(self.search_entry)
-        self.search_entry.connect("search-changed", lambda *_args: self._update_search())
-        self.search_bar.connect("notify::search-mode-enabled", lambda *_args: self._update_search())
-        self.search_results.connect("row-activated", self._on_result_activated)
+        self.search_page = SearchPage(
+            backend,
+            config,
+            self.search_bar,
+            self.search_entry,
+            on_shown=lambda shown: self.content_stack.set_visible_child_name(
+                "search" if shown else "calendar"
+            ),
+            on_open=self._show_occurrence,
+        )
+        self.content_stack.add_named(self.search_page, "search")
 
         # Tasks in the sidebar: a "New task" field, then open tasks.
         self._show_done_tasks = False
@@ -452,8 +404,6 @@ class Window(Adw.ApplicationWindow):
             [Gtk.AccessibleList.new_from_list([self._task_preview_label])],
         )
 
-        self._no_results = EmptyPage("din-no-results-symbolic", _("No Results"), "")
-        self.no_results.set_child(self._no_results)
         for button in (self.menu_button, self.dock_menu_button):
             menu_style(button.get_popover())
 
@@ -882,8 +832,7 @@ class Window(Adw.ApplicationWindow):
         self._refresh_upcoming()
         self._refresh_countdowns()
         self._refresh_tasks()
-        if self.search_bar.get_search_mode():
-            self._update_search()
+        self.search_page.refresh()
 
     def _update_banner(self) -> None:
         def banner(title: str, button: str = "", action: Callable[[], None] = lambda: None) -> None:
@@ -1447,117 +1396,6 @@ class Window(Adw.ApplicationWindow):
             _("_Add"),
             add,
         ).present(self)
-
-    # -- search -------------------------------------------------------------------
-
-    def _update_search(self) -> None:
-        if self._more_results:
-            GLib.source_remove(self._more_results)
-            self._more_results = 0
-        text = self.search_entry.get_text().strip()
-        open_ = self.search_bar.get_search_mode()
-        if not (open_ and text):
-            self._remember_search()
-        recent = self.config["recent-searches"] if open_ and not text else []
-        searching = open_ and bool(text or recent)
-        self.content_stack.set_visible_child_name("search" if searching else "calendar")
-        # The same search again (a calendar changed): as many rows as there are now, or
-        # the list would jump under someone who scrolled down.
-        rows = self.search_results.observe_children().get_n_items() if text == self._results_text else 0
-        self._results_text = text
-        self.search_results.remove_all()
-        if not searching:
-            return
-        if recent:
-            self._show_recent_searches(recent)
-            return
-        results = self.backend.search(text, datetime.now())
-        self._add_results(results, max(rows, FIRST_RESULTS))
-        self.search_stack.set_visible_child_name("results" if results else "empty")
-        # Deleting letters one by one isn't searching for what's left of the word.
-        if not self._searched.startswith(text):
-            self._searched = text if results else ""
-        if not results:
-            guess = self.backend.suggest(text)
-            quoted = _("Nothing matches “{text}”.").format(text=text)
-            self._no_results.set_text(
-                _("{nothing} Did you mean this?").format(nothing=quoted)
-                if guess
-                else _("{nothing} Try a different search.").format(nothing=quoted)
-            )
-            self._no_results.set_button(
-                _("Search for “{text}”").format(text=guess) if guess else None,
-                lambda: self.search_entry.set_text(guess),
-            )
-
-    def _add_results(self, results: list[Occurrence], at_once: int) -> None:
-        """Rows for the first ones now, and for the rest a few at a time while idle."""
-        for occ in results[:at_once]:
-            self.search_results.append(self._result_row(occ))
-        rest = results[at_once:]
-
-        def more() -> bool:
-            for occ in rest[:RESULTS_STEP]:
-                self.search_results.append(self._result_row(occ))
-            del rest[:RESULTS_STEP]
-            if rest:
-                return GLib.SOURCE_CONTINUE
-            self._more_results = 0
-            return GLib.SOURCE_REMOVE
-
-        if rest:
-            self._more_results = GLib.idle_add(more)
-
-    def _result_row(self, occ: Occurrence) -> Adw.ActionRow:
-        cal = self.backend.calendar(occ.event.calendar)
-        when = occ.start.strftime(date_format(N_("%a, %b %-d, %Y")))
-        if not occ.is_banner:
-            when = fmt_date_time(when, occ.start)
-        parts = [when] + ([occ.event.location] if occ.event.location else [])
-        row = Adw.ActionRow(
-            title=occ.event.title,
-            subtitle=" · ".join(parts),
-            use_markup=False,
-            activatable=True,
-            tooltip_text=cal.name if cal else None,
-            css_classes=["result"],
-        )
-        row.add_prefix(event_dot(occ.color))
-        row.add_suffix(Gtk.Label(label=how_far(occ), css_classes=["dimmed", "caption"]))
-        row.occurrence = occ
-        return row
-
-    def _remember_search(self) -> None:
-        """What was typed last and found something, once the search is over."""
-        text, self._searched = self._searched, ""
-        if text:
-            others = [t for t in self.config["recent-searches"] if t.casefold() != text.casefold()]
-            self.config["recent-searches"] = [text, *others][:RECENT_SEARCHES]
-
-    def _show_recent_searches(self, recent: list[str]) -> None:
-        self.recent_searches.remove_all()
-        for text in recent:
-            row = Adw.ActionRow(title=text, use_markup=False, activatable=True)
-            row.add_prefix(Gtk.Image(icon_name="din-clock-symbolic"))
-            row.connect("activated", lambda _r, t=text: self._search_for(t))
-            self.recent_searches.append(row)
-        clear = add_row(_("Clear Recent Searches"), "window-close-symbolic", self._clear_recent_searches)
-        self.recent_searches.append(clear)
-        self.search_stack.set_visible_child_name("recent")
-
-    def _search_for(self, text: str) -> None:
-        self.search_entry.set_text(text)
-        self.search_entry.set_position(-1)
-        self.search_entry.grab_focus()
-
-    def _clear_recent_searches(self) -> None:
-        self.config["recent-searches"] = []
-        self._update_search()
-        self.search_entry.grab_focus()
-
-    def _on_result_activated(self, _list, row) -> None:
-        self.search_bar.set_search_mode(False)
-        self._show_occurrence(row.occurrence)
 
     # -- selection (called by the views) ------------------------------------------
 

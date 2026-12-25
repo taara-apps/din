@@ -1,0 +1,94 @@
+using Gtk 4.0;
+using Adw 1;
+translation-domain "din";
+
+// What a search found, the recent searches, or that there's nothing (widgets/search.py).
+template $DinSearchPage: Adw.Bin {
+  child: Stack stack {
+    StackPage {
+      name: "results";
+
+      child: ScrolledWindow {
+        hscrollbar-policy: never;
+
+        child: Adw.Clamp {
+          maximum-size: 664;
+
+          child: Box {
+            orientation: vertical;
+            spacing: 8;
+            margin-top: 12;
+            margin-bottom: 24;
+            margin-start: 12;
+            margin-end: 12;
+
+            Label {
+              label: _("Events");
+              xalign: 0;
+              margin-start: 4;
+
+              styles [
+                "strong",
+              ]
+            }
+
+            ListBox results {
+              selection-mode: none;
+              valign: start;
+
+              styles [
+                "boxed-list",
+              ]
+            }
+          };
+        };
+      };
+    }
+
+    StackPage {
+      name: "recent";
+
+      child: ScrolledWindow {
+        hscrollbar-policy: never;
+
+        child: Adw.Clamp {
+          maximum-size: 664;
+
+          child: Box {
+            orientation: vertical;
+            spacing: 8;
+            margin-top: 12;
+            margin-bottom: 24;
+            margin-start: 12;
+            margin-end: 12;
+
+            Label {
+              label: _("Recent Searches");
+              xalign: 0;
+              margin-start: 4;
+
+              styles [
+                "strong",
+              ]
+            }
+
+            ListBox recent {
+              selection-mode: none;
+              valign: start;
+
+              styles [
+                "boxed-list",
+              ]
+            }
+          };
+        };
+      };
+    }
+
+    StackPage {
+      name: "empty";
+
+      child: Adw.Bin nothing {};
+    }
+  };
+}
