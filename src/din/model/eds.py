@@ -58,6 +58,7 @@ MOD_TYPES = {
 }
 FLAGS = ECal.OperationFlags.NONE
 NOT_FOUND = ("e-cal-client-error-quark", int(ECal.ClientError.OBJECT_NOT_FOUND))
+GATHER_MS = 50  # changes reported this close together are shown at once
 EXPANDED_YEARS = 6  # years of instances kept per repeating event
 PREFETCH_SLICE_US = 6000  # idle work in slices this long, so drawing never waits for it
 LONG_EVENT = timedelta(days=7)  # events at least this long are checked one by one
@@ -357,7 +358,8 @@ class Backend(GObject.Object):
         self.on_account_change: Callable[[str], None] | None = None
         self.calendars: dict[str, Calendar] = {}
         self.task_lists: dict[str, Calendar] = {}
-        self._changed_pending = False
+        self._changed_timer = 0  # until "changed" is emitted
+        self._file_changed = False  # it's (also) about one of Din's own files
         self._disk_changes: set[str] = set()  # calendar files to read again
         self._expansion_zone = ical.local_tzid()  # expansions are in this time zone
         self._prefetching = 0  # the idle source working out repeating events ahead
@@ -718,6 +720,7 @@ class Backend(GObject.Object):
         if removed:
             self._forget(cal, [ECal.ComponentId.new(uid, rid) for uid, rid in removed])
         self._merge(cal, added)
+        self._file_changed = True
         return GLib.SOURCE_REMOVE
 
     # -- sharing Din's own calendars with GNOME -------------------------------------------
@@ -1042,13 +1045,13 @@ class Backend(GObject.Object):
         return ical.time_key(t)
 
     def _queue_changed(self) -> None:
-        # Views often report many objects in a row; redraw once.
-        if not self._changed_pending:
-            self._changed_pending = True
-            GLib.timeout_add(50, self._emit_changed)
+        # Views often report many objects in a row; redraw once. A change written to one
+        # of Din's own files is all there once it's written, and doesn't wait (_finish).
+        if not self._changed_timer:
+            self._changed_timer = GLib.timeout_add(GATHER_MS, self._emit_changed)
 
     def _emit_changed(self) -> bool:
-        self._changed_pending = False
+        self._changed_timer, self._file_changed = 0, False
         self.emit("changed")
         return GLib.SOURCE_REMOVE
 
@@ -1559,6 +1562,9 @@ class Backend(GObject.Object):
                 Gio.io_error_quark(), str(error) or type(error).__name__, int(Gio.IOErrorEnum.FAILED)
             )
         on_done(result, error)
+        if self._changed_timer and self._file_changed and not self._pending:
+            GLib.source_remove(self._changed_timer)
+            self._emit_changed()  # after on_done, which knows what the change was
         return GLib.SOURCE_REMOVE
 
     @property
