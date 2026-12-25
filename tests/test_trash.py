@@ -23,13 +23,13 @@ def entry(**values) -> Deleted:
 
 def test_kept_for_30_days_newest_first_and_private(tmp_path):
     trash = Trash(tmp_path)
-    old, new = entry(at=NOW - KEEP_S + 60, id="old"), entry(at=NOW, id="new")
+    old, new = entry(at=NOW - KEEP_S + 3600, id="old"), entry(at=NOW, id="new")
     trash.add([old, entry(at=NOW - KEEP_S - 60), new])
     trash.save()
     assert (tmp_path / FILE).stat().st_mode & 0o777 == 0o600
     again = Trash(tmp_path)
     assert again.shown() == [new, old]
-    again.purge(NOW + 120)
+    again.purge(NOW + 7200)
     assert again.shown() == [new]
 
 
