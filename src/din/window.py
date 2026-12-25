@@ -1624,7 +1624,7 @@ class Window(Adw.ApplicationWindow):
         self, draft: Event, heading: str, on_save, on_delete=None, new=False, on_count_down=None
     ) -> None:
         cal = self.backend.calendar(draft.calendar)
-        EventEditor(
+        editor = EventEditor(
             draft,
             heading=heading,
             calendars=self._calendar_choices(),
@@ -1638,7 +1638,17 @@ class Window(Adw.ApplicationWindow):
             me=self.my_email,
             on_count_down=on_count_down,
             on_template=self._save_as_template,
-        ).present(self)
+            on_times=self._show_draft if new else None,
+        )
+        if new:
+            editor.connect("closed", lambda _editor: self._show_draft(None))
+        editor.present(self)
+
+    def _show_draft(self, times: tuple[datetime, datetime] | None) -> None:
+        """When the event in the New Event form would be, behind the form."""
+        for view in self.views.values():
+            if isinstance(view, TimeGridView):
+                view.set_draft(times)
 
     def new_event(self) -> None:
         """Ctrl+N, Enter, the + button: the quick add popover, under whichever
@@ -1662,9 +1672,19 @@ class Window(Adw.ApplicationWindow):
         self._editor(
             draft,
             _("New Event"),
-            lambda ev: self.add_events([ev], _("Add “{title}”").format(title=ev.title)),
+            self._add_new,
             new=True,
         )
+
+    def _add_new(self, ev: Event) -> None:
+        """Add in the form: the event takes the draft's place until its calendar has it."""
+        self._show_draft(None)
+        cal, drops = self.backend.calendar(ev.calendar), []
+        if cal is not None and cal.visible and not cal.readonly and not ev.repeats:
+            color = ev.color or cal.color
+            shown = Occurrence(replace(ev, readonly=True), ev.start, ev.end, color=color)
+            drops = self._drop([(None, shown)])
+        self.add_events([ev], _("Add “{title}”").format(title=ev.title), drops)
 
     def create_event(self, start: datetime, end: datetime | None, all_day: bool) -> None:
         """Open the editor on a new event; end=None means the default length."""
