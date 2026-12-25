@@ -11,6 +11,7 @@ import pytest
 
 import din.application  # noqa: F401  (loads the UI files)
 from din.model.models import Event, Occurrence
+from din.widgets import search as search_module
 from din.widgets.search import FIRST_RESULTS, RESULTS_STEP, SearchPage
 
 from gi.repository import Adw, GLib, Gtk  # isort: skip
@@ -120,7 +121,29 @@ def test_picking_a_result_closes_the_search_and_opens_it():
     assert not search.bar.get_search_mode() and not search.shown
 
 
-def test_searches_that_found_something_are_remembered_and_can_be_picked_again():
+@pytest.fixture
+def slow_reader(monkeypatch):
+    """Every search is on screen long enough to be remembered."""
+    monkeypatch.setattr(search_module, "READ_MS", 0)
+
+
+def test_only_searches_looked_at_or_picked_from_are_remembered(monkeypatch):
+    search = Searching(1)
+    search.search("mee")
+    search.search("")  # typed past: erased at once
+    assert search.config["recent-searches"] == [] and not search.shown
+    search.search("birthday")
+    search.page.results.emit("row-activated", search.page.results.get_row_at_index(0))
+    assert search.config["recent-searches"] == ["birthday"]
+    search.bar.set_search_mode(True)
+    search.search("lunch")
+    now = GLib.get_monotonic_time()
+    monkeypatch.setattr(GLib, "get_monotonic_time", lambda: now + 2_000_000)
+    search.search("")
+    assert search.config["recent-searches"] == ["lunch", "birthday"]
+
+
+def test_searches_that_found_something_are_remembered_and_can_be_picked_again(slow_reader):
     search = Searching(1)
     search.search("dinner")
     search.entry.delete_text(3, -1)  # deleting letters isn't another search
@@ -139,7 +162,7 @@ def test_searches_that_found_something_are_remembered_and_can_be_picked_again():
     assert search.entry.get_text() == "dinner" and search.rows == ["dinner 0"]
 
 
-def test_clearing_the_recent_searches_goes_back_to_the_calendar():
+def test_clearing_the_recent_searches_goes_back_to_the_calendar(slow_reader):
     search = Searching(1)
     search.search("lunch")
     search.search("")
