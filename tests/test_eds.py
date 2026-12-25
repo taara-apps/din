@@ -1433,6 +1433,17 @@ def test_undoing_an_edit_that_cant_be_stored_keeps_the_event(backend, on_a_serve
     assert kept.get_summary() == "Dentist"
 
 
+def test_undoing_is_sent_to_a_server_even_if_evolutions_copy_looks_right(backend, monkeypatch):
+    """After an answer was lost, that copy may be out of date, and the event gone from the server."""
+    a = new_calendar(backend, "eds", "Work", "#3584e4")
+    as_it_is = backend.snapshot(a.uid, dentist(backend, a).event.uid)
+    a.client = CantStore(a.client)
+    backend.restore(as_it_is)  # on this computer there's nothing to do
+    monkeypatch.setattr("din.model.eds._on_this_computer", lambda client: False)
+    with pytest.raises(GLib.Error, match="The server is full"):
+        backend.restore(as_it_is)
+
+
 def test_undoing_works_when_a_calendar_was_removed_since(backend):
     a, b = new_calendar(backend, "file", "From", "#3584e4"), new_calendar(backend, "file", "To", "#3584e4")
     uid, move, undo = moving(backend, a, b)
