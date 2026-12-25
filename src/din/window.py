@@ -84,6 +84,7 @@ from .widgets.quickadd import QuickAdd
 from .widgets.search import SearchPage
 from .widgets.selectionbar import ALIGN, SelectionBar
 from .widgets.style import check_css_class, color_css_class, event_dot
+from .widgets.swipe import add_swipes
 from .widgets.tasks import TaskDialog, due_label, task_row
 from .widgets.templates import TemplateForm, TemplatesDialog
 from .widgets.timegrid import ZOOM_STEP, TimeGridView
@@ -285,6 +286,7 @@ class Window(Adw.ApplicationWindow):
         self.upcoming.connect("row-activated", self._on_upcoming_activated)
         self.countdowns_list.connect("row-activated", self._on_upcoming_activated)
         self.connect("notify::current-breakpoint", lambda *_args: self._on_breakpoint())
+        add_swipes(self.turner, self.step)
         # .ics files dropped on the window are added like opened ones.
         # While they're dragged over the window, a dashed outline says what happens (DropTarget).
         self.drop_overlay = Gtk.Box(
