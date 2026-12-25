@@ -20,7 +20,7 @@ Adw.init()
 from din.widgets.preferences import _rows_in
 
 PAGES = {
-    "general": "style compact open_with new_event_calendar default_duration default_reminder "
+    "general": "style compact app_icon open_with new_event_calendar default_duration default_reminder "
     "all_day_reminder snap_minutes",
     "views": "first_weekday week_span hide_weekends week_numbers show_tasks tasks_at_time show_year_view "
     "second_calendar time_format time_zone second_timezone shade_work_hours work_hours",
@@ -57,3 +57,20 @@ def test_every_setting_does_something(builder):
     used = set(re.findall(r'(?:get|combo|switch)\(\s*"(\w+)"', source))
     assert set(" ".join(PAGES.values()).split()) | set(PAGES) <= used
     assert all(builder.get_object(name) for name in used if "_" in name)
+
+
+def test_every_look_of_the_icon_can_be_chosen():
+    from din import desktop
+    from din.config import Config
+    from din.widgets.iconrow import LOOKS, IconRow
+
+    known = Config().settings.props.settings_schema.get_key("app-icon").get_range().unpack()
+    assert known == ("enum", list(LOOKS))
+    theme = Gtk.IconTheme()
+    theme.add_resource_path(f"{RESOURCE_BASE}/icons")
+    assert all(theme.has_icon(f"din-look-{look}") and desktop._icon(look) for look in LOOKS)
+    chosen = []
+    row = IconRow(title="App Icon")
+    row.fill("print", chosen.append)
+    row._buttons["glow"].set_active(True)
+    assert chosen == ["glow"] and not row._buttons["print"].get_active()

@@ -247,6 +247,18 @@
       <summary>Show events in the desktop’s search</summary>
     </key>
 
+    <key name="app-icon" type="s">
+      <choices>
+        <choice value="night"/>
+        <choice value="glow"/>
+        <choice value="print"/>
+        <choice value="windows"/>
+        <choice value="kde"/>
+      </choices>
+      <default>"night"</default>
+      <summary>The look of the app’s icon</summary>
+    </key>
+
     <!-- Preferences: Advanced -->
     <key name="app-name" type="s">
       <choices>

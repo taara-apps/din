@@ -76,3 +76,4 @@ src/din/widgets/workhours.py
 src/din/widgets/welcome.py
 src/din/model/otherdates.py
 src/din/widgets/accounts.py
+src/din/widgets/iconrow.py
