@@ -39,6 +39,7 @@ class History:
         self.path = path or _path()
         self.undo: list[Entry] = []
         self.redo: list[Entry] = []
+        self._failed: Entry | None = None  # the last one that couldn't be restored
         try:
             data = json.loads(self.path.read_text())
             self.undo, self.redo = _entries(data["undo"]), _entries(data["redo"])
@@ -51,6 +52,22 @@ class History:
         del self.undo[:-LIMIT]
         self.redo.clear()
         self.save()
+
+    def put_back(self, stack: list[Entry], entry: Entry, place: int) -> None:
+        """An entry of undo or redo couldn't be restored: it stays, to try again. When it
+        fails again, the newest one that has nothing to do with it comes first, so that a
+        calendar that can't be changed doesn't hold up the others."""
+        stack.insert(place, entry)
+        if entry is not self._failed:
+            self._failed = entry
+            return
+        held_up = {calendar for calendar, *_event in entry[1]}
+        for n in range(min(place, len(stack) - 1) - 1, -1, -1):
+            calendars = {calendar for calendar, *_event in stack[n][1]}
+            if held_up.isdisjoint(calendars):
+                stack.append(stack.pop(n))
+                return
+            held_up |= calendars  # changes of the same calendar stay in order
 
     def forget(self, events: set[tuple[str, str]], deleted: set[str]) -> None:
         """Deleted for good: events (calendar, uid) can't come back by undoing either."""
