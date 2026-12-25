@@ -29,6 +29,7 @@
     <file preprocess="xml-stripblanks">icons/scalable/actions/din-templates-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/din-back-up-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/din-bring-over-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/din-advanced-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/din-data-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/din-restore-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/din-start-fresh-symbolic.svg</file>

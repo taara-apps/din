@@ -8,7 +8,7 @@
 
 Din keeps the calendars on your computer as plain iCalendar (`.ics`) files in its own folder, written safely and with a backup of each file's previous version, so they work with every other calendar app and sync tool. It also shows them in GNOME Calendar and the top-bar clock, and GNOME reminds you of their events even while Din is closed. Accounts added in **Settings → Online Accounts** show up too: Google, Microsoft 365, Exchange, Nextcloud, and iCloud or any CalDAV server (via "Calendar, Contacts and Files"), through GNOME's calendar service (Evolution Data Server).
 
-The first time it starts, a welcome page asks which calendars to bring over from the other apps on your computer, or to start fresh. Nothing is copied until you choose, and nothing is deleted. **Bring Calendars Over…**, in **Preferences → Calendars**, does it later.
+The first time it starts, a welcome page asks which calendars to bring over from the other apps on your computer, or to start fresh. Nothing is copied until you choose, and nothing is deleted. **Bring Calendars Over…**, in **Preferences → Accounts**, does it later.
 
 It stays quick with big calendars: years of history, many repeating events, thousands of events (see [Large calendars](#large-calendars)).
 
@@ -144,7 +144,7 @@ The event editor supports:
 
 As you type, each phrase Din understood is underlined with dots, and the date, time, repeat and place are highlighted too; what will be added shows below.
 
-**Quick add from any app:** `din --quick-add` (in the Flatpak, `flatpak run io.github.taara_apps.Din --quick-add`) opens a small window to add an event or a task, and closes when it's added; Shift+Enter keeps it open for the next one. Make a shortcut for that command in your system's keyboard settings. Preferences → General has the command to copy.
+**Quick add from any app:** `din --quick-add` (in the Flatpak, `flatpak run io.github.taara_apps.Din --quick-add`) opens a small window to add an event or a task, and closes when it's added; Shift+Enter keeps it open for the next one. Make a shortcut for that command in your system's keyboard settings. **Preferences → Advanced** has the command to copy.
 
 Quick add understands English phrasing: dates (today, tomorrow, friday, next friday, sep 30, 9/30, the 1st, in 3 days), several days (oct 3-7, this weekend), times (1pm, 13:00, noon, half past seven, 1-2pm, from 9 to 11am, at 8 in the evening, in 20 minutes), lengths (for 2 hours), “all day”, repeats (every day, every monday and thursday, weekdays, every other week) that can end (until june, for 10 days, 6 times) and places (@ Room 4, or “at” followed by a name). The preview under the text shows what it understood.
 
@@ -158,7 +158,7 @@ The bar at the bottom of the window works like a dock: in **Preferences → Bott
 
 ## Weather and places
 
-With a place set under **Preferences → Weather and Places**, the forecast for about the next two weeks shows under each date in the day, week and month views, with the day's high and low (just the high where there's no room), and the weather now, if the bottom bar has it. Temperatures are in °C or °F depending on your region, or as you choose there.
+With a place set under **Preferences → Online Extras**, the forecast for about the next two weeks shows under each date in the day, week and month views, with the day's high and low (just the high where there's no room), and the weather now, if the bottom bar has it. Temperatures are in °C or °F depending on your region, or as you choose there.
 
 Events with a location get the forecast for when they start. When the location is a business (a café, a shop, a pharmacy…), the event editor says what it found ("Café · 12 Main Street, Montreal") and whether it's open then; if it's closed, or closes before the event ends, a warning sign shows on the event in the day, week and month views, with the reason in the Agenda view (and inside the event, in the day and week views, when there's room). A location typed by hand is matched to the nearest business with that name: near your weather place, or else your time zone's city. Pick a suggestion while typing to be sure it's the right one. Not every place lists its opening hours on OpenStreetMap. Locations such as “Office”, “Zoom” or “Online”, web links and phone numbers are never looked up, and answers are remembered for a few days (in `~/.cache/din/places.json`) so the same place isn't looked up again.
 
@@ -214,26 +214,23 @@ Din makes a backup of your calendars and task lists every day (**Preferences →
 
 ## Preferences
 
-Preferences (`Ctrl+,`) apply right away. The window has a search of its own.
-- **Appearance:** the system's style, light or dark, and a compact mode.
-- **New events:** the calendar they go in, their length, and reminders for timed and all-day events; and what dragging snaps to.
-- **Calendar view:** first day of the week, whether the week view shows 7, 4 or 3 days, hiding weekends, tasks in the calendar (all day, or at the time they’re due), week numbers, the Year view, and a **second calendar**: Hijri, Hebrew or Chinese dates beside the usual ones, worked out on your computer.
-- **Time:** 12 or 24-hour times (the system's setting unless you choose), the time zone Din shows times in, and a second time zone next to the hours.
-- **Accounts:** adding and removing them, how often they sync (every 15 minutes unless you choose), and whether to sync on mobile data.
-- **Work Offline** turns off weather, places and looking for updates, and pauses syncing Din’s accounts.
-- **Weather and places:** looking things up online (off until you turn it on), showing the weather, and the weather's place.
-- **GNOME:** showing Din's calendars in GNOME Calendar and the top bar (on by default).
-- **Working hours:** different ones for each day, and whether to shade the time outside them in the day and week views.
-- **Notifications:** a switch for each kind (events, time to leave, tasks due with **Mark as Done**, and a morning summary of the day), how long Snooze waits, and missed reminders.
-- **While Din is closed:** reminders from a small helper, and starting at login (see below).
-- **Bottom Bar:** showing the bar, and what's in it (see [Bottom bar](#bottom-bar)).
+Preferences (`Ctrl+,`) apply right away. The window has a page for each of these, and a search of its own.
+
+- **General:** the system's style, light or dark; a compact mode; the view Din opens with; and for new events, the calendar they go in, their length, reminders for timed and all-day events, and what dragging snaps to.
+- **Views and Time:** first day of the week, whether the week view shows 7, 4 or 3 days, hiding weekends, week numbers, tasks in the calendar (all day, or at the time they’re due), the Year view, and a **second calendar**: Hijri, Hebrew or Chinese dates beside the usual ones, worked out on your computer. Also 12 or 24-hour times (the system's setting unless you choose), the time zone Din shows times in, a second time zone next to the hours, and working hours: different ones for each day, and whether to shade the time outside them in the day and week views.
 - **Calendars:** everything under [Calendars](#calendars).
+- **Accounts:** adding and removing them, how often they sync (every 15 minutes unless you choose), and whether to sync on mobile data.
+- **Notifications:** a switch for each kind (events, time to leave, tasks due with **Mark as Done**, and a morning summary of the day), how long Snooze waits, missed reminders, reminders from a small helper while Din is closed, and starting at login (see below).
+- **Bottom Bar:** showing the bar, and what's in it (see [Bottom bar](#bottom-bar)).
+- **Online Extras:** looking up places and weather online (off until you turn it on), the weather's place and unit, and checking for updates. **Work Offline** turns all of it off, and pauses syncing Din’s accounts.
+- **Data and Backups:** the folder with your calendars, the daily backup, and Recently Deleted.
+- **Advanced:** the command for quick add from any app, showing Din's calendars in GNOME Calendar and the top bar, and events in the system's search (both on by default).
 
 ## Reminders while Din is closed
 
 Reminders are desktop notifications. They include reminders set in other apps (such as Google Calendar on your phone).
 
-- **On GNOME**, the desktop shows them itself, with **Show in GNOME Calendar** on (the default). Nothing of Din has to run: closing the window quits it.
+- **On GNOME**, the desktop shows them itself, with **Show in GNOME Calendar** on (under Advanced; the default). Nothing of Din has to run: closing the window quits it.
 - **On other desktops**, and for what GNOME can't show (such as **Time to Leave**), Din turns into a small helper when you close it. It has no window and sleeps until the next reminder, so it uses no processor time and about a tenth of the app's memory. It ends when you open Din again.
 
 Din's own reminders have **Snooze** and **Open** (or **Join** for a video meeting). Ones that came due while the computer was off are shown on the next start, up to 2 days back. None comes twice.

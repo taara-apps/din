@@ -581,6 +581,7 @@ class Application(Adw.Application):
         search.set_text(place["name"] if place else "")
 
         switch("share_with_gnome", "share-with-gnome")
+        switch("system_search", "system-search", apply=False)
         switch("check_updates", "check-updates", apply=False)
         if self.reminders.desktop.active:  # the desktop shows them, so there's little left for Din
             get("closed_group").set_description(
@@ -597,12 +598,13 @@ class Application(Adw.Application):
         pages = [
             get("general"),
             get("views"),
-            AccountsPage(window),
             CalendarsPage(self.backend, window, window.toast),
+            AccountsPage(window),
             get("notifications"),
-            get("online_extras"),
             DockPage(window),
+            get("online_extras"),
             DataPage(window, config),
+            get("advanced"),
         ]
         dialog = PreferencesDialog(pages, page_name)
         dialog.present(window)
