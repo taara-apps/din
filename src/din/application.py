@@ -152,7 +152,8 @@ class Application(Adw.Application):
         GLib.set_application_name("Din")
         style.install()
         self.config = Config()
-        desktop.install(self.config["app-icon"])
+        self._icon = self.config["app-icon"]
+        desktop.install(self._icon)
         self.config.settings.connect("changed::app-icon", self._on_icon_changed)
         ical.set_display_zone(self.config["time-zone"] or None)  # before anything reads a time
         set_time_format(self.config["time-format"])
@@ -370,7 +371,14 @@ class Application(Adw.Application):
         self.backend.run(self.backend.plan_save_task(finish(task, date.today())), written)
 
     def _on_icon_changed(self, *_args) -> None:
-        if not desktop.set_icon(self.config["app-icon"]) and self.window:
+        look = self.config["app-icon"]
+        if look == self._icon:
+            return
+        if desktop.set_icon(look):
+            self._icon = look
+            return
+        self.config["app-icon"] = self._icon
+        if self.window:
             self.window.toast(_("Couldn’t change the icon in your list of apps"))
 
     def _show_help(self) -> None:
@@ -588,7 +596,12 @@ class Application(Adw.Application):
 
         icons: IconRow = get("app_icon")
         icons.set_visible(desktop.can_change_icon())
-        icons.fill(config["app-icon"], lambda look: config.__setitem__("app-icon", look))
+
+        def choose_icon(look: str) -> str:
+            config["app-icon"] = look
+            return config["app-icon"]  # as it was, if it can't be changed
+
+        icons.fill(config["app-icon"], choose_icon)
         combo("app_name", "app-name", [("Din", "din"), (_("Calendar"), "calendar")])
         switch("share_with_gnome", "share-with-gnome")
         switch("system_search", "system-search", apply=False)
