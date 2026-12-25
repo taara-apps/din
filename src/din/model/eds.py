@@ -29,7 +29,7 @@ from collections.abc import Callable, Collection
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, contextmanager, nullcontext
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -94,6 +94,8 @@ class Calendar:
     email: str = ""  # your address in this calendar's account (for invitations), if it has one
     # The Year view's busy days, by year: {date: [colors]}. Kept until the calendar changes.
     busy: dict = field(default_factory=dict)
+    # What one repeating event adds to them: uid -> {year -> [(color, dates)]} (_days_of)
+    event_days: dict = field(default_factory=dict)
 
     @property
     def uid(self) -> str:
@@ -157,9 +159,13 @@ class Calendar:
         comps += [comp for (of, _rid), comp in self.unread.items() if uid in (None, of)]
         return sorted(comps, key=lambda comp: not comp.get_recurrenceid().is_null_time())
 
+    def event_changed(self, uid: str) -> None:
+        """Forget what was worked out from one event."""
+        self.expansions.pop(uid, None)
+        self.event_days.pop(uid, None)
+
     def items_changed(self) -> None:
-        """Forget what was worked out from all the items together. (Expansions are kept
-        by event: whoever changes an event drops its own.)"""
+        """Forget what was worked out from all the items together."""
         self.index = self.tasks = None
         self.busy.clear()
 
@@ -717,6 +723,7 @@ class Backend(GObject.Object):
             cal.items.clear()
             cal.unread.clear()
             cal.expansions.clear()
+            cal.event_days.clear()
         if removed:
             self._forget(cal, [ECal.ComponentId.new(uid, rid) for uid, rid in removed])
         self._merge(cal, added)
@@ -1016,7 +1023,7 @@ class Backend(GObject.Object):
         for uid, key, comp, item in parsed.entries:
             cal.unread.pop((uid, ical.rid_string(comp.get_recurrenceid())), None)
             cal.items[uid][key] = (comp, item)
-            cal.expansions.pop(uid, None)
+            cal.event_changed(uid)
         cal.items_changed()
         self._queue_changed()
 
@@ -1025,7 +1032,7 @@ class Backend(GObject.Object):
             uid, rid = cid.get_uid(), cid.get_rid()
             for key in [k for k in cal.unread if k[0] == uid and (not rid or k[1] == rid)]:
                 del cal.unread[key]
-            cal.expansions.pop(uid, None)
+            cal.event_changed(uid)
             cal.items_changed()
             group = cal.items.get(uid)
             if group is None:
@@ -1323,30 +1330,48 @@ class Backend(GObject.Object):
 
     def _busy_of(self, cal: Calendar, year: int) -> dict:
         start, end = datetime(year, 1, 1), datetime(year + 1, 1, 1)
-        index = cal.time_index()
+        index, own = cal.time_index(), cal.color
         days: dict = defaultdict(list)
-
-        def add(s: datetime, e: datetime, color: str) -> None:
-            for d in days_covered(s, e):
-                if d.year == year:
-                    days[d].append(color)
-
         for ev in index.events_in(start, end):
-            add(ev.start, ev.end, ev.color or cal.color)
-        for group in index.groups:  # like _group_occurrences, without making Occurrences
-            master = group.get(None)
-            detached = {k: v for k, v in group.items() if k is not None}
-            if master and master[1].repeats:
-                color = master[1].color or cal.color
-                for s, e, _rid, key in self._instances(cal, master[0], start, end):
-                    if not detached or key not in detached:
-                        add(s, e, color)
-            elif master and overlaps(master[1].start, master[1].end, start, end):
-                add(master[1].start, master[1].end, master[1].color or cal.color)
-            for _comp, ev in detached.values():
-                if overlaps(ev.start, ev.end, start, end):
-                    add(ev.start, ev.end, ev.color or cal.color)
+            for d in days_covered(ev.start, ev.end):
+                if d.year == year:
+                    days[d].append(ev.color or own)
+        for group in index.groups:
+            for color, dates in self._days_of(cal, group, year):
+                for d in dates:
+                    days[d].append(color or own)
         return dict(days)
+
+    def _days_of(self, cal: Calendar, group: dict, year: int) -> list[tuple[str | None, list[date]]]:
+        """The days in a year of an event that repeats or has edited occurrences, with
+        their color (None: the calendar's). Kept until that event changes, so changing
+        one event doesn't work out all the others again."""
+        _comp, any_ev = next(iter(group.values()))
+        years = cal.event_days.setdefault(any_ev.uid, {})
+        if (known := years.get(year)) is not None:
+            return known
+        start, end = datetime(year, 1, 1), datetime(year + 1, 1, 1)
+        out: list[tuple[str | None, list[date]]] = []
+
+        def add(times, color: str | None) -> None:
+            dates = [d for s, e in times for d in days_covered(s, e) if d.year == year]
+            if dates:
+                out.append((color, dates))
+
+        master = group.get(None)  # like _group_occurrences, without making Occurrences
+        detached = {k: v for k, v in group.items() if k is not None}
+        if master and master[1].repeats:
+            instances = self._instances(cal, master[0], start, end)
+            add([(s, e) for s, e, _rid, key in instances if key not in detached], master[1].color)
+        elif master and overlaps(master[1].start, master[1].end, start, end):
+            add([(master[1].start, master[1].end)], master[1].color)
+        for _comp, ev in detached.values():
+            if overlaps(ev.start, ev.end, start, end):
+                add([(ev.start, ev.end)], ev.color)
+        years[year] = out
+        while len(years) > EXPANDED_YEARS:
+            del years[next(iter(years))]
+        return out
 
     def prefetch(self, years: list[int], busy_days: bool = False) -> None:
         """Work out repeating events for these years while Din is idle, a little at a
@@ -1442,6 +1467,7 @@ class Backend(GObject.Object):
                 cal.items.clear()
                 cal.unread.clear()
                 cal.expansions.clear()
+                cal.event_days.clear()
                 self._store(cal, comps, clone=False)
 
     def series(self, occ: Occurrence) -> Event:
