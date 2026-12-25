@@ -1189,6 +1189,29 @@ def test_a_moved_event_is_never_gone_or_there_twice(backend):
     assert log == ["saved", (0, 1)]
 
 
+def test_each_calendar_is_reported_when_it_has_its_change(backend):
+    """Dropped events in two calendars: the window shows each where it was dropped until
+    its own calendar has it, and Evolution's take longer."""
+    cals = [new_calendar(backend, kind, kind, "#3584e4") for kind in ("file", "eds")]
+    ops = []
+    for cal in cals:
+        occ = dentist(backend, cal)
+        ops.append(backend.plan_save(occ, occ.event.clone(title="Moved"), Scope.ALL))
+
+    def both() -> None:
+        with backend.batch([cal.uid for cal in cals]):
+            for op in ops:
+                op()
+
+    def look():
+        return [(cal.uid in backend.reported, bool(occs(backend, cal, "Moved"))) for cal in cals]
+
+    log = seen(backend, both, look)
+    assert log[0] == "saved" and log[1] == [(True, True), (False, False)]
+    assert (True, True) in [entry[1] for entry in log[2:]]
+    assert all(told <= there for entry in log[1:] for told, there in entry)
+
+
 # -- moving between Evolution's calendars and Din's own files ---------------------------------
 
 

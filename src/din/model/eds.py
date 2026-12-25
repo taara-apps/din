@@ -368,6 +368,8 @@ class Backend(GObject.Object):
         self.task_lists: dict[str, Calendar] = {}
         self._changed_timer = 0  # until "changed" is emitted
         self._file_changed = False  # it's (also) about one of Din's own files
+        self._reporting: set[str] = set()  # the calendars it's about
+        self.reported: set[str] = set()  # those the last "changed" was about
         self._disk_changes: set[str] = set()  # calendar files to read again
         self._expansion_zone = ical.local_tzid()  # expansions are in this time zone
         self._prefetching = 0  # the idle source working out repeating events ahead
@@ -1029,7 +1031,7 @@ class Backend(GObject.Object):
             cal.items[uid][key] = (comp, item)
             cal.event_changed(uid)
         cal.items_changed()
-        self._queue_changed()
+        self._queue_changed(cal)
 
     def _forget(self, cal: Calendar, ids) -> None:
         for cid in ids:
@@ -1049,13 +1051,16 @@ class Backend(GObject.Object):
                         group.pop(key)
                 if not group:
                     cal.items.pop(uid, None)
-        self._queue_changed()
+        self._queue_changed(cal)
 
     def _rid_key(self, cal: Calendar, comp: I.Component) -> int:
         t, _tzid = ical.prop_time(comp, I.PropertyKind.RECURRENCEID_PROPERTY, cal.resolve_zone)
         return ical.time_key(t)
 
-    def _queue_changed(self) -> None:
+    def _queue_changed(self, cal: Calendar | None = None) -> None:
+        """cal: the calendar whose events changed."""
+        if cal is not None:
+            self._reporting.add(cal.uid)
         # Views often report many objects in a row; redraw once. A change written to one
         # of Din's own files is all there once it's written, and doesn't wait (_finish).
         if not self._changed_timer:
@@ -1063,6 +1068,7 @@ class Backend(GObject.Object):
 
     def _emit_changed(self) -> bool:
         self._changed_timer, self._file_changed = 0, False
+        self.reported, self._reporting = self._reporting, set()
         self.emit("changed")
         return GLib.SOURCE_REMOVE
 

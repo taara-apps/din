@@ -1975,7 +1975,9 @@ class Window(Adw.ApplicationWindow):
                 self.refresh()
 
     def _on_backend_changed(self, *_args) -> None:
-        self._drops = [d for d in self._drops if not d.saved]  # the calendar shows them now
+        # The calendars that reported show their own now; another one may take longer.
+        told = self.backend.reported
+        self._drops = [d for d in self._drops if not (d.saved and d.shown.event.calendar in told)]
         self.refresh()
         self._refresh_lists()
 
