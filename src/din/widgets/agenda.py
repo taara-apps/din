@@ -285,12 +285,18 @@ class AgendaView(Gtk.ScrolledWindow):
         if ended:
             row.add_css_class("ended")
         row.occurrence = occ
+        # The handlers ask for the row instead of keeping it: a row that keeps itself is
+        # never freed, and the Agenda makes new ones all the time.
         focus = Gtk.EventControllerFocus()
         focus.connect("enter", lambda *_args: self.host.select(occ, d))
         row.add_controller(focus)
         click = Gtk.GestureClick(button=Gdk.BUTTON_SECONDARY)
         click.connect(
-            "pressed", lambda _g, _n, x, y: (self.host.select(occ, d), self.host.show_context_menu(row, x, y))
+            "pressed",
+            lambda g, _n, x, y: (
+                self.host.select(occ, d),
+                self.host.show_context_menu(g.get_widget(), x, y),
+            ),
         )
         row.add_controller(click)
         # The best view for screen readers: each event is named in full, and its
@@ -298,7 +304,8 @@ class AgendaView(Gtk.ScrolledWindow):
         row.update_property([Gtk.AccessibleProperty.LABEL], [self.host.spoken_event(occ)])
         keys = Gtk.EventControllerKey()
         keys.connect(
-            "key-pressed", lambda _c, keyval, _code, state: self._on_row_key(row, occ, d, keyval, state)
+            "key-pressed",
+            lambda c, keyval, _code, state: self._on_row_key(c.get_widget(), occ, d, keyval, state),
         )
         row.add_controller(keys)
         return row
