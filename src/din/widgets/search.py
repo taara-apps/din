@@ -25,6 +25,7 @@ from .style import event_dot
 RECENT = 5
 FIRST_RESULTS = 20  # rows shown at once, usually more than fit; the rest when Din is idle
 RESULTS_STEP = 10
+READ_MS = 1000  # results shown this long were looked at, not typed past
 
 
 def how_far(occ: Occurrence) -> str:
@@ -66,6 +67,7 @@ class SearchPage(Adw.Bin):
         self._bar, self._entry = bar, entry
         self._on_shown, self._on_open = on_shown, on_open
         self._found = ""  # the search on screen, if it found something
+        self._found_at = 0  # and since when
         self._results_text = ""  # what the rows of results are for
         self._more = 0  # the idle source adding the rest of them
         self._no_results = EmptyPage("din-no-results-symbolic", _("No Results"), "")
@@ -105,7 +107,7 @@ class SearchPage(Adw.Bin):
         self.stack.set_visible_child_name("results" if results else "empty")
         # Deleting letters one by one isn't searching for what's left of the word.
         if not self._found.startswith(text):
-            self._found = text if results else ""
+            self._found, self._found_at = text if results else "", GLib.get_monotonic_time()
         if not results:
             self._suggest(text)
 
@@ -149,6 +151,7 @@ class SearchPage(Adw.Bin):
         return row
 
     def _on_result_activated(self, _list, row) -> None:
+        self._found_at = 0  # however quickly it was picked
         self._bar.set_search_mode(False)
         self._on_open(row.occurrence)
 
@@ -169,9 +172,10 @@ class SearchPage(Adw.Bin):
     # -- recent searches -----------------------------------------------------------
 
     def _remember(self) -> None:
-        """What was typed last and found something, once the search is over."""
+        """What was typed last and found something, once the search is over. Not the start of
+        a word that was erased again at once."""
         text, self._found = self._found, ""
-        if text:
+        if text and GLib.get_monotonic_time() - self._found_at >= READ_MS * 1000:
             others = [t for t in self._config["recent-searches"] if t.casefold() != text.casefold()]
             self._config["recent-searches"] = [text, *others][:RECENT]
 
