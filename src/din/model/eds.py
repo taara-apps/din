@@ -1820,11 +1820,14 @@ class Backend(GObject.Object):
         def op() -> None:
             with batch:
                 self._add_zones(new.client, tzids)
-                self._remove_stored(new.client, uid)  # a copy of it, which this one replaces
-                new.client.create_object_sync(comp, FLAGS, None)
-                for extra in extras:
-                    new.client.modify_object_sync(extra, ECal.ObjModType.THIS, FLAGS, None)
-                self._take_out(old.client, uid, lambda: self._remove_stored(new.client, uid))
+
+                def store() -> None:
+                    new.client.create_object_sync(comp, FLAGS, None)
+                    for extra in extras:
+                        new.client.modify_object_sync(extra, ECal.ObjModType.THIS, FLAGS, None)
+
+                put_back = self._replace(new.client, [uid], store)  # there may be a copy of it
+                self._take_out(old.client, uid, partial(put_back, uid))
 
         return op
 
@@ -2030,20 +2033,23 @@ class Backend(GObject.Object):
         def op() -> None:
             with batch:
                 kept = {comp.get_uid() for comp in comps}
-                for comp in comps:
-                    if target is old and comp.get_uid() in there:
-                        if comp.get_uid() == task.uid or comp.as_ical_string() != before[comp.get_uid()]:
-                            old.client.modify_object_sync(comp, ECal.ObjModType.ALL, FLAGS, None)
-                    else:
-                        if target is not old:  # a copy that's there already is replaced
-                            self._remove_stored(target.client, comp.get_uid())
-                        target.client.create_object_sync(comp, FLAGS, None)
-                if target is old:
-                    for uid in there - kept:
-                        old.client.remove_object_sync(uid, None, ECal.ObjModType.ALL, FLAGS, None)
-                else:
+                if target is not old:
+
+                    def store() -> None:
+                        for comp in comps:
+                            target.client.create_object_sync(comp, FLAGS, None)
+
+                    put_back = self._replace(target.client, sorted(kept | there), store)
                     for uid in there:
-                        self._take_out(old.client, uid, partial(self._remove_stored, target.client, uid))
+                        self._take_out(old.client, uid, partial(put_back, uid))
+                    return
+                for comp in comps:
+                    if comp.get_uid() not in there:
+                        old.client.create_object_sync(comp, FLAGS, None)
+                    elif comp.get_uid() == task.uid or comp.as_ical_string() != before[comp.get_uid()]:
+                        old.client.modify_object_sync(comp, ECal.ObjModType.ALL, FLAGS, None)
+                for uid in there - kept:
+                    old.client.remove_object_sync(uid, None, ECal.ObjModType.ALL, FLAGS, None)
 
         before = {uid: old.items[uid][None][0].as_ical_string() for uid in there if None in old.items[uid]}
         return op
@@ -2094,17 +2100,33 @@ class Backend(GObject.Object):
                 if self._stored(client, uid):
                     self._take_out(client, uid, put_back)
                 return
-            there = [] if hasattr(client, "batch") else self._stored(client, uid)  # a file: all or nothing
-            self._remove_stored(client, uid)
-            try:
-                self._put(client, [I.Component.new_from_string(text) for text in texts])
-            except GLib.Error:
-                if there:  # as it was, rather than gone
-                    self._remove_stored(client, uid)
-                    self._put(client, there)
-                raise
+            comps = [I.Component.new_from_string(text) for text in texts]
+            self._replace(client, [uid], lambda: self._put(client, comps))
 
         return op
+
+    def _replace(self, client, uids: list[str], store: Callable[[], None]) -> Callable[[str], None]:
+        """On the worker: store() puts events in a calendar, in place of what it has of them.
+        If that fails, it has what it had. Returns what puts one of them back later."""
+        there = {uid: [comp.clone() for comp in self._stored(client, uid)] for uid in uids}
+
+        def put_back(uid: str) -> None:
+            self._remove_stored(client, uid)
+            if there[uid]:
+                self._put(client, there[uid])
+
+        try:
+            for uid in uids:
+                self._remove_stored(client, uid)
+            store()
+        except GLib.Error:
+            for uid in [] if hasattr(client, "batch") else uids:  # a file: all or nothing anyway
+                try:
+                    put_back(uid)
+                except GLib.Error as e:
+                    print(f"Din: couldn't put an event back: {e.message}", file=sys.stderr)
+            raise
+        return put_back
 
     def _remove_stored(self, client, uid: str) -> None:
         if self._stored(client, uid):
