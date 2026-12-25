@@ -7,7 +7,8 @@ Builds the calendar the README describes (about 8,500 events: ten years of
 history, 150 repeating events with edited and skipped occurrences, 300 yearly
 birthdays, and some invitations with guests) in a private, throwaway calendar
 service, inside a headless GNOME compositor, and times what people feel:
-loading, moving between periods, drawing a frame (at 1× and 2× scale), search.
+loading, moving between periods, drawing a frame (at 1× and 2× scale), search,
+changing an event.
 Your own calendars and settings are never touched.
 
     uv run tools/benchmark.py
@@ -63,7 +64,9 @@ if not os.environ.get("DIN_BENCHMARK"):
         env,
     )
 
+import ctypes
 import random
+from dataclasses import replace
 from datetime import date, datetime, timedelta
 
 import cairo
@@ -176,8 +179,11 @@ def main() -> None:
     def run():
         w, b = app.window, app.backend
         w.set_default_size(1280, 800)
+        w.begin([])  # past the welcome page, which would be there instead of the calendar
+        w.config["show-year-view"] = True
+        w.apply_settings()
         if os.environ.get("DIN_NO_PREFETCH"):  # to compare with working ahead turned off
-            b.prefetch = lambda years: None
+            b.prefetch = lambda years, busy_days=False: None
         uid = b.add_local_calendar("Benchmark", "#3584e4")
         cal = b.connect_calendar_sync(uid)
         text = big_calendar()
@@ -250,7 +256,7 @@ def main() -> None:
         def draw():
             """A frame of each view, drawn the way GTK does, at 1× and 2× (HiDPI)."""
             if not drawn:
-                return finish()
+                return change()
             name = drawn[0]
             if w.stack.get_visible_child_name() != name:  # show it, and measure once laid out
                 w.stack.set_visible_child_name(name)
@@ -261,6 +267,8 @@ def main() -> None:
             view = w.views[name]
             canvas = getattr(view, "grid", None) or getattr(view, "canvas", None) or view
             width, height = canvas.get_width(), canvas.get_height()
+            if not width or not height:
+                sys.exit(f"The {name} view isn't on screen, so its times would mean nothing.")
             if os.environ.get("DIN_PROFILE_DRAW") == name:  # where a frame's time goes
                 import cProfile
                 import pstats
@@ -286,6 +294,70 @@ def main() -> None:
             GLib.idle_add(draw)
             return GLib.SOURCE_REMOVE
 
+        def change():
+            """From saving a changed event until every view and list has it."""
+            w.stack.set_visible_child_name("week")
+            w.go_to(TODAY)
+            times: list[float] = []
+            since = [0.0]
+
+            def save():
+                week = datetime.combine(TODAY, datetime.min.time())
+                occ = next(
+                    o for o in b.occurrences(week, week + timedelta(days=7)) if o.event.uid.startswith("one-")
+                )
+                op = b.plan_save(occ, replace(occ.event, title=f"Changed {len(times)}"), "all")
+                since[0] = clock.perf_counter()
+                b.run(op, lambda *_args: None)
+                return GLib.SOURCE_REMOVE
+
+            def shown(*_args):  # after the window's own handler
+                if not since[0]:
+                    return
+                times.append(clock.perf_counter() - since[0])
+                since[0] = 0.0
+                if len(times) < 12:
+                    GLib.timeout_add(300, save)
+                else:
+                    b.disconnect(handler)
+                    report.append(f"change an event until it shows: {summary(times)}")
+                    GLib.timeout_add(300, type_search)
+
+            handler = b.connect_after("changed", shown)
+            GLib.timeout_add(1500, save)
+            return GLib.SOURCE_REMOVE
+
+        def type_search():
+            """From the last letter until the results are there."""
+            words = ["me", "mee", "meeting", "meeting 7", "series", "m", "birthday", "metings"]
+            times: list[float] = []
+            w.search_bar.set_search_mode(True)
+
+            def next_word():
+                if not words:
+                    w.search_bar.set_search_mode(False)
+                    report.append(f"search from typing until the results show: {summary(times)}")
+                    GLib.timeout_add(300, finish)
+                    return GLib.SOURCE_REMOVE
+                word, before = words.pop(0), w.search_results.get_first_child()
+                t = clock.perf_counter()
+                w.search_entry.set_text(word)
+
+                def look():
+                    first = w.search_results.get_first_child()
+                    empty = w.search_stack.get_visible_child_name() == "empty"
+                    if first in (None, before) and not empty:
+                        return GLib.SOURCE_CONTINUE
+                    times.append(clock.perf_counter() - t)
+                    GLib.timeout_add(500, next_word)
+                    return GLib.SOURCE_REMOVE
+
+                GLib.timeout_add(1, look)
+                return GLib.SOURCE_REMOVE
+
+            GLib.timeout_add(500, next_word)
+            return GLib.SOURCE_REMOVE
+
         def finish():
             t = clock.perf_counter()
             results = b.search("Meeting 77", datetime.now())
@@ -299,7 +371,11 @@ def main() -> None:
 
             import gc
 
-            gc.collect()
+            def tidy() -> None:  # freed memory goes back to the system, so it isn't counted
+                gc.collect()
+                ctypes.CDLL(None).malloc_trim(0)
+
+            tidy()
             before = now_mb()
             instances = sum(
                 len(e.instances)
@@ -310,7 +386,7 @@ def main() -> None:
             for c in b.calendars.values():
                 c.expansions.clear()
                 c.busy.clear()
-            gc.collect()
+            tidy()
             report.append(
                 f"memory now: {before:.0f} MB, of which repeating events worked out "
                 f"({instances} instances kept): {before - now_mb():.0f} MB"
