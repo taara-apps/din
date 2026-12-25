@@ -1,7 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Nave Kuhar
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""The list of search results: the first ones at once, the rest while Din is idle."""
+"""The search page: the first results at once and the rest while Din is idle, what it says
+when there are none, and the recent searches."""
 
 from datetime import datetime, timedelta
 from types import SimpleNamespace
@@ -10,7 +11,7 @@ import pytest
 
 import din.application  # noqa: F401  (loads the UI files)
 from din.model.models import Event, Occurrence
-from din.window import FIRST_RESULTS, RESULTS_STEP, Window
+from din.widgets.search import FIRST_RESULTS, RESULTS_STEP, SearchPage
 
 from gi.repository import Adw, GLib, Gtk  # isort: skip
 
@@ -27,35 +28,42 @@ def found(title: str, count: int) -> list[Occurrence]:
 
 
 class Searching:
-    """As much of the window as its search uses."""
-
-    _update_search = Window._update_search
-    _add_results = Window._add_results
-    _result_row = Window._result_row
-    _remember_search = Window._remember_search
+    """The search page, with its search bar and a calendar that finds count events."""
 
     def __init__(self, count: int):
         self.count = count
         self.config = {"recent-searches": []}
-        self.backend = SimpleNamespace(
+        self.opened: list[Occurrence] = []
+        self.shown = False
+        self.guess: str | None = None
+        backend = SimpleNamespace(
             search=lambda text, _now: found(text, self.count),
             calendar=lambda _uid: None,
-            suggest=lambda _t: None,
+            suggest=lambda _text: self.guess,
         )
-        self.search_entry, self.search_bar = Gtk.SearchEntry(), Gtk.SearchBar(search_mode_enabled=True)
-        self.search_results = Gtk.ListBox()
-        nothing = SimpleNamespace(set_visible_child_name=lambda _name: None)
-        self.content_stack = self.search_stack = nothing
-        self._no_results = SimpleNamespace(set_text=lambda _t: None, set_button=lambda *_args: None)
-        self._searched, self._results_text, self._more_results = "", "", 0
+        self.entry, self.bar = Gtk.SearchEntry(), Gtk.SearchBar(search_mode_enabled=True)
+        self.bar.set_child(self.entry)
+        self.bar.connect_entry(self.entry)  # closing it empties the entry, as in the window
+        self.page = SearchPage(
+            backend,
+            self.config,
+            self.bar,
+            self.entry,
+            on_shown=lambda shown: setattr(self, "shown", shown),
+            on_open=self.opened.append,
+        )
 
     def search(self, text: str) -> None:
-        self.search_entry.set_text(text)
-        self._update_search()
+        self.entry.set_text(text)
+        self.page.update()
 
     @property
     def rows(self) -> list[str]:
-        return [row.occurrence.event.title for row in self.search_results]
+        return [row.occurrence.event.title for row in self.page.results]
+
+    @property
+    def recent(self) -> list[str]:
+        return [row.get_title() for row in self.page.recent]
 
 
 def idle(turns: int = 100) -> None:
@@ -64,41 +72,99 @@ def idle(turns: int = 100) -> None:
 
 
 def test_the_first_results_are_there_at_once_and_all_of_them_soon():
-    window = Searching(65)
-    window.search("lunch")
-    assert window.rows == [f"lunch {n}" for n in range(FIRST_RESULTS)]
+    search = Searching(65)
+    search.search("lunch")
+    assert search.rows == [f"lunch {n}" for n in range(FIRST_RESULTS)]
     idle()
-    assert window.rows == [f"lunch {n}" for n in range(65)]
-    assert not window._more_results
+    assert search.rows == [f"lunch {n}" for n in range(65)]
+    assert not search.page._more
 
 
 @pytest.mark.parametrize("count", [0, 1, FIRST_RESULTS, FIRST_RESULTS + 1, FIRST_RESULTS + RESULTS_STEP])
 def test_every_result_is_shown_once(count):
-    window = Searching(count)
-    window.search("lunch")
+    search = Searching(count)
+    search.search("lunch")
     idle()
-    assert window.rows == [f"lunch {n}" for n in range(count)] and not window._more_results
+    assert search.rows == [f"lunch {n}" for n in range(count)] and not search.page._more
 
 
 def test_another_search_or_closing_it_leaves_no_rows_of_the_last_one():
-    window = Searching(65)
-    window.search("lunch")
-    window.search("dinner")
+    search = Searching(65)
+    search.search("lunch")
+    search.search("dinner")
     idle()
-    assert window.rows == [f"dinner {n}" for n in range(65)]
-    window.search("lunch")
-    window.search_bar.set_search_mode(False)
-    window._update_search()
+    assert search.rows == [f"dinner {n}" for n in range(65)]
+    search.search("lunch")
+    search.bar.set_search_mode(False)
     idle()
-    assert window.rows == []
+    assert search.rows == []
 
 
 def test_a_changed_calendar_keeps_as_many_rows():
     """Or the list would jump under someone who scrolled down."""
-    window = Searching(65)
-    window.search("lunch")
+    search = Searching(65)
+    search.search("lunch")
     idle()
-    window._update_search()
-    assert len(window.rows) == 65
-    window.search("dinner")
-    assert len(window.rows) == FIRST_RESULTS  # another search begins at the top
+    search.page.refresh()
+    assert len(search.rows) == 65
+    search.search("dinner")
+    assert len(search.rows) == FIRST_RESULTS  # another search begins at the top
+
+
+def test_picking_a_result_closes_the_search_and_opens_it():
+    search = Searching(3)
+    search.search("lunch")
+    assert search.shown
+    search.page.results.emit("row-activated", search.page.results.get_row_at_index(1))
+    assert [occ.event.title for occ in search.opened] == ["lunch 1"]
+    assert not search.bar.get_search_mode() and not search.shown
+
+
+def test_searches_that_found_something_are_remembered_and_can_be_picked_again():
+    search = Searching(1)
+    search.search("dinner")
+    search.entry.delete_text(3, -1)  # deleting letters isn't another search
+    search.page.update()
+    search.bar.set_search_mode(False)
+    assert search.config["recent-searches"] == ["dinner"]
+    search.bar.set_search_mode(True)
+    search.count = 0
+    search.search("nothing like it")
+    search.search("")
+    assert search.config["recent-searches"] == ["dinner"] and search.shown
+    assert search.recent == ["dinner", "Clear Recent Searches"]
+    search.count = 1
+    search.page.recent.get_row_at_index(0).emit("activated")
+    search.page.update()
+    assert search.entry.get_text() == "dinner" and search.rows == ["dinner 0"]
+
+
+def test_clearing_the_recent_searches_goes_back_to_the_calendar():
+    search = Searching(1)
+    search.search("lunch")
+    search.search("")
+    assert search.recent == ["lunch", "Clear Recent Searches"]
+    search.page.recent.get_row_at_index(1).emit("activated")
+    assert search.config["recent-searches"] == [] and not search.shown
+
+
+@pytest.mark.parametrize("guess", [None, "meeting"])
+def test_nothing_found_says_so_and_offers_a_word_like_it(guess):
+    search = Searching(0)
+    search.guess = guess
+    search.search("metings")
+    assert search.page.stack.get_visible_child_name() == "empty"
+    page = search.page.nothing.get_child()
+    assert ("Did you mean this?" in page._text.get_label()) == bool(guess)
+    assert page._button.get_visible() == bool(guess)
+    if guess:
+        page._button.emit("clicked")
+        assert search.entry.get_text() == "meeting"
+
+
+def test_a_closed_search_stays_closed_when_a_calendar_changes():
+    search = Searching(3)
+    search.bar.set_search_mode(False)
+    search.entry.set_text("lunch")
+    search.page.refresh()
+    assert search.rows == [] and not search.shown

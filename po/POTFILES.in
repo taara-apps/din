@@ -42,6 +42,7 @@ src/din/widgets/place_search.py
 src/din/widgets/preferences.py
 src/din/widgets/print_dialog.py
 src/din/widgets/reorder.py
+src/din/widgets/search.py
 src/din/widgets/selectionbar.py
 src/din/widgets/style.py
 src/din/widgets/taskdrag.py
@@ -54,6 +55,7 @@ src/din/worldclock.py
 src/din/ui/editor.blp
 src/din/ui/preferences.blp
 src/din/ui/print-dialog.blp
+src/din/ui/search.blp
 src/din/ui/task-dialog.blp
 src/din/ui/window.blp
 data/io.github.taara_apps.Din.desktop.in

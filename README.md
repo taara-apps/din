@@ -330,6 +330,7 @@ src/din/
     calendars.py    the calendar list's dialogs and the Calendars page in Preferences
     accounts.py     adding accounts, and their pages in Preferences
     minicalendar.py the sidebar's month
+    search.py       what a search finds, and the recent searches
     dock.py         the bottom bar and its Preferences page
     deleted.py      Recently Deleted
     freetimes.py    Copy My Free Times

@@ -10,7 +10,7 @@ import ctypes
 import ctypes.util
 import functools
 import math
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 
 import gi
 
@@ -169,6 +169,41 @@ def fmt_when(at: datetime) -> str:
         far = at.year != today.year
         day = at.strftime(date_format(N_("%A, %B %-d, %Y") if far else N_("%A, %B %-d")))
     return fmt_date_time(day, at)
+
+
+def relative_day(d: date) -> str:
+    today = date.today()
+    if d == today:
+        return _("Today")
+    if d == today + timedelta(days=1):
+        return _("Tomorrow")
+    if today < d < today + timedelta(days=7):
+        return d.strftime("%A")
+    return d.strftime(date_format(N_("%a, %b %-d")))
+
+
+def describe_when(start: datetime, end: datetime, all_day: bool, full: bool = False) -> str:
+    """ "Thu, November 26 · 6:00 – 7:00 PM"; full: "Thursday, November 26 · …". With the
+    year when it isn't this one."""
+
+    def written(day: datetime) -> str:
+        if day.year != date.today().year:
+            return day.strftime(date_format(N_("%A, %B %-d, %Y") if full else N_("%a, %B %-d, %Y")))
+        return day.strftime(date_format(N_("%A, %B %-d") if full else N_("%a, %B %-d")))
+
+    day = written(start)
+    if all_day:
+        days = (end.date() - start.date()).days
+        if days <= 1:
+            return _("{day} · All day").format(day=day)
+        last = written(end - timedelta(days=1))
+        return _("{first} – {last}").format(first=day, last=last)
+    same_day = end.date() == start.date() or end == datetime.combine(start.date() + timedelta(days=1), time())
+    if same_day:
+        return _("{day} · {time}").format(day=day, time=fmt_time_range(start, end))
+    return _("{day} · {start} – {end} ({end_day})").format(
+        day=day, start=fmt_time(start), end=fmt_time(end), end_day=end.strftime("%a")
+    )
 
 
 def fmt_time_short(dt: datetime) -> str:
