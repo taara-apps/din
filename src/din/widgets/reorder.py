@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from gi.repository import Adw, Gdk, GLib, Graphene, Gsk, Gtk
 
 from ..i18n import _
+from .letgo import weakly
 
 THRESHOLD = 6  # px the pointer moves before a press becomes a drag
 EDGE = 56  # px from the top or bottom where holding a row scrolls the page
@@ -79,6 +80,10 @@ class ReorderList(Gtk.Overlay):
         )
         self.connect("unrealize", lambda _w: Gtk.StyleContext.remove_provider_for_display(display, self._css))
 
+    def let_go(self) -> None:
+        """Done with: the callback keeps its page (see letgo.py)."""
+        self._on_move = lambda _start, _to: None
+
     def set_rows(self, rows: list[Gtk.ListBoxRow], movable: int) -> None:
         """Show rows; the first few (movable) can change places."""
         self._drop(False, glide=False)
@@ -99,8 +104,9 @@ class ReorderList(Gtk.Overlay):
         drag.connect("cancel", lambda *_args: self._drop(False))
         row.add_controller(drag)
         keys = Gtk.ShortcutController()
+        slide = weakly(self._slide)  # shortcuts would keep the list alive (see letgo.py)
         for accel, step in (("<Alt>Up", -1), ("<Alt>Down", 1), ("<Alt>KP_Up", -1), ("<Alt>KP_Down", 1)):
-            action = Gtk.CallbackAction.new(lambda *_args, by=step: self._slide(index, index + by) or True)
+            action = Gtk.CallbackAction.new(lambda *_args, by=step: slide(index, index + by) or True)
             keys.add_shortcut(Gtk.Shortcut.new(Gtk.ShortcutTrigger.parse_string(accel), action))
         row.add_controller(keys)
 
@@ -236,12 +242,20 @@ class ReorderList(Gtk.Overlay):
             self._layer.remove(held.card)
 
     def _animate(self, ms: int, step: Callable[[float], None], done: Callable) -> None:
-        # At once when animations are turned off.
+        # At once when animations are turned off. A finished animation stays around, so it
+        # mustn't keep what it called, which would keep the rows and this list.
+        calls = [step, done]
+
+        def ended(animation) -> None:
+            _step, finish = calls
+            calls.clear()
+            finish(animation)
+
         self._animation = Adw.TimedAnimation.new(
-            self, 0, 1, ms, Adw.CallbackAnimationTarget.new(lambda t: step(t))
+            self, 0, 1, ms, Adw.CallbackAnimationTarget.new(lambda t: calls and calls[0](t))
         )
         self._animation.set_easing(Adw.Easing.EASE_OUT_CUBIC)
-        self._animation.connect("done", done)
+        self._animation.connect("done", ended)
         self._animation.play()
 
     def _move(self, start: int, to: int) -> None:

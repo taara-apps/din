@@ -18,6 +18,12 @@ TYPING_PAUSE_MS = 350  # search once typing stops for this long
 MIN_CHARS = 3
 
 
+class _Suggestions(Gtk.Popover):
+    def let_go(self) -> None:
+        """Its entry is done with (see letgo.py)."""
+        self.unparent()
+
+
 class PlaceSearch:
     """Shows places matching an entry row's text; picking one calls on_pick."""
 
@@ -55,7 +61,7 @@ class PlaceSearch:
             )
         )
         box.append(credit)
-        self.popover = Gtk.Popover(
+        self.popover = _Suggestions(
             child=box, has_arrow=False, autohide=False, position=Gtk.PositionType.BOTTOM
         )
         self.popover.set_parent(entry)

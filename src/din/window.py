@@ -76,6 +76,7 @@ from .widgets.emptypage import EmptyPage
 from .widgets.eventpopover import EventDetails, EventPopover
 from .widgets.freetimes import free_times_dialog
 from .widgets.gotodate import go_to_date_dialog
+from .widgets.letgo import let_go, watch_dialogs
 from .widgets.minicalendar import MiniCalendar
 from .widgets.month import MonthView
 from .widgets.motion import Turner, ease_by
@@ -471,6 +472,7 @@ class Window(Adw.ApplicationWindow):
             )
         self.split_view.add_controller(shortcuts)
         self._install_actions()
+        watch_dialogs(self)  # frees them once they're closed
         self._apply_compact()
         self._fill_view_toggles()  # now that the actions exist: Ctrl+4 only with the Year view
 
@@ -2180,6 +2182,7 @@ class Window(Adw.ApplicationWindow):
     def _release_event_popover(self, popover: Gtk.Popover) -> bool:
         if popover.get_parent() is not None:
             popover.unparent()
+        let_go(popover)
         if self._event_popover is popover:
             self._event_popover = None
         return GLib.SOURCE_REMOVE

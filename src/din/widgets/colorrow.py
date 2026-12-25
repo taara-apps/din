@@ -38,6 +38,10 @@ class ColorRow(Adw.Bin):
         if self.color not in (c.lower() for _name, c in EVENT_COLORS):
             self._show_custom(self.color)
 
+    def let_go(self) -> None:
+        """Done with: the callback keeps its dialog (see letgo.py)."""
+        self._on_change = lambda _color: None
+
     def _swatch(self, name: str, hex_color: str) -> Gtk.ToggleButton:
         button = Gtk.ToggleButton(
             tooltip_text=name,
