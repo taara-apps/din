@@ -877,7 +877,8 @@ class Window(Adw.ApplicationWindow):
             self.banner.set_revealed(True)
 
         app = self.get_application()
-        failed = [c for c in self.backend.calendars.values() if c.error]
+        # Hiding a calendar that can't be loaded also puts the warning away.
+        failed = [c for c in self.backend.calendars.values() if c.error and c.visible]
         signed_out = [
             a
             for a in self.accounts.all

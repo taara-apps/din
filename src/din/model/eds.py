@@ -414,7 +414,12 @@ class Backend(GObject.Object):
             self._queue_changed()
             return GLib.SOURCE_REMOVE
         for kind, known in (("events", self.calendars), ("tasks", self.task_lists)):
-            wanted = {s.get_uid(): s for s in self.registry.list_enabled(EXTENSIONS[kind])}
+            # One without a backend can't be opened, by any app: it isn't a calendar.
+            wanted = {
+                s.get_uid(): s
+                for s in self.registry.list_enabled(EXTENSIONS[kind])
+                if s.get_extension(EXTENSIONS[kind]).get_backend_name()
+            }
             if kind == "events":
                 self._skip_copied(wanted)
             for uid in list(known):
