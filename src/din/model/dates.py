@@ -13,7 +13,7 @@ Names of days and months always come from LC_TIME through strftime. No GTK here.
 from __future__ import annotations
 
 import locale
-from datetime import date
+from datetime import date, datetime
 
 from ..i18n import N_, _
 
@@ -52,3 +52,7 @@ def date_format(pattern: str) -> str:
 def fmt_day(d: date) -> str:
     """ "Tuesday, November 10", in the region's order."""
     return d.strftime(date_format(N_("%A, %B %-d")))
+
+
+def as_date(target: date | datetime) -> date:
+    return target.date() if isinstance(target, datetime) else target

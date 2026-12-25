@@ -200,7 +200,7 @@ class Application(Adw.Application):
             if self.window.quick_only:
                 self._when_written(lambda: self.window.quick_only and self.window.destroy())
 
-        self.window.quick_add_alone(closed)
+        self.window.quick_add.open_alone(closed)
 
     def _join(self, url: str) -> None:
         """A video meeting from a reminder or a menu. App actions can be called by other

@@ -1,0 +1,145 @@
+using Gtk 4.0;
+translation-domain "din";
+
+// Quick add, under either New Event button or in a window of its own (widgets/quickadd.py).
+template $DinQuickAdd: Popover {
+  has-arrow: false;
+
+  styles [
+    "quick-add",
+  ]
+
+  child: Box {
+    orientation: vertical;
+    spacing: 16;
+    width-request: 340;
+
+    $DinQuickEntry entry {
+      max-width-chars: 46;
+
+      styles [
+        "quick",
+      ]
+
+      placeholder-text: _("Lunch with Sam tomorrow 1pm");
+
+      accessibility {
+        label: _("Event title, date and time");
+
+        described-by: [
+          hint,
+          title,
+          when,
+          details,
+          overlap_text,
+        ];
+      }
+    }
+
+    Stack stack {
+      vhomogeneous: false;
+
+      Label hint {
+        label: _("Type what, when and where");
+        xalign: 0;
+        wrap: true;
+        margin-start: 4;
+
+        styles [
+          "dimmed",
+        ]
+      }
+
+      // What the text means: the calendar's color, title, when, and where.
+      Box result {
+        spacing: 12;
+        margin-start: 4;
+
+        Box dot {
+          valign: start;
+          margin-top: 5;
+
+          styles [
+            "event-dot",
+          ]
+        }
+
+        Box {
+          orientation: vertical;
+
+          Label title {
+            xalign: 0;
+            wrap: true;
+            wrap-mode: word_char;
+            max-width-chars: 36;
+
+            styles [
+              "strong",
+            ]
+          }
+
+          Label when {
+            xalign: 0;
+            wrap: true;
+            max-width-chars: 36;
+          }
+
+          Label details {
+            xalign: 0;
+            wrap: true;
+            max-width-chars: 36;
+
+            styles [
+              "caption",
+              "dimmed",
+            ]
+          }
+
+          // What's already at that time.
+          Box overlap {
+            spacing: 6;
+            margin-top: 6;
+            visible: false;
+
+            styles [
+              "warning",
+              "caption",
+            ]
+
+            Image {
+              icon-name: "dialog-warning-symbolic";
+              valign: start;
+              accessible-role: presentation;
+            }
+
+            Label overlap_text {
+              xalign: 0;
+              wrap: true;
+              max-width-chars: 36;
+            }
+          }
+        }
+      }
+    }
+
+    $DinSuggestions suggestions {}
+
+    Box {
+      Button edit_button {
+        label: _("_Edit Details…");
+        use-underline: true;
+        halign: start;
+        hexpand: true;
+      }
+
+      Button add_button {
+        label: _("_Add");
+        use-underline: true;
+
+        styles [
+          "suggested-action",
+        ]
+      }
+    }
+  };
+}

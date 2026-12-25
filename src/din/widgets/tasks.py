@@ -16,7 +16,7 @@ from ..i18n import N_, _
 from ..model.models import Task
 from ..resources import RESOURCE_BASE
 from .dialogs import add_row
-from .draw import fmt_time
+from .draw import fmt_time, relative_day
 from .editor import CalendarChoice, confirm_discard, reminder_label
 from .pickers import DateButton, TimeButton, fmt_date
 from .taskdrag import drag_source
@@ -90,6 +90,15 @@ def due_text(task: Task, today: date | None = None) -> str:
     else:
         text = _("Due {day} at {time}") if time_text else _("Due {day}")
     return text.format(day=fmt_date(d), time=time_text)
+
+
+def due_label(task: Task) -> str:
+    """What a task being typed will be: "Due: Tomorrow, 5:00 PM"."""
+    if isinstance(task.due, datetime):
+        return _("Due: {day}, {time}").format(day=relative_day(task.due.date()), time=fmt_time(task.due))
+    if task.due:
+        return _("Due: {day}").format(day=relative_day(task.due))
+    return _("No due date")
 
 
 def task_row(
