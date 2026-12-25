@@ -1319,6 +1319,27 @@ def test_an_event_a_server_may_have_let_go_is_kept_in_its_new_calendar(backend):
     assert stored(backend, a, b) == [{uid}, {uid}]
 
 
+@pytest.mark.parametrize("to", ["file", "eds"])
+def test_an_event_left_in_both_calendars_can_be_moved_again(backend, to):
+    a, b = new_calendar(backend, "eds", "From", "#3584e4"), new_calendar(backend, to, "To", "#3584e4")
+    uid, move, _undo = moving(backend, a, b)
+    a.client, client = Refusing(a.client, online=True), a.client
+    with pytest.raises(GLib.Error):
+        move()
+    a.client = client
+    pump(backend, lambda: occs(backend, a) and occs(backend, b))
+    [occ] = occs(backend, a)
+    undo = [backend.snapshot(a.uid, uid), backend.snapshot(b.uid, uid)]
+    assert undo[1][2]
+    backend.plan_save(occ, occ.event.clone(calendar=b.uid, title="Dentist again"), Scope.ALL)()
+    assert stored(backend, a, b) == [set(), {uid}]
+    [moved] = backend._stored(b.client, uid)
+    assert moved.get_summary() == "Dentist again"
+    backend.plan_restore_all(undo)()  # as it was: in both
+    assert stored(backend, a, b) == [{uid}, {uid}]
+    assert backend._stored(b.client, uid)[0].get_summary() == "Dentist"
+
+
 def test_undoing_an_edit_that_cant_be_stored_keeps_the_event(backend, monkeypatch):
     a = new_calendar(backend, "eds", "Work", "#3584e4")
     occ = dentist(backend, a)
@@ -1386,6 +1407,12 @@ def test_a_task_that_cant_be_moved_keeps_all_its_steps(backend, monkeypatch, tro
         assert left == everything and not moved
     else:
         assert moved == everything and len(left) == 2
+        a.client = a.client._client
+        pump(backend, lambda: len(b.items) == 3 and len(a.items) == 2)
+        # Its task is only in the new list now; the steps left over follow when they're moved.
+        for step in [t for t in backend.tasks() if t.list == a.uid]:
+            backend.plan_save_task(replace(step, new_list=b.uid))()
+        assert stored(backend, a, b) == [set(), everything]
 
 
 # -- the days with events --------------------------------------------------------------
