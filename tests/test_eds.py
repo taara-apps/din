@@ -1217,10 +1217,17 @@ def test_each_calendar_is_reported_when_it_has_its_change(backend):
 
 class Refusing:
     """An Evolution calendar that takes nothing out any more after the first few, like a
-    server that stopped answering. did: it was taken out all the same."""
+    server that stopped answering. did: it was taken out all the same. online: Evolution
+    can't tell, it still has its copy."""
 
-    def __init__(self, client, after=0, did=False):
+    def __init__(self, client, after=0, did=False, online=False):
         self._client, self._after, self._did = client, after, did
+        if online:
+            from gi.repository import EDataServer as E
+
+            source = E.Source.new_with_uid("a-server", None)
+            source.get_extension(E.SOURCE_EXTENSION_CALENDAR).set_backend_name("caldav")
+            self.get_source = lambda: source
 
     def __getattr__(self, name):
         return getattr(self._client, name)
@@ -1302,6 +1309,40 @@ def test_an_event_let_go_with_an_error_is_kept_in_its_new_calendar(backend):
     assert stored(backend, a, b) == [set(), {uid}]
 
 
+def test_an_event_a_server_may_have_let_go_is_kept_in_its_new_calendar(backend):
+    """Its answer didn't arrive, and Evolution's copy has it until the next sync."""
+    a, b = new_calendar(backend, "eds", "From", "#3584e4"), new_calendar(backend, "file", "To", "#3584e4")
+    uid, move, _undo = moving(backend, a, b)
+    a.client = Refusing(a.client, online=True)
+    with pytest.raises(GLib.Error):
+        move()
+    assert stored(backend, a, b) == [{uid}, {uid}]
+
+
+def test_undoing_an_edit_that_cant_be_stored_keeps_the_event(backend, monkeypatch):
+    a = new_calendar(backend, "eds", "Work", "#3584e4")
+    occ = dentist(backend, a)
+    before = backend.snapshot(a.uid, occ.event.uid)
+    backend.save(occ, occ.event.clone(title="Checkup"), Scope.ALL)
+    pump(backend, lambda: occs(backend, a, "Checkup"))
+    put, tries = backend._put, []
+
+    def fails_once(client, comps):
+        tries.append(comps)
+        if len(tries) == 1:
+            raise GLib.Error("The server doesn't answer")
+        return put(client, comps)
+
+    monkeypatch.setattr(backend, "_put", fails_once)
+    with pytest.raises(GLib.Error):
+        backend.restore(before)
+    [kept] = backend._stored(a.client, occ.event.uid)
+    assert kept.get_summary() == "Checkup"
+    backend.restore(before)
+    [kept] = backend._stored(a.client, occ.event.uid)
+    assert kept.get_summary() == "Dentist"
+
+
 def test_undoing_a_move_that_cant_be_saved_loses_nothing(backend, monkeypatch):
     a, b = new_calendar(backend, "file", "From", "#3584e4"), new_calendar(backend, "eds", "To", "#3584e4")
     uid, move, undo = moving(backend, a, b)
@@ -1340,8 +1381,11 @@ def test_a_task_that_cant_be_moved_keeps_all_its_steps(backend, monkeypatch, tro
     with pytest.raises((OSError, GLib.Error)):
         move()
     left, moved = stored(backend, a, b)
-    assert left | moved == everything and not left & moved
-    assert len(left) == (3 if trouble == "disk" else 2)
+    # Never apart: all in one list, with at worst a few steps left over in the other.
+    if trouble == "disk":
+        assert left == everything and not moved
+    else:
+        assert moved == everything and len(left) == 2
 
 
 # -- the days with events --------------------------------------------------------------
@@ -1425,6 +1469,7 @@ def test_the_dots_follow_a_color_changed_by_another_program(backend, cal, kind):
     else:
         cal._ext.set_color("#e62d42")
     assert backend.busy_days(2026)[day] == ["#e62d42"]
+    assert len(cal.busy) == 1
 
 
 def test_changing_one_event_works_out_only_its_own_days(backend):
@@ -1459,4 +1504,3 @@ def test_busy_days_after_one_occurrence_is_reported_gone(backend):
     backend._forget(cal, [ECal.ComponentId.new(late.event.uid, rid)])
     after = check_busy_days(backend, cal)
     assert after != before and "#e62d42" not in after[late.start.date()]
-    assert len(cal.busy) == 1
