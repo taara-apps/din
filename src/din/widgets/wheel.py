@@ -9,6 +9,8 @@ from collections.abc import Callable
 
 from gi.repository import Adw, Gdk, GLib, Graphene, Gtk, Pango
 
+from .letgo import weakly
+
 ROW = 34  # pixels from one value to the next
 ROWS = 5  # in view
 COAST_S = 0.13  # how far a flick carries: its speed for this long
@@ -42,7 +44,7 @@ class Wheel(Gtk.Widget):
             0,
             0,
             Adw.SpringParams.new(1, 1, 420),
-            Adw.CallbackAnimationTarget.new(self._turned),
+            Adw.CallbackAnimationTarget.new(weakly(self._turned)),
         )
         self._turning.set_epsilon(0.002)
 
@@ -97,6 +99,10 @@ class Wheel(Gtk.Widget):
         if changed:
             self._tell()
             self._on_change()
+
+    def let_go(self) -> None:
+        """Done with: the callback keeps its button (see letgo.py)."""
+        self._on_change = lambda: None
 
     def _turned(self, at: float) -> None:
         self._at = at

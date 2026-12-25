@@ -205,6 +205,10 @@ class TemplatesDialog(Adw.Dialog):
         self.insert_action_group("template", actions)
         self._fill()
 
+    def let_go(self) -> None:
+        """Closed: the actions keep this dialog (see letgo.py)."""
+        self.insert_action_group("template", None)
+
     def _get(self, id_: str) -> Template:
         return next(t for t in self._templates.all if t.id == id_)
 

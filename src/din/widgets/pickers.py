@@ -13,6 +13,7 @@ from gi.repository import Gtk
 from ..i18n import N_, _
 from ..model.dates import date_format
 from .draw import fmt_time, uses_12h_clock
+from .letgo import weakly
 from .minicalendar import MiniCalendar
 from .wheel import Wheel
 
@@ -37,9 +38,13 @@ class DateButton(Gtk.MenuButton):
         self.get_popover().connect("show", lambda _p: self._show_month())
         self.set_date(d)
 
+    def let_go(self) -> None:
+        """Done with: the callback keeps its dialog (see letgo.py)."""
+        self._on_change = lambda: None
+
     def _show_month(self) -> None:
         if self._month is None:
-            self._month = MiniCalendar(self._picked, week_numbers=False)
+            self._month = MiniCalendar(weakly(self._picked), week_numbers=False)
             self.get_popover().set_child(self._month)
         self._month.select(self._date)
         self._month.focus_day()
@@ -71,6 +76,10 @@ class TimeButton(Gtk.MenuButton):
         self.set_popover(Gtk.Popover(has_arrow=False, css_classes=["time-picker"]))
         self.get_popover().connect("show", lambda _p: self._show_wheels())
         self._update_label()
+
+    def let_go(self) -> None:
+        """Done with: the callback keeps its dialog (see letgo.py)."""
+        self._on_change = lambda: None
 
     def _show_wheels(self) -> None:
         if self._wheels is None:
