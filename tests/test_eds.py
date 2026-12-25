@@ -1127,3 +1127,25 @@ def test_public_holidays(tmp_path):
     assert again.name == "Holidays in Quebec" and again.readonly
     new = again.path.read_text("utf-8")
     assert "SUMMARY:Old" not in new and "2019/0.1" not in new and again.events == cal.events
+
+
+def test_a_source_no_app_can_open_isnt_a_calendar(backend):
+    """Evolution can list a source as a calendar that says no way to open it (issue #3)."""
+    import gi
+
+    gi.require_version("EDataServer", "1.2")
+    from gi.repository import EDataServer as E
+
+    pump(backend, lambda: backend.registry is not None and backend._local_ready)
+    source = E.Source.new_with_uid("no-backend", None)
+    source.set_display_name("Inbox")
+    source.set_parent("local-stub")
+    source.get_extension(E.SOURCE_EXTENSION_CALENDAR).set_backend_name("")
+    backend.registry.commit_source_sync(source, None)
+    try:
+        pump(backend, lambda: backend.registry.ref_source("no-backend") is not None)
+        assert backend.registry.ref_source("no-backend") is not None
+        backend._sync_sources()
+        assert "no-backend" not in backend.calendars
+    finally:
+        backend.registry.ref_source("no-backend").remove_sync(None)
