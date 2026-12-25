@@ -39,7 +39,9 @@ class History:
         self.path = path or _path()
         self.undo: list[Entry] = []
         self.redo: list[Entry] = []
-        self._failed: Entry | None = None  # the last one that couldn't be restored
+        self._failed: list[Entry] = []  # those that couldn't be restored lately
+        self._taken: tuple[list[Entry], Entry, int] | None = None  # stack, entry, how many are under it
+        self._forgotten: set[tuple[str, str]] = set()  # meanwhile
         try:
             data = json.loads(self.path.read_text())
             self.undo, self.redo = _entries(data["undo"]), _entries(data["redo"])
@@ -49,35 +51,67 @@ class History:
     def record(self, label: str, snapshots: list[Snapshot], deleted: Iterable[str] = ()) -> None:
         """A new change: it can be undone, and anything undone before can't be redone."""
         self.undo.append((label, snapshots, list(deleted)))
-        del self.undo[:-LIMIT]
+        over = max(0, len(self.undo) - LIMIT)
+        del self.undo[:over]
         self.redo.clear()
+        if self._taken:
+            stack, entry, place = self._taken
+            self._taken = None if stack is self.redo else (stack, entry, max(0, place - over))
         self.save()
 
-    def put_back(self, stack: list[Entry], entry: Entry, place: int) -> None:
-        """An entry of undo or redo couldn't be restored: it stays, to try again. When it
-        fails again, the newest one that has nothing to do with it comes first, so that a
-        calendar that can't be changed doesn't hold up the others."""
+    def take(self, stack: list[Entry]) -> Entry | None:
+        """The newest entry of undo or redo, to restore it. Then: done() or put_back()."""
+        if not stack:
+            return None
+        entry = stack.pop()
+        self._taken, self._forgotten = (stack, entry, len(stack)), set()
+        return entry
+
+    def done(self, target: list[Entry], before: list[Snapshot]) -> None:
+        """The entry taken was restored. before: how things were, to go back to that."""
+        if self._taken:
+            _stack, (label, _snaps, deleted), _place = self._taken
+            before = [snap for snap in before if (snap[0], snap[1]) not in self._forgotten]
+            if before:
+                target.append((label, before, deleted))
+        self._taken = None
+
+    def put_back(self) -> None:
+        """The entry taken couldn't be restored: it stays, to try again. When it fails again,
+        the newest one that has nothing to do with it comes first, so that calendars that
+        can't be changed don't hold up the others."""
+        if self._taken is None:
+            return  # there's been a new change, or it was deleted for good
+        (stack, entry, place), self._taken = self._taken, None
         stack.insert(place, entry)
-        if entry is not self._failed:
-            self._failed = entry
+        if not any(entry is failed for failed in self._failed):
+            self._failed.append(entry)
             return
-        held_up = {calendar for calendar, *_event in entry[1]}
-        for n in range(min(place, len(stack) - 1) - 1, -1, -1):
-            calendars = {calendar for calendar, *_event in stack[n][1]}
-            if held_up.isdisjoint(calendars):
-                stack.append(stack.pop(n))
-                return
-            held_up |= calendars  # changes of the same calendar stay in order
+        for failed in (self._failed, [entry]):  # when all others have failed too, try them again
+            held_up = {calendar for _label, snaps, _ids in failed for calendar, *_event in snaps}
+            for n in range(min(place, len(stack) - 1) - 1, -1, -1):
+                calendars = {calendar for calendar, *_event in stack[n][1]}
+                if held_up.isdisjoint(calendars):
+                    stack.append(stack.pop(n))
+                    self._failed = list(failed)
+                    return
+                held_up |= calendars  # changes of the same calendar stay in order
 
     def forget(self, events: set[tuple[str, str]], deleted: set[str]) -> None:
         """Deleted for good: events (calendar, uid) can't come back by undoing either."""
+
+        def left(entry: Entry) -> Entry | None:
+            label, snaps, ids = entry
+            snaps = [snap for snap in snaps if (snap[0], snap[1]) not in events]
+            return (label, snaps, ids) if snaps and not deleted.intersection(ids) else None
+
+        self._forgotten |= events
+        if self._taken:
+            stack, entry, place = self._taken
+            under, entry = sum(left(e) is not None for e in stack[:place]), left(entry)
+            self._taken = (stack, entry, under) if entry else None
         for stack in (self.undo, self.redo):
-            kept = [
-                (label, [s for s in snaps if (s[0], s[1]) not in events], ids)
-                for label, snaps, ids in stack
-                if not deleted.intersection(ids)
-            ]
-            stack[:] = [entry for entry in kept if entry[1]]
+            stack[:] = [entry for entry in map(left, stack) if entry]
         self.save()
 
     def save(self) -> None:
