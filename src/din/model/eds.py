@@ -2137,10 +2137,13 @@ class Backend(GObject.Object):
         server it's changed in place: one that stops answering never leaves it without either.
         On this computer it's put in anew, as Evolution doesn't report every change in place."""
         there = self._stored(client, uid)
-        if [c.as_ical_string() for c in there] == [c.as_ical_string() for c in comps]:
+        on_a_server = not hasattr(client, "batch") and not _on_this_computer(client)
+        # What's stored for a server is Evolution's copy: when an answer was lost, the server
+        # may have something else, so it's sent anyway.
+        same = [c.as_ical_string() for c in there] == [c.as_ical_string() for c in comps]
+        if same and not (on_a_server and comps):
             return
-        in_place = not hasattr(client, "batch") and not _on_this_computer(client)
-        if not (in_place and _is_whole(there) and _is_whole(comps)):
+        if not (on_a_server and _is_whole(there) and _is_whole(comps)):
             if there:
                 client.remove_object_sync(uid, None, ECal.ObjModType.ALL, FLAGS, None)
             self._put(client, comps)
