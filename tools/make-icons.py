@@ -121,6 +121,7 @@ NAMES = {
     "x-office-calendar": "calendar-days",
 }
 OWN_NAMES = {
+    "din-advanced": "sliders-horizontal",
     "din-account-caldav": "plug",
     "din-account-icloud": "cloud",
     "din-account-nextcloud": "cloud-cog",

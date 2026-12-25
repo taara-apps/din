@@ -3,7 +3,7 @@ using Adw 1;
 translation-domain "din";
 
 // The pages with settings; widgets/preferences.py shows them next to a sidebar, with
-// Calendars (calendars.py) and Bottom Bar (dock.py), which are made in code.
+// the ones made in code: Accounts, Calendars, Bottom Bar (dock.py) and Data and Backups.
 Adw.PreferencesPage general {
   name: "general";
   title: _("General");
@@ -51,6 +51,15 @@ Adw.PreferencesPage general {
   }
 
   Adw.PreferencesGroup {
+    title: _("Starting Up");
+
+    Adw.ComboRow open_with {
+      title: _("_Open With");
+      use-underline: true;
+    }
+  }
+
+  Adw.PreferencesGroup {
     title: _("New Events");
 
     Adw.ComboRow new_event_calendar {
@@ -72,48 +81,10 @@ Adw.PreferencesPage general {
       title: _("All-_Day Reminder");
       use-underline: true;
     }
-  }
-
-  Adw.PreferencesGroup {
-    title: _("Quick Add from Any App");
-    description: _("In your system’s keyboard settings, add a shortcut that runs this command. It opens a small window to add an event or a task.");
-
-    Adw.ActionRow quick_add_command {
-      title: _("Command");
-      use-markup: false;
-      subtitle-selectable: true;
-
-      styles [
-        "property",
-      ]
-
-      Button copy_quick_add_command {
-        icon-name: "edit-copy-symbolic";
-        tooltip-text: _("Copy Command");
-        valign: center;
-
-        styles [
-          "flat",
-          "circular",
-        ]
-      }
-    }
-  }
-
-  Adw.PreferencesGroup {
-    title: _("Moving and Resizing");
 
     Adw.ComboRow snap_minutes {
       title: _("_Snap To");
-      use-underline: true;
-    }
-  }
-
-  Adw.PreferencesGroup {
-    title: _("Starting Up");
-
-    Adw.ComboRow open_with {
-      title: _("_Open With");
+      subtitle: _("Also when you move or resize an event");
       use-underline: true;
     }
   }
@@ -125,7 +96,7 @@ Adw.PreferencesPage views {
   icon-name: "x-office-calendar-symbolic";
 
   Adw.PreferencesGroup {
-    title: _("Calendar View");
+    title: _("Weeks");
 
     Adw.ComboRow first_weekday {
       title: _("_First Day of the Week");
@@ -143,6 +114,15 @@ Adw.PreferencesPage views {
       use-underline: true;
     }
 
+    Adw.SwitchRow week_numbers {
+      title: _("Show Week _Numbers");
+      use-underline: true;
+    }
+  }
+
+  Adw.PreferencesGroup {
+    title: _("Tasks");
+
     Adw.SwitchRow show_tasks {
       title: _("Show T_asks in the Calendar");
       subtitle: _("On the day they’re due");
@@ -154,11 +134,10 @@ Adw.PreferencesPage views {
       subtitle: _("In the day and week views. Tasks without a time stay with the all-day events.");
       use-underline: true;
     }
+  }
 
-    Adw.SwitchRow week_numbers {
-      title: _("Show Week _Numbers");
-      use-underline: true;
-    }
+  Adw.PreferencesGroup {
+    title: _("Also Show");
 
     Adw.SwitchRow show_year_view {
       title: _("Show _Year View");
@@ -251,7 +230,7 @@ Adw.PreferencesPage notifications {
   }
 
   Adw.PreferencesGroup {
-    title: _("How");
+    title: _("Snoozed and Missed");
 
     Adw.ComboRow snooze_minutes {
       title: _("Snoo_ze For");
@@ -275,18 +254,8 @@ Adw.PreferencesPage notifications {
     }
 
     Adw.SwitchRow autostart {
-      title: _("Start at _Login");
+      title: _("Start at Lo_gin");
       subtitle: _("So reminders come before you open Din");
-      use-underline: true;
-    }
-  }
-
-  Adw.PreferencesGroup {
-    title: _("GNOME");
-
-    Adw.SwitchRow share_with_gnome {
-      title: _("Show in _GNOME Calendar");
-      subtitle: _("Your calendars also show in GNOME Calendar and the top bar, and GNOME reminds you while Din is closed");
       use-underline: true;
     }
   }
@@ -339,6 +308,55 @@ Adw.PreferencesPage online_extras {
     Adw.SwitchRow check_updates {
       title: _("Check for _Updates Automatically");
       subtitle: _("Asks github.com for the newest version once a day. Sends nothing about you or your calendars.");
+      use-underline: true;
+    }
+  }
+}
+
+// What most people never need, and how Din fits in with the rest of the computer.
+Adw.PreferencesPage advanced {
+  name: "advanced";
+  title: _("Advanced");
+  icon-name: "din-advanced-symbolic";
+
+  Adw.PreferencesGroup {
+    title: _("Quick Add from Any App");
+    description: _("In your system’s keyboard settings, add a shortcut that runs this command. It opens a small window to add an event or a task.");
+
+    Adw.ActionRow quick_add_command {
+      title: _("Command");
+      use-markup: false;
+      subtitle-selectable: true;
+
+      styles [
+        "property",
+      ]
+
+      Button copy_quick_add_command {
+        icon-name: "edit-copy-symbolic";
+        tooltip-text: _("Copy Command");
+        valign: center;
+
+        styles [
+          "flat",
+          "circular",
+        ]
+      }
+    }
+  }
+
+  Adw.PreferencesGroup {
+    title: _("Desktop");
+
+    Adw.SwitchRow share_with_gnome {
+      title: _("Show in _GNOME Calendar");
+      subtitle: _("Your calendars also show in GNOME Calendar and the top bar, and GNOME reminds you while Din is closed");
+      use-underline: true;
+    }
+
+    Adw.SwitchRow system_search {
+      title: _("Show Events in _System Search");
+      subtitle: _("In the search of GNOME’s overview");
       use-underline: true;
     }
   }

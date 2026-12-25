@@ -89,17 +89,6 @@ class DataPage(Adw.PreferencesPage):
         tidying.add(deleted)
         self.add(tidying)
 
-        computer = Adw.PreferencesGroup(title=_("This Computer"))
-        search = Adw.SwitchRow(
-            title=_("Show Events in _System Search"),
-            subtitle=_("In the search of GNOME’s overview"),
-            use_underline=True,
-            active=config["system-search"],
-        )
-        search.connect("notify::active", lambda r, _p: config.__setitem__("system-search", r.get_active()))
-        computer.add(search)
-        self.add(computer)
-
     def _open_folder(self, *_args) -> None:
         folder = Gio.File.new_for_path(str(self._backend.local.calendars))
 
