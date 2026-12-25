@@ -3,7 +3,7 @@
 
 """Undo in the window: what happens to the change when it can't be undone."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -33,6 +33,7 @@ def test_an_undo_that_fails_can_be_tried_again(tmp_path, error):
         toast=told.append,
         _swapping=False,
         _swaps=[],
+        _drops=[],
         _dismiss_undo=lambda: None,
         _update_actions=lambda: None,
     )
@@ -48,7 +49,7 @@ class Undoing:
 
     def __init__(self, tmp_path, changes: list[tuple[str, str]], broken: set[str]):
         self.history, self.broken, self.waiting = History(tmp_path / "history.json"), broken, []
-        self._swapping, self._swaps = False, []
+        self._swapping, self._swaps, self._drops = False, [], []
         for label, calendar in changes:
             self.history.record(label, [(calendar, label, [])])
         self.backend = SimpleNamespace(
@@ -116,20 +117,118 @@ def test_changes_of_the_same_calendar_are_never_undone_out_of_order(tmp_path):
 # -- what was dropped, until its calendar has it ------------------------------------------
 
 
+NOON = datetime(2026, 5, 4, 12)
+HOUR = timedelta(hours=1)
+
+
+def lunch(start: datetime, calendar: str = "evolution") -> Occurrence:
+    event = Event("Lunch", start, start + HOUR, calendar=calendar, uid="lunch")
+    return Occurrence(event, event.start, event.end)
+
+
 def dropped(calendar: str) -> Drop:
-    event = Event("Lunch", datetime(2026, 5, 4, 12), datetime(2026, 5, 4, 13), calendar=calendar)
-    return Drop(None, Occurrence(event, event.start, event.end), saved=True)
+    return Drop(None, lunch(NOON, calendar), saved=True)
+
+
+class Dragging:
+    """A window with an event at 12 that's dragged about. Its calendar takes a while."""
+
+    _with_drops, _is_waiting = Window._with_drops, Window._is_waiting
+    _forget_drops = Window._forget_drops
+
+    def __init__(self):
+        self.there = lunch(NOON)  # what the calendar has
+        self.backend = SimpleNamespace(
+            reported=set(),
+            calendar=lambda uid: SimpleNamespace(uid=uid),
+            occurrences=lambda start, end, _cals: [
+                o for o in [self.there] if o.start < end and o.end > start
+            ],
+        )
+        self.refresh = self._refresh_lists = lambda *_args: None
+        self._drops: list[Drop] = []
+
+    def drag(self, *hours: int) -> None:
+        """From where it's shown to these hours, one after the other, all written at once."""
+        for hour in hours:
+            [start] = self.shown()
+            self._drops.append(Drop(lunch(start).key, lunch(NOON.replace(hour=hour)), saved=True))
+
+    def report(self, hour: int | None = None, calendar: str = "evolution") -> None:
+        if hour is not None:
+            self.there = lunch(NOON.replace(hour=hour))
+        self.backend.reported = {calendar}
+        Window._on_backend_changed(self)
+
+    def shown(self) -> list[datetime]:
+        return [o.start for o in self._with_drops([self.there], NOON - 12 * HOUR, NOON + 12 * HOUR)]
+
+    @property
+    def hours(self) -> list[int]:
+        return [start.hour for start in self.shown()]
+
+
+@pytest.mark.parametrize("way", [(13, 14), (13, 12), (13, 12, 13), (13, 14, 12, 15)])
+def test_an_event_dragged_twice_quickly_is_shown_once_where_it_was_dropped_last(way):
+    window = Dragging()
+    window.drag(*way)
+    assert window.hours == [way[-1]]
+    for hour in way:  # the calendar reports the changes one by one
+        window.report(hour)
+        assert window.hours == [way[-1]]
+    assert not window._drops
+
+
+def test_a_dropped_event_stays_when_its_calendar_reports_something_else_first():
+    window = Dragging()
+    window.drag(15)
+    window.report()
+    window.report(calendar="another")
+    assert window.hours == [15] and window._drops
+    window.report(15)
+    assert window.hours == [15] and not window._drops
+
+
+def test_a_drop_its_calendar_reports_before_the_write_ends_is_over_once_its_saved():
+    """Or undoing it at once would leave it where it was dropped."""
+    window = Dragging()
+    window.drag(15)
+    [drop] = window._drops
+    drop.saved = False
+    window.report(15)
+    assert window._drops == [drop]
+    Window._saved_drops(window, [drop])
+    assert not window._drops
+    window.report(12)
+    assert window.hours == [12]
+
+
+def test_undoing_a_drag_before_the_calendar_reports_it_puts_the_event_back(tmp_path):
+    window, undoing = Dragging(), Undoing(tmp_path, [("Move", "evolution")], set())
+    window.drag(15)
+    undoing._drops = window._drops
+    undoing.undo()
+    window._drops = undoing._drops
+    assert window.hours == [12] and not window._drops
+
+
+def test_a_dropped_event_that_was_changed_on_the_way_is_shown_as_its_calendar_has_it():
+    window = Dragging()
+    window.drag(15)
+    window.report(16)  # the server's own idea
+    assert window.hours == [16] and not window._drops
 
 
 def test_a_dropped_event_waits_for_its_own_calendar():
     file, evolution, unsaved = dropped("file"), dropped("evolution"), dropped("file")
     unsaved.saved = False
     window = SimpleNamespace(
-        backend=SimpleNamespace(reported={"file"}),
+        backend=SimpleNamespace(reported={"file"}, calendar=lambda uid: SimpleNamespace(uid=uid)),
         refresh=lambda: None,
         _refresh_lists=lambda: None,
         _drops=[file, evolution, unsaved],
     )
+    window._is_waiting = lambda drop: Window._is_waiting(window, drop)
     Window._on_backend_changed(window)
     assert window._drops == [evolution, unsaved]
 

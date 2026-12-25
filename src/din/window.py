@@ -148,6 +148,7 @@ class Drop:
     old_key: tuple | None  # the occurrence it replaces; None for a copy
     shown: Occurrence
     saved: bool = False
+    arrived: bool = False  # its calendar has it, maybe before the write is finished
 
 
 def one_off(ev: Event) -> Event:
@@ -1952,8 +1953,10 @@ class Window(Adw.ApplicationWindow):
         # Once the calendar has the change, the event itself is in occs (with another UID,
         # when "this and following" made it an event of its own).
         present = {(o.event.calendar, o.event.title, o.start, o.end) for o in shown}
-        for d in self._drops:
+        for n, d in enumerate(self._drops):
             o = d.shown
+            if any(later.old_key == o.key for later in self._drops[n + 1 :]):
+                continue  # dragged on from there before it was saved
             if (o.event.calendar, o.event.title, o.start, o.end) not in present and overlaps(
                 o.start, o.end, start, end
             ):
@@ -1965,6 +1968,7 @@ class Window(Adw.ApplicationWindow):
         doesn't (a slow or remote calendar), stop waiting after a while."""
         for drop in drops:
             drop.saved = True
+        self._forget_drops([d for d in drops if d.arrived], refresh=True)
 
         def give_up():
             self._forget_drops(drops, refresh=True)
@@ -1980,10 +1984,34 @@ class Window(Adw.ApplicationWindow):
             if refresh:
                 self.refresh()
 
+    def _is_waiting(self, drop: Drop) -> bool:
+        """Does its calendar still have the event where it was dragged from? Another
+        calendar's report, or one about another event, can come first."""
+        cal = self.backend.calendar(drop.shown.event.calendar)
+        if cal is None:
+            return False
+        if cal.uid not in self.backend.reported:
+            return True
+        if drop.old_key is None:
+            return False
+
+        def at(start: datetime) -> list[Occurrence]:
+            return self.backend.occurrences(start, start + timedelta(minutes=1), [cal])
+
+        title, start, end = drop.shown.event.title, drop.shown.start, drop.shown.end
+        if any((o.event.title, o.start, o.end) == (title, start, end) for o in at(start)):
+            return False
+        return any(o.key == drop.old_key for o in at(drop.old_key[2]))
+
     def _on_backend_changed(self, *_args) -> None:
-        # The calendars that reported show their own now; another one may take longer.
-        told = self.backend.reported
-        self._drops = [d for d in self._drops if not (d.saved and d.shown.event.calendar in told)]
+        waiting: list[Drop] = []
+        for drop in self._drops:
+            # Dragged twice quickly, the calendar may have reported only the first change.
+            follows = any(d.shown.key == drop.old_key for d in waiting)
+            drop.arrived = drop.arrived or not (follows or self._is_waiting(drop))
+            if not (drop.saved and drop.arrived):
+                waiting.append(drop)
+        self._drops = waiting
         self.refresh()
         self._refresh_lists()
 
@@ -2496,6 +2524,7 @@ class Window(Adw.ApplicationWindow):
                 self.history.put_back(source, entry, place)
             else:
                 target.append((label, before, deleted))
+                self._drops = [d for d in self._drops if not d.saved]  # what was dragged may be back
                 if deleted:
                     self.trash.toggle(deleted)
                     self._save_trash()
