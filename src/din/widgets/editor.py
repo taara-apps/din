@@ -1090,6 +1090,7 @@ class EventEditor(Adw.Dialog):
         # Keep the wall-clock time; it's now in the newly chosen zone.
         self._tzid = self._zones[self.tz_row.get_selected()]
         self._update_tz_hint()
+        self._validate()
 
     def _update_tz_hint(self) -> None:
         if self.all_day_row.get_active() or self._tzid == ical.local_tzid():
