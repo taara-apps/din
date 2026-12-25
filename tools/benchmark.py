@@ -200,6 +200,7 @@ def main() -> None:
             t = clock.perf_counter()
             cal.items.clear()
             cal.expansions.clear()
+            cal.event_days.clear()
             cal.index = None
             b._store(cal, comps)
             report.append(f"load {len(comps)} stored items (startup, sync): {ms(clock.perf_counter() - t)}")
@@ -385,6 +386,7 @@ def main() -> None:
             )
             for c in b.calendars.values():
                 c.expansions.clear()
+                c.event_days.clear()
                 c.busy.clear()
             tidy()
             report.append(

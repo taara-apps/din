@@ -14,10 +14,11 @@ import pytest
 if not os.environ.get("DIN_EDS_TEST"):
     pytest.skip("needs a private EDS session: run tests/run-eds-tests.sh", allow_module_level=True)
 
-from gi.repository import GLib
+from gi.repository import ECal, GLib
 
+from din.model import ical
 from din.model.eds import SHARED_PREFIX, Backend, LocalCalendar
-from din.model.models import Event, Freq, Scope, Task
+from din.model.models import Event, Freq, Scope, Task, days_covered
 
 RANGE = (datetime(2026, 9, 1), datetime(2026, 12, 1))
 
@@ -937,8 +938,6 @@ def test_changes_by_other_programs_show_up(backend):
 def test_times_follow_the_display_zone(backend, cal):
     """Preferences can show times in another zone than the computer's: events keep
     their own zone and show at that zone's clock time, one-off and repeating alike."""
-    from din.model import ical
-
     london_nine = datetime(2026, 11, 2, 9)
     one_off = Event("London call", london_nine, london_nine + timedelta(hours=1), tzid="Europe/London")
     weekly = Event(
@@ -972,8 +971,6 @@ def test_din_calendars_are_shared_with_gnome(tmp_path):
     that file: GNOME Calendar and the top bar see it, GNOME's alarm daemon reminds
     of it (so Din doesn't), and what GNOME Calendar adds lands in Din's file."""
     from gi.repository import ECal as EC
-
-    from din.model import ical
 
     shared = Backend(local_root=tmp_path / "din", share=True)
     pump(shared, lambda: shared._local_ready and shared._registry_settled)  # (the copying can go on)
@@ -1189,3 +1186,103 @@ def test_a_moved_event_is_never_gone_or_there_twice(backend):
     plan = backend.plan_save(occ, occ.event.clone(calendar=b.uid), Scope.ALL)
     log = seen(backend, plan, lambda: (len(occs(backend, a)), len(occs(backend, b))))
     assert log == ["saved", (0, 1)]
+
+
+# -- the days with events --------------------------------------------------------------
+
+
+def check_busy_days(backend, cal):
+    """What busy_days() kept is what it would work out from nothing, and what the views
+    show. Returns 2026's, to compare."""
+    years = (2025, 2026, 2027)
+    kept = [backend._busy_of(cal, year) for year in years]
+    cal.event_days.clear()
+    assert [backend._busy_of(cal, year) for year in years] == kept  # in the same order too
+    for year, days in zip(years, kept, strict=True):
+        want = {}
+        for o in backend.occurrences(datetime(year, 1, 1), datetime(year + 1, 1, 1), calendars=[cal]):
+            for d in days_covered(o.start, o.end):
+                if d.year == year:
+                    want.setdefault(d, []).append(o.color)
+        assert {d: sorted(colors) for d, colors in days.items()} == {d: sorted(c) for d, c in want.items()}
+    return kept[1]
+
+
+def test_busy_days_follow_every_kind_of_change(backend, cal):
+    series = standup(backend, cal)
+    night = Event("Night shift", datetime(2025, 12, 1, 22), datetime(2025, 12, 2, 6), freq=Freq.DAILY)
+    backend.create(cal.uid, night)
+    backend.create(cal.uid, Event("Dentist", datetime(2026, 9, 21, 8), datetime(2026, 9, 21, 9)))
+    pump(backend, lambda: occs(backend, cal, "Dentist") and occs(backend, cal, "Night"))
+    seen_so_far = [check_busy_days(backend, cal)]
+
+    def after(change, done):
+        change()
+        pump(backend, done)
+        seen_so_far.append(check_busy_days(backend, cal))
+        assert seen_so_far[-1] != seen_so_far[-2]
+
+    def daily():
+        return occs(backend, cal, "Standup")
+
+    one = series[1]
+    moved = one.event.clone(start=one.start + timedelta(days=1), end=one.end + timedelta(days=1))
+    snapshot = backend.snapshot(cal.uid, one.event.uid)
+    after(  # one occurrence, on another day and in its own color
+        lambda: backend.save(one, moved.clone(title="Standup late", color="#e62d42"), Scope.THIS),
+        lambda: occs(backend, cal, "Standup late"),
+    )
+    after(lambda: backend.remove(daily()[3], Scope.THIS), lambda: len(daily()) == 9)
+    after(lambda: backend.restore(snapshot), lambda: len(daily()) == 10)
+    after(lambda: backend.remove(daily()[4], Scope.FUTURE), lambda: len(daily()) == 4)
+    after(lambda: backend.remove(daily()[0], Scope.ALL), lambda: not daily())
+    after(
+        lambda: backend.save(
+            occs(backend, cal, "Night")[0],
+            backend.series(occs(backend, cal, "Night")[0]).clone(freq=Freq.WEEKLY, title="Nights"),
+            Scope.ALL,
+        ),
+        lambda: occs(backend, cal, "Nights"),
+    )
+    after(lambda: backend.set_color(cal, "#9141ac"), lambda: cal.color == "#9141ac")
+    try:
+        ical.set_display_zone("Pacific/Auckland")
+        backend.busy_days(2026)  # notices, and reads every event again
+        assert check_busy_days(backend, cal) != seen_so_far[-1]
+    finally:
+        ical.set_display_zone(None)
+        backend.busy_days(2026)
+
+
+def test_changing_one_event_works_out_only_its_own_days(backend):
+    cal = new_calendar(backend, "file", "Only one", "#3584e4")
+    for n in range(5):
+        start = datetime(2026, 9, 1 + n, 9)
+        event = Event(f"Series {n}", start, start + timedelta(hours=1), freq=Freq.WEEKLY)
+        backend.create(cal.uid, event)
+    pump(backend, lambda: len(cal.items) == 5)
+    backend.busy_days(2026)
+    [first, *_rest] = occs(backend, cal, "Series 2")
+    backend.save(first, backend.series(first).clone(title="Renamed"), Scope.ALL)
+    pump(backend, lambda: occs(backend, cal, "Renamed"))
+    assert first.event.uid not in cal.event_days and len(cal.event_days) == 4
+    backend.busy_days(2026)
+    assert len(cal.event_days) == 5
+
+
+def test_busy_days_after_one_occurrence_is_reported_gone(backend):
+    """Evolution can report only that an edited occurrence is gone, not its series."""
+    cal = new_calendar(backend, "file", "Reported", "#3584e4")
+    one = standup(backend, cal)[1]
+    backend.save(one, one.event.clone(title="Late", start=one.start, end=one.end), Scope.THIS)
+    pump(backend, lambda: occs(backend, cal, "Late"))
+    [late] = occs(backend, cal, "Late")
+    backend.save(late, late.event.clone(color="#e62d42"), Scope.THIS)
+    pump(backend, lambda: occs(backend, cal, "Late")[0].color == "#e62d42")
+    before = check_busy_days(backend, cal)
+    rid = next(
+        ical.rid_string(c.get_recurrenceid()) for c, ev in cal.items[late.event.uid].values() if ev.color
+    )
+    backend._forget(cal, [ECal.ComponentId.new(late.event.uid, rid)])
+    after = check_busy_days(backend, cal)
+    assert after != before and "#e62d42" not in after[late.start.date()]
