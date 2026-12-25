@@ -248,7 +248,7 @@ class UpdatesDialog(Adw.Dialog):
             command = desktop.flatpak_install_command(update.file)
             steps = [
                 _("Download {file} from the release page").format(file=update.file),
-                _("Open it with your software app, or use the command below in your Downloads folder"),
+                _("Run the command below in your Downloads folder"),
                 _("Quit Din and open it again"),
             ]
             body.append(_column(*(_line(self._number(i), text) for i, text in enumerate(steps, 1))))
