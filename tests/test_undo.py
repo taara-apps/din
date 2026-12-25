@@ -153,6 +153,17 @@ def test_what_happens_while_an_undo_is_being_written(tmp_path):
     assert not history.redo
 
 
+def test_a_redo_can_be_undone_when_something_else_changed_meanwhile(tmp_path):
+    history = History(tmp_path / "undo.json")
+    history.record("A", [("work", "a", ["old"])])
+    history.take(history.undo)
+    history.done(history.redo, [("work", "a", ["new"])])
+    history.take(history.redo)
+    history.record("B", [("work", "b", ["old"])])
+    history.done(history.undo, [("work", "a", ["old"])])
+    assert [label for label, *_rest in history.undo] == ["B", "A"] and not history.redo
+
+
 def test_changes_of_the_same_calendar_are_never_undone_out_of_order(tmp_path):
     window = Undoing(tmp_path, [("old", "good"), ("new", "bad")], {"bad"})
     window.history.undo.insert(1, ("moved", [("good", "x", []), ("bad", "x", [])], []))
