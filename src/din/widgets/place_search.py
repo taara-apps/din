@@ -18,12 +18,6 @@ TYPING_PAUSE_MS = 350  # search once typing stops for this long
 MIN_CHARS = 3
 
 
-class _Suggestions(Gtk.Popover):
-    def let_go(self) -> None:
-        """Its entry is done with (see letgo.py)."""
-        self.unparent()
-
-
 class PlaceSearch:
     """Shows places matching an entry row's text; picking one calls on_pick."""
 
@@ -61,10 +55,11 @@ class PlaceSearch:
             )
         )
         box.append(credit)
-        self.popover = _Suggestions(
+        self.popover = Gtk.Popover(
             child=box, has_arrow=False, autohide=False, position=Gtk.PositionType.BOTTOM
         )
         self.popover.set_parent(entry)
+        self.popover.let_go = self._let_go
         entry.connect("destroy", lambda *_args: self.popover.unparent())
         entry.connect("unmap", lambda *_args: self.popover.popdown())
         entry.connect("changed", lambda *_args: self._on_changed())
@@ -88,6 +83,15 @@ class PlaceSearch:
     def close(self) -> None:
         self.popover.popdown()
 
+    def _let_go(self) -> None:
+        """The entry's dialog has closed (see letgo.py): search for nothing more."""
+        if self._timer:
+            GLib.source_remove(self._timer)
+            self._timer = 0
+        if self._cancellable:
+            self._cancellable.cancel()
+        self.popover.unparent()
+
     def _on_changed(self) -> None:
         if self._quiet:
             return
@@ -109,6 +113,8 @@ class PlaceSearch:
         return GLib.SOURCE_REMOVE
 
     def _show(self, results: list[Place] | None) -> None:
+        if self.popover.get_parent() is None:
+            return  # closed meanwhile
         results = results or []  # None: the search failed
         self.list.remove_all()
         for place in results:

@@ -12,6 +12,7 @@ from weakref import ref
 import pytest
 
 import din.application  # noqa: F401  (loads the UI files)
+from din import places
 from din.model.models import Event, Occurrence, Task
 
 from gi.repository import Adw, GLib, Gtk  # isort: skip
@@ -26,6 +27,7 @@ from din.widgets.dock import ITEMS, DockPage
 from din.widgets.editor import CalendarChoice, EventEditor
 from din.widgets.letgo import let_go, watch_dialogs, weakly
 from din.widgets.pickers import DateButton, TimeButton
+from din.widgets.place_search import PlaceSearch
 from din.widgets.shortcuts import ShortcutsDialog
 from din.widgets.tasks import TaskDialog
 from din.widgets.templates import TemplatesDialog
@@ -140,6 +142,39 @@ def test_a_window_lets_go_of_a_dialog_only_once_it_is_closed():
     del dialog
     assert not kept([it])
     window.destroy()
+
+
+def test_pickers_still_answer():
+    """Their callbacks are weak, so they'd fail without a word."""
+    told = []
+    day = DateButton(date(2026, 5, 4), lambda: told.append("date"))
+    day._show_month()
+    clock = TimeButton(time(12, 30), lambda: told.append("time"))
+    clock._show_wheels()
+    gc.collect()
+    day._month._on_pick(date(2026, 5, 20))
+    assert day.get_date() == date(2026, 5, 20)
+    minutes = clock._wheels[1]
+    minutes._go(minutes._target + 1)  # at once: it isn't on screen
+    assert clock.get_time() != time(12, 30) and minutes._at == minutes._target
+    assert told[0] == "date" and "time" in told
+
+
+def test_a_closed_dialog_searches_for_no_more_places(monkeypatch):
+    searches = []
+    monkeypatch.setattr(places, "search", lambda text, _near, show, _stop: searches.append((text, show)))
+    dialog = Adw.Dialog()
+    entry = Adw.EntryRow()
+    dialog.set_child(entry)
+    search = PlaceSearch(entry, on_pick=lambda _p: None)
+    search._search("Byward")
+    entry.set_text("Byward Market")  # searched for in a moment
+    waiting = search._timer
+    let_go(dialog)
+    assert waiting and GLib.MainContext.default().find_source_by_id(waiting) is None
+    text, show = searches.pop()
+    show([places.Place("Byward Market", "Ottawa", 45.4, -75.7)])  # too late
+    assert text == "Byward" and search.list.get_first_child() is None and not searches
 
 
 def test_agenda_rows_are_freed():
