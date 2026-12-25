@@ -215,7 +215,7 @@ Din makes a backup of your calendars and task lists every day (**Preferences →
 Preferences (`Ctrl+,`) apply right away. The window has a search of its own.
 - **Appearance:** the system's style, light or dark, and a compact mode.
 - **New events:** the calendar they go in, their length, and reminders for timed and all-day events; and what dragging snaps to.
-- **Calendar view:** first day of the week, whether the week view shows 7, 4 or 3 days, hiding weekends, tasks in the calendar, week numbers, the Year view, and a **second calendar**: Hijri, Hebrew or Chinese dates beside the usual ones, worked out on your computer.
+- **Calendar view:** first day of the week, whether the week view shows 7, 4 or 3 days, hiding weekends, tasks in the calendar (all day, or at the time they’re due), week numbers, the Year view, and a **second calendar**: Hijri, Hebrew or Chinese dates beside the usual ones, worked out on your computer.
 - **Time:** 12 or 24-hour times (the system's setting unless you choose), the time zone Din shows times in, and a second time zone next to the hours.
 - **Accounts:** adding and removing them, how often they sync (every 15 minutes unless you choose), and whether to sync on mobile data.
 - **Work Offline** turns off weather, places and looking for updates, and pauses syncing Din’s accounts.

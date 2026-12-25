@@ -645,6 +645,8 @@ def spoken_event(occ, calendar: str = "", day_format: str = "%A") -> str:
     else:
         when = _("{day} {start} to {end}").format(day=day, start=fmt_time(occ.start), end=fmt_time(occ.end))
     if isinstance(occ, TaskMark):
+        if not occ.is_banner:
+            day = _("{day} {time}").format(day=day, time=fmt_time(occ.start))
         return _("{title}, task, due {day}").format(title=occ.event.title, day=day)
     parts = [occ.event.title, when]
     if calendar:

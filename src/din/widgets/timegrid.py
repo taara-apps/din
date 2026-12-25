@@ -22,6 +22,7 @@ from .canvas import TOUCH_REACH, Canvas, keep_scroll_on_focus
 from .draw import (
     GHOST,
     RADIUS,
+    TASK_BOX,
     chip_text_x,
     dashed_rect,
     event_bar,
@@ -910,7 +911,7 @@ class _Grid(Canvas):
             ]
             accessible.append(
                 (
-                    spoken_day(d, len(segs)),
+                    spoken_day(d, sum(not isinstance(o, TaskMark) for o, _s, _e in segs)),
                     (m.gutter + c * cw, 0, cw, h),
                     [self.host.spoken_event(o) for o, _s, _e in segs],
                 )
@@ -926,6 +927,9 @@ class _Grid(Canvas):
                 y0 = self._y(s, day_start, m)
                 y1 = max(self._y(e, day_start, m), y0 + min_h)
                 box = (x, y0 + 1, bw, y1 - y0 - 2)
+                if isinstance(occ, TaskMark):
+                    self._draw_task(cr, box, occ, bold, m)
+                    continue
                 target_box = box
                 box, opacity = self.motion.place(occ, box)
                 look = self.host.look(occ)
@@ -972,7 +976,10 @@ class _Grid(Canvas):
                 self._draw_block(cr, *box, occ, caption, bold, m.caption_h, selected=True)
         for occ, box, opacity in self.motion.leaving():
             with faded(cr, True, opacity):
-                self._draw_block(cr, *box, occ, caption, bold, m.caption_h)
+                if isinstance(occ, TaskMark):
+                    task_bar(cr, self, *box, occ.event.title, bold)
+                else:
+                    self._draw_block(cr, *box, occ, caption, bold, m.caption_h)
         if self._create and landing.start.date() in dates:
             c = dates.index(landing.start.date())
             day_start = datetime.combine(dates[c], time())
@@ -999,7 +1006,12 @@ class _Grid(Canvas):
     def _draw_guides(self, cr, pal, w, landing: Occurrence, moving: set, m: Metrics) -> None:
         """A line across the days where it would begin and end: solid where another event
         begins or ends at the same time."""
-        others = {edge.time() for o in self.view.timed if o.key not in moving for edge in (o.start, o.end)}
+        others = {
+            edge.time()
+            for o in self.view.timed
+            if o.key not in moving and not isinstance(o, TaskMark)
+            for edge in (o.start, o.end)
+        }
         for edge in (landing.start, landing.end):
             y = (edge.hour * 60 + edge.minute) / 60 * m.hour_h
             if edge == landing.end and not y:
@@ -1063,6 +1075,18 @@ class _Grid(Canvas):
                 else _("Travel · {n} h").format(n=f"{minutes / 60:g}")
             )
             text(cr, self, label, chip_text_x(x), y0, w - 21, y1 - y0, pal.dim, font=font)
+
+    def _draw_task(self, cr, box, occ: TaskMark, font, m: Metrics) -> None:
+        """A task at the time it's due: as tall as an all-day one, however tall the hours are."""
+        x, y, w, h = box
+        box = (x, y, w, min(h, m.lane_h - LANE_GAP))
+        self._hits.add(*box, "occ", (occ, False, False))  # it has no edges to drag
+        box, opacity = self.motion.place(occ, box)
+        label = _("{title}, {time}").format(title=occ.event.title, time=fmt_time(occ.start))
+        if text_width(self, label, font) > w - TASK_BOX - 17:  # the title alone, rather than half a time
+            label = occ.event.title
+        with faded(cr, opacity < 1, opacity):
+            task_bar(cr, self, *box, label, font)
 
     def _draw_block(
         self, cr, x, y, w, h, occ: Occurrence, font, bold, lh, selected=False, look="", alone=False
@@ -1149,13 +1173,15 @@ class _Grid(Canvas):
             return
         _kind, payload, box = self._hits.find(x, y, reverse=True)
         if payload:
-            self.host.show_event(payload[0], self, box)
+            self.open_occurrence(payload[0], x, box)
 
     def on_double(self, x, y):
         self._create = self._move = None
         if x < self.view.metrics().gutter:
             return
         occ, _edge = self._hit(x, y)
+        if isinstance(occ, TaskMark):
+            return  # its first click opened it already
         if occ:
             self.host.edit_occurrence(occ)
         else:
@@ -1194,6 +1220,8 @@ class _Grid(Canvas):
         if x < self.view.metrics().gutter:
             return
         occ, edge = self._hit(x, y)
+        if isinstance(occ, TaskMark):
+            return  # dragged as a task (see Canvas)
         slot = self._slot_at(x, y)
         if occ:
             mode = f"resize-{edge}" if edge and not occ.event.readonly else "move"
