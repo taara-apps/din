@@ -198,6 +198,7 @@ class LocalCalendar(Calendar):
     source: E.Source | None = None
     path: Path | None = None
     details: dict = field(default_factory=dict)  # name, color, visible
+    setting: int = 0  # changes of its name or color that aren't in the file yet
 
     @property
     def uid(self) -> str:
@@ -741,6 +742,8 @@ class Backend(GObject.Object):
     @staticmethod
     def _read_details(cal: LocalCalendar) -> bool:
         """Its name and color, if another program changed them in the file."""
+        if cal.setting:
+            return False  # the file is about to have Din's own: _set_details reads it then
         now = {"name": cal.client.file.name, "color": cal.client.file.color}
         if all(cal.details[key] == value for key, value in now.items()):
             return False
@@ -1134,22 +1137,33 @@ class Backend(GObject.Object):
 
     def set_color(self, cal: Calendar, color: str) -> None:
         if isinstance(cal, LocalCalendar):
-            cal.details["color"] = color
-            client = cal.client
-            self.run(lambda: client.set_details(color=color), self._report("change a calendar's color"))
-            self._share_one(cal)
+            self._set_details(cal, "change a calendar's color", color=color)
         else:
             cal._ext.set_color(color)
             cal.source.write(None, None, None)
         self.emit("calendars-changed")
         self._queue_changed()
 
+    def _set_details(self, cal: LocalCalendar, what: str, **details: str) -> None:
+        """Change its name or color: at once here, then in its file."""
+        cal.details.update(details)
+        cal.setting += 1
+        client, report = cal.client, self._report(what)
+
+        def written(result, error: GLib.Error | None) -> None:
+            cal.setting -= 1
+            report(result, error)
+            if self._read_details(cal):  # another program changed the file too, or it can't be written
+                self._share_one(cal)
+                self.emit("calendars-changed")
+                self._queue_changed()
+
+        self.run(lambda: client.set_details(**details), written)
+        self._share_one(cal)
+
     def rename_calendar(self, cal: Calendar, name: str) -> None:
         if isinstance(cal, LocalCalendar):
-            cal.details["name"] = name
-            client = cal.client
-            self.run(lambda: client.set_details(name=name), self._report("rename a calendar"))
-            self._share_one(cal)
+            self._set_details(cal, "rename a calendar", name=name)
         else:
             cal.source.set_display_name(name)
             cal.source.write(None, None, None)
@@ -1694,14 +1708,15 @@ class Backend(GObject.Object):
         for n, (client, uid, _put_back) in enumerate(leaving):
             try:
                 client.remove_object_sync(uid, None, ECal.ObjModType.ALL, FLAGS, None)
-            except GLib.Error:
+            except GLib.Error as e:
                 if not self._stored(client, uid):
                     continue  # it's gone all the same
                 # A task stays with its steps: once one has left, they're all in the new place.
                 if n == 0 and _on_this_computer(client):
                     for _client, _uid, put_back in leaving:
                         put_back()
-                raise
+                    raise
+                raise InBothError(e.message, e.domain, e.code) from e
 
     def plan_create(self, calendar_uid: str, ev: Event) -> Callable[[], str]:
         client = self.calendars[calendar_uid].client
@@ -1820,13 +1835,7 @@ class Backend(GObject.Object):
         def op() -> None:
             with batch:
                 self._add_zones(new.client, tzids)
-
-                def store() -> None:
-                    new.client.create_object_sync(comp, FLAGS, None)
-                    for extra in extras:
-                        new.client.modify_object_sync(extra, ECal.ObjModType.THIS, FLAGS, None)
-
-                put_back = self._replace(new.client, [uid], store)  # there may be a copy of it
+                put_back = self._replace(new.client, {uid: [comp, *extras]})  # there may be a copy
                 self._take_out(old.client, uid, partial(put_back, uid))
 
         return op
@@ -2034,12 +2043,8 @@ class Backend(GObject.Object):
             with batch:
                 kept = {comp.get_uid() for comp in comps}
                 if target is not old:
-
-                    def store() -> None:
-                        for comp in comps:
-                            target.client.create_object_sync(comp, FLAGS, None)
-
-                    put_back = self._replace(target.client, sorted(kept | there), store)
+                    new = {comp.get_uid(): [comp] for comp in comps} | {uid: [] for uid in there - kept}
+                    put_back = self._replace(target.client, new)
                     for uid in there:
                         self._take_out(old.client, uid, partial(put_back, uid))
                     return
@@ -2092,7 +2097,7 @@ class Backend(GObject.Object):
         calendar_uid, uid, texts = snap
         cal = self.calendar(calendar_uid)
         if cal is None or cal.client is None:
-            return lambda: None
+            return lambda *_args: None  # its calendar is gone
         client = cal.client
 
         def op(put_back: Callable[[], None] = lambda: None) -> None:
@@ -2101,26 +2106,25 @@ class Backend(GObject.Object):
                     self._take_out(client, uid, put_back)
                 return
             comps = [I.Component.new_from_string(text) for text in texts]
-            self._replace(client, [uid], lambda: self._put(client, comps))
+            self._replace(client, {uid: comps})
 
         return op
 
-    def _replace(self, client, uids: list[str], store: Callable[[], None]) -> Callable[[str], None]:
-        """On the worker: store() puts events in a calendar, in place of what it has of them.
-        If that fails, it has what it had. Returns what puts one of them back later."""
-        there = {uid: [comp.clone() for comp in self._stored(client, uid)] for uid in uids}
+    def _replace(self, client, new: dict[str, list[I.Component]]) -> Callable[[str], None]:
+        """On the worker: a calendar has these parts of each event (none: not the event) in
+        place of what it had. If that fails, it has what it had. Returns what puts one of
+        them back later."""
+        there = {uid: [comp.clone() for comp in self._stored(client, uid)] for uid in new}
 
         def put_back(uid: str) -> None:
-            self._remove_stored(client, uid)
-            if there[uid]:
-                self._put(client, there[uid])
+            self._write(client, uid, there[uid])
 
         try:
-            for uid in uids:
-                self._remove_stored(client, uid)
-            store()
+            # New ones first: a full server then refuses before anything there has changed.
+            for uid, comps in sorted(new.items(), key=lambda item: (bool(there[item[0]]), not item[1])):
+                self._write(client, uid, comps)
         except GLib.Error:
-            for uid in [] if hasattr(client, "batch") else uids:  # a file: all or nothing anyway
+            for uid in [] if hasattr(client, "batch") else new:  # a file: all or nothing anyway
                 try:
                     put_back(uid)
                 except GLib.Error as e:
@@ -2128,9 +2132,29 @@ class Backend(GObject.Object):
             raise
         return put_back
 
-    def _remove_stored(self, client, uid: str) -> None:
-        if self._stored(client, uid):
-            client.remove_object_sync(uid, None, ECal.ObjModType.ALL, FLAGS, None)
+    def _write(self, client, uid: str, comps: list[I.Component]) -> None:
+        """On the worker: one event as in comps, the series (or a single event) first. On a
+        server it's changed in place: one that stops answering never leaves it without either.
+        On this computer it's put in anew, as Evolution doesn't report every change in place."""
+        there = self._stored(client, uid)
+        if [c.as_ical_string() for c in there] == [c.as_ical_string() for c in comps]:
+            return
+        in_place = not hasattr(client, "batch") and not _on_this_computer(client)
+        if not (in_place and _is_whole(there) and _is_whole(comps)):
+            if there:
+                client.remove_object_sync(uid, None, ECal.ObjModType.ALL, FLAGS, None)
+            self._put(client, comps)
+            return
+        series, *changed = comps
+        client.modify_object_sync(series, ECal.ObjModType.ALL, FLAGS, None)
+        for comp in changed:
+            client.modify_object_sync(comp, ECal.ObjModType.THIS, FLAGS, None)
+        kept = {ical.rid_string(comp.get_recurrenceid()) for comp in changed}
+        extra = [rid for comp in there[1:] if (rid := ical.rid_string(comp.get_recurrenceid())) not in kept]
+        for rid in extra:
+            client.remove_object_sync(uid, rid, ECal.ObjModType.ONLY_THIS, FLAGS, None)
+        if extra:  # which also took those days out of the series
+            client.modify_object_sync(series, ECal.ObjModType.ALL, FLAGS, None)
 
     @staticmethod
     def _stored(client, uid: str) -> list[I.Component]:
@@ -2315,6 +2339,15 @@ def _first_after_move(ev: Event, began: datetime, old: datetime, new: datetime) 
 def _own_time(start: datetime, ev: Event) -> datetime:
     """A (local) start in ev's own time zone, which its repeat rule goes by."""
     return start if ev.all_day else ical.to_zone(start, ev.tzid or ical.local_tzid())
+
+
+class InBothError(GLib.Error):
+    """An event is stored in its new calendar, and maybe still in the one it left."""
+
+
+def _is_whole(comps: list[I.Component]) -> bool:
+    """A single event, or a series with any changed occurrences after it."""
+    return bool(comps) and comps[0].get_recurrenceid().is_null_time()
 
 
 def _on_this_computer(client) -> bool:
