@@ -14,11 +14,11 @@ import pytest
 if not os.environ.get("DIN_EDS_TEST"):
     pytest.skip("needs a private EDS session: run tests/run-eds-tests.sh", allow_module_level=True)
 
-from gi.repository import ECal, GLib
-
 from din.model import ical
 from din.model.eds import SHARED_PREFIX, Backend, LocalCalendar
 from din.model.models import Event, Freq, Scope, Task, days_covered
+
+from gi.repository import ECal, GLib  # isort: skip  (din.model.eds asks for the right versions)
 
 RANGE = (datetime(2026, 9, 1), datetime(2026, 12, 1))
 
