@@ -93,8 +93,8 @@ class Calendar:
     tasks: list[Task] | None = None  # a task list's, with their steps: the same
     zones: dict = field(default_factory=dict)
     email: str = ""  # your address in this calendar's account (for invitations), if it has one
-    # The Year view's busy days, by year and the calendar's color (another program can change
-    # it): {date: [colors]}. Kept until the calendar changes.
+    # The Year view's busy days, by year: (the calendar's color, {date: [colors]}). Kept until
+    # the calendar changes, or its color (another program can change that).
     busy: dict = field(default_factory=dict)
     # What one repeating event adds to them: uid -> {year -> [(color, dates)]} (_days_of)
     event_days: dict = field(default_factory=dict)
@@ -730,11 +730,22 @@ class Backend(GObject.Object):
             cal.unread.clear()
             cal.expansions.clear()
             cal.event_days.clear()
+            if self._read_details(cal):
+                self.emit("calendars-changed")
         if removed:
             self._forget(cal, [ECal.ComponentId.new(uid, rid) for uid, rid in removed])
         self._merge(cal, added)
         self._file_changed = True
         return GLib.SOURCE_REMOVE
+
+    @staticmethod
+    def _read_details(cal: LocalCalendar) -> bool:
+        """Its name and color, if another program changed them in the file."""
+        now = {"name": cal.client.file.name, "color": cal.client.file.color}
+        if all(cal.details[key] == value for key, value in now.items()):
+            return False
+        cal.details.update(now)
+        return True
 
     # -- sharing Din's own calendars with GNOME -------------------------------------------
     #
@@ -1330,10 +1341,10 @@ class Backend(GObject.Object):
         for cal in self.calendars.values():
             if not cal.visible:
                 continue
-            key = (year, cal.color)
-            days = cal.busy.get(key)
-            if days is None:
-                days = cal.busy[key] = self._busy_of(cal, year)
+            color, days = cal.busy.get(year, (None, None))
+            if color != cal.color:
+                days = self._busy_of(cal, year)
+                cal.busy[year] = (cal.color, days)
             for d, colors in days.items():
                 out[d].extend(colors)
         return out
