@@ -5,6 +5,7 @@
 calendars, through the same code. Run via tests/run-eds-tests.sh."""
 
 import os
+import re
 from dataclasses import replace
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -1186,6 +1187,138 @@ def test_a_moved_event_is_never_gone_or_there_twice(backend):
     plan = backend.plan_save(occ, occ.event.clone(calendar=b.uid), Scope.ALL)
     log = seen(backend, plan, lambda: (len(occs(backend, a)), len(occs(backend, b))))
     assert log == ["saved", (0, 1)]
+
+
+# -- moving between Evolution's calendars and Din's own files ---------------------------------
+
+
+class Refusing:
+    """An Evolution calendar that takes nothing out any more after the first few, like a
+    server that stopped answering. did: it was taken out all the same."""
+
+    def __init__(self, client, after=0, did=False):
+        self._client, self._after, self._did = client, after, did
+
+    def __getattr__(self, name):
+        return getattr(self._client, name)
+
+    def remove_object_sync(self, *args):
+        self._after -= 1
+        if self._after >= 0 or self._did:
+            self._client.remove_object_sync(*args)
+        if self._after < 0:
+            raise GLib.Error("The server doesn't answer")
+
+
+def cant_save(monkeypatch, cal):
+    """Its file can't be written, as on a full disk."""
+    from din.model import localstore
+
+    write = localstore.atomic_write
+
+    def full(path, *args, **kwargs):
+        if path == cal.path:
+            raise OSError(28, "No space left on device")
+        return write(path, *args, **kwargs)
+
+    monkeypatch.setattr(localstore, "atomic_write", full)
+
+
+def stored(backend, *cals):
+    """The UIDs each calendar really has now: Evolution's own answer, and the file."""
+    out = []
+    for cal in cals:
+        if isinstance(cal, LocalCalendar):
+            comps = ical.parse_calendar(cal.path.read_text())[0] if cal.kind == "events" else []
+            text = cal.path.read_text()
+            uids = {c.get_uid() for c in comps} or set(re.findall(r"^UID:(.+?)\r?$", text, re.M))
+        else:
+            uids = {c.get_uid() for c in cal.client.get_object_list_sync("#t", None)[1]}
+        out.append(uids)
+    return out
+
+
+def dentist(backend, cal):
+    start = datetime(2026, 9, 21, 9)
+    backend.create(cal.uid, Event("Dentist", start, start + timedelta(hours=1)))
+    pump(backend, lambda: occs(backend, cal))
+    return occs(backend, cal)[0]
+
+
+def moving(backend, a, b):
+    """An event in a, the operation that moves it to b, and what undoing that needs."""
+    occ = dentist(backend, a)
+    undo = [backend.snapshot(a.uid, occ.event.uid), (b.uid, occ.event.uid, [])]
+    return occ.event.uid, backend.plan_save(occ, occ.event.clone(calendar=b.uid), Scope.ALL), undo
+
+
+def test_an_event_that_cant_be_saved_in_its_new_calendar_stays_in_the_old(backend, kind, monkeypatch):
+    a, b = new_calendar(backend, kind, "From", "#3584e4"), new_calendar(backend, "file", "To", "#3584e4")
+    uid, move, _undo = moving(backend, a, b)
+    cant_save(monkeypatch, b)
+    with pytest.raises(OSError):
+        move()
+    assert stored(backend, a, b) == [{uid}, set()]
+
+
+def test_an_event_its_calendar_doesnt_let_go_stays_there_only(backend):
+    a, b = new_calendar(backend, "eds", "From", "#3584e4"), new_calendar(backend, "file", "To", "#3584e4")
+    uid, move, _undo = moving(backend, a, b)
+    a.client = Refusing(a.client)
+    with pytest.raises(GLib.Error):
+        move()
+    assert stored(backend, a, b) == [{uid}, set()]
+
+
+def test_an_event_let_go_with_an_error_is_kept_in_its_new_calendar(backend):
+    """A server can stop answering right after doing it."""
+    a, b = new_calendar(backend, "eds", "From", "#3584e4"), new_calendar(backend, "file", "To", "#3584e4")
+    uid, move, _undo = moving(backend, a, b)
+    a.client = Refusing(a.client, did=True)
+    move()
+    assert stored(backend, a, b) == [set(), {uid}]
+
+
+def test_undoing_a_move_that_cant_be_saved_loses_nothing(backend, monkeypatch):
+    a, b = new_calendar(backend, "file", "From", "#3584e4"), new_calendar(backend, "eds", "To", "#3584e4")
+    uid, move, undo = moving(backend, a, b)
+    move()
+    pump(backend, lambda: occs(backend, b) and not occs(backend, a))
+    with monkeypatch.context() as patch:
+        cant_save(patch, a)
+        with pytest.raises(OSError):
+            backend.plan_restore_all(undo)()
+    assert stored(backend, a, b) == [set(), {uid}]
+    b.client, client = Refusing(b.client), b.client
+    with pytest.raises(GLib.Error):
+        backend.plan_restore_all(undo)()
+    assert stored(backend, a, b) == [set(), {uid}]
+    b.client = client
+    redo = backend.plan_restore_all(undo)()
+    assert stored(backend, a, b) == [{uid}, set()]
+    backend.plan_restore_all(redo)()
+    assert stored(backend, a, b) == [set(), {uid}]
+
+
+@pytest.mark.parametrize("trouble", ["disk", "server"])
+def test_a_task_that_cant_be_moved_keeps_all_its_steps(backend, monkeypatch, trouble):
+    a = backend.connect_calendar_sync(backend.add_eds_calendar("From", "#3a944a", kind="tasks"))
+    b = backend.connect_calendar_sync(backend.add_local_calendar("To", "#3a944a", kind="tasks"))
+    uid = backend.plan_create_task(a.uid, Task("Trip", steps=[Task("Passport"), Task("Fares")]))()
+    find = lambda: next((t for t in backend.tasks() if t.uid == uid), None)  # noqa: E731
+    pump(backend, lambda: find() and len(find().steps) == 2)
+    [everything, _none] = stored(backend, a, b)
+    assert len(everything) == 3
+    move = backend.plan_save_task(replace(find(), new_list=b.uid))
+    if trouble == "disk":
+        cant_save(monkeypatch, b)
+    else:
+        a.client = Refusing(a.client, after=1)  # the first of them is gone already
+    with pytest.raises((OSError, GLib.Error)):
+        move()
+    left, moved = stored(backend, a, b)
+    assert left | moved == everything and not left & moved
+    assert len(left) == (3 if trouble == "disk" else 2)
 
 
 # -- the days with events --------------------------------------------------------------

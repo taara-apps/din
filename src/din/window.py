@@ -2479,6 +2479,7 @@ class Window(Adw.ApplicationWindow):
             if error is not None:
                 print(f"Din: undo failed: {error.message}", file=sys.stderr)
                 self.toast(_("Couldn’t undo the change"))
+                source.append((label, snapshots, deleted))  # to try again
             else:
                 target.append((label, before, deleted))
                 if deleted:
