@@ -143,6 +143,18 @@ def test_only_searches_looked_at_or_picked_from_are_remembered(monkeypatch):
     assert search.config["recent-searches"] == ["lunch", "birthday"]
 
 
+def test_a_calendar_that_changes_doesnt_start_the_reading_time_again(monkeypatch):
+    clock = [0]
+    monkeypatch.setattr(GLib, "get_monotonic_time", lambda: clock[0])
+    search = Searching(1)
+    search.search("lunch")
+    clock[0] = 900_000
+    search.page.refresh()
+    clock[0] = 1_100_000
+    search.search("")
+    assert search.config["recent-searches"] == ["lunch"]
+
+
 def test_searches_that_found_something_are_remembered_and_can_be_picked_again(slow_reader):
     search = Searching(1)
     search.search("dinner")

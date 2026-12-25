@@ -114,7 +114,7 @@ Views: **Day**, **Week** (or 3–4 days), **Month** and **Agenda**, switched wit
 | Delete | `Delete`; the toast offers Undo, and it stays in [Recently Deleted](#recently-deleted) for 30 days |
 | Undo / redo | `Ctrl+Z` / `Ctrl+Shift+Z` (last 50 changes, kept after restarting) |
 | Search | `Ctrl+F`, or just start typing |
-| Go to a date | `Ctrl+G`; `T` or `Ctrl+T` for today, `Page Up` / `Page Down` (or `Alt+←` / `Alt+→`) for previous / next |
+| Go to a date | `Ctrl+G`; `T` or `Ctrl+T` for today, `Page Up` / `Page Down` (or `Alt+←` / `Alt+→`) for previous / next, or swipe sideways with two fingers on a touchpad |
 | Zoom the hours | Pinch, `Ctrl`+scroll, or `Ctrl++` / `Ctrl+−` / `Ctrl+0` in the day and week views; zooming out stops when the whole day fits the window |
 | Print | `Ctrl+P` (main menu), see [Printing](#printing) |
 | Keyboard only | Arrow keys move between days (and times in Day/Week view), `Space` selects the next event on that day, `Enter` opens it or creates one |
@@ -122,7 +122,7 @@ Views: **Day**, **Week** (or 3–4 days), **Month** and **Agenda**, switched wit
 | Refresh online calendars | `Ctrl+R` |
 | All shortcuts | `Ctrl+?` |
 
-On a **touchscreen**, tap an event to pick it up: drag it to move it, or its round handles to resize it, and tap it again to open it. Hold another event to add it. A finger anywhere else scrolls.
+On a **touchscreen**, tap an event to pick it up: drag it to move it, or its round handles to resize it, and tap it again to open it. Hold another event to add it. A finger anywhere else scrolls up and down, or swipes sideways to the next or previous period. In the Agenda, tap an event to open it and hold it for its menu.
 
 Right-click (or hold an empty place, or press the Menu key) for a context menu, with **Move to Calendar**. Changing, moving or deleting an occurrence of a repeating event asks whether it's for this event, this and the following ones, or all of them. When several events are selected, deleting or cutting affects only the selected occurrences.
 
@@ -342,6 +342,7 @@ src/din/
     welcome.py      the first start, and Bring Calendars Over
     countdowns.py, templates.py
     motion.py       how pages slide and events glide
+    swipe.py        swiping sideways to the next or previous page
     draw.py         drawing helpers; fonts and colors read from libadwaita style classes
     style.py        generated CSS classes for user-chosen calendar/event colors
   printing.py     printouts: calendar and agenda layouts, pages, PDF and image output

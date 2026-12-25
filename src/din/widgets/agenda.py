@@ -290,15 +290,18 @@ class AgendaView(Gtk.ScrolledWindow):
         focus = Gtk.EventControllerFocus()
         focus.connect("enter", lambda *_args: self.host.select(occ, d))
         row.add_controller(focus)
+
+        def menu(gesture: Gtk.Gesture, x: float, y: float) -> None:
+            gesture.set_state(Gtk.EventSequenceState.CLAIMED)  # letting go doesn't open the event
+            self.host.select(occ, d)
+            self.host.show_context_menu(gesture.get_widget(), x, y)
+
         click = Gtk.GestureClick(button=Gdk.BUTTON_SECONDARY)
-        click.connect(
-            "pressed",
-            lambda g, _n, x, y: (
-                self.host.select(occ, d),
-                self.host.show_context_menu(g.get_widget(), x, y),
-            ),
-        )
+        click.connect("pressed", lambda g, _n, x, y: menu(g, x, y))
         row.add_controller(click)
+        long_press = Gtk.GestureLongPress(touch_only=True)
+        long_press.connect("pressed", menu)
+        row.add_controller(long_press)
         # The best view for screen readers: each event is named in full, and its
         # menu opens from the keyboard too (Menu or Shift+F10).
         row.update_property([Gtk.AccessibleProperty.LABEL], [self.host.spoken_event(occ)])
