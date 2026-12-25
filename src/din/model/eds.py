@@ -1688,15 +1688,19 @@ class Backend(GObject.Object):
 
     def _finish_leaving(self, leaving: list) -> None:
         """The files are written. Whatever goes wrong now, every event is still stored: in
-        doubt in both places, rather than in none."""
+        doubt in both places, rather than in none. It's only certain that an event wasn't
+        taken out in a calendar on this computer: a server may have done it without its
+        answer arriving, and Evolution's copy still has it until the next sync."""
         for n, (client, uid, _put_back) in enumerate(leaving):
             try:
                 client.remove_object_sync(uid, None, ECal.ObjModType.ALL, FLAGS, None)
             except GLib.Error:
                 if not self._stored(client, uid):
                     continue  # it's gone all the same
-                for _client, _uid, put_back in leaving[n:]:
-                    put_back()
+                # A task stays with its steps: once one has left, they're all in the new place.
+                if n == 0 and _on_this_computer(client):
+                    for _client, _uid, put_back in leaving:
+                        put_back()
                 raise
 
     def plan_create(self, calendar_uid: str, ev: Event) -> Callable[[], str]:
@@ -2085,8 +2089,15 @@ class Backend(GObject.Object):
                 if self._stored(client, uid):
                     self._take_out(client, uid, put_back)
                 return
+            there = [] if hasattr(client, "batch") else self._stored(client, uid)  # a file: all or nothing
             self._remove_stored(client, uid)
-            self._put(client, [I.Component.new_from_string(text) for text in texts])
+            try:
+                self._put(client, [I.Component.new_from_string(text) for text in texts])
+            except GLib.Error:
+                if there:  # as it was, rather than gone
+                    self._remove_stored(client, uid)
+                    self._put(client, there)
+                raise
 
         return op
 
@@ -2277,6 +2288,15 @@ def _first_after_move(ev: Event, began: datetime, old: datetime, new: datetime) 
 def _own_time(start: datetime, ev: Event) -> datetime:
     """A (local) start in ev's own time zone, which its repeat rule goes by."""
     return start if ev.all_day else ical.to_zone(start, ev.tzid or ical.local_tzid())
+
+
+def _on_this_computer(client) -> bool:
+    """An Evolution calendar without a server: its answers are certain."""
+    source = client.get_source()
+    for kind in (E.SOURCE_EXTENSION_CALENDAR, E.SOURCE_EXTENSION_TASK_LIST):
+        if source.has_extension(kind):
+            return source.get_extension(kind).get_backend_name() == "local"
+    return False
 
 
 def _keep_exdates(source: I.Component | None, target: I.Component, resolve: ical.Resolver) -> None:
