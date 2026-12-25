@@ -312,12 +312,14 @@ class EventEditor(Adw.Dialog):
         me: Callable[[str | None], str | None] | None = None,
         on_count_down: Callable[[bool], None] | None = None,
         on_template: Callable[[Event, Gtk.Widget], None] | None = None,
+        on_times: Callable[[tuple[datetime, datetime] | None], None] | None = None,
     ):
         """online: look up the location (suggestions, forecast, opening hours);
         near: where to look first. me(calendar uid): your email in that calendar's
         account, for invitations (None where it can't send any). on_count_down: for an
         event that's there already: "Count Down" (Event.counted) was turned on or off. on_template: Save as
-        Template…, with the event as it is in the editor and what to show a dialog on."""
+        Template…, with the event as it is in the editor and what to show a dialog on.
+        on_times: when the event would be, now and after each change (None: all day)."""
         super().__init__(title=heading)
         self.event_page.set_title(heading)
         self.repeat_summary_row.connect("activated", lambda _r: self.nav.push_by_tag("repeat"))
@@ -325,7 +327,7 @@ class EventEditor(Adw.Dialog):
             self, 0, 0, 220, Adw.PropertyAnimationTarget.new(self, "content-height")
         )
         self.nav.connect("notify::visible-page", lambda *_args: self._fit_page())
-        self._overlaps = overlaps
+        self._overlaps, self._on_times = overlaps, on_times
         self._online, self._near = online, near
         self._geo, self._place = event.geo, event.place  # where the location is, when known
         self._place_timer = 0
@@ -890,11 +892,14 @@ class EventEditor(Adw.Dialog):
         Gtk.FileDialog(title=_("Attach File")).open(self.get_root(), None, on_file)
 
     def _update_overlaps(self) -> None:
-        titles = []
-        if self._overlaps and not self.all_day_row.get_active() and not self._readonly:
+        titles, times = [], None
+        if not self.all_day_row.get_active() and not self._readonly:
             start, end = ical.from_zone(self._start(), self._tzid), ical.from_zone(self._end(), self._tzid)
             if end > start:
-                titles = self._overlaps(start, end)
+                times = start, end
+                titles = self._overlaps(start, end) if self._overlaps else []
+        if self._on_times:
+            self._on_times(times)
         if titles:
             self.overlap_row.set_title(overlap_text(titles))
         self.overlap_row.set_visible(bool(titles))

@@ -95,6 +95,7 @@ class TimeGridView(Gtk.Box):
         self.selected_keys: set = set()
         self.banners: list[Occurrence] = []
         self.timed: list[Occurrence] = []
+        self.draft: Occurrence | None = None  # the event being added, while its form is open
         self._metrics: Metrics | None = None
         self._metrics_key = None  # what the metrics were measured with
 
@@ -135,6 +136,10 @@ class TimeGridView(Gtk.Box):
 
     def set_selected(self, keys) -> None:
         self.selected_keys = set(keys)
+        self._redraw()
+
+    def set_draft(self, times: tuple[datetime, datetime] | None) -> None:
+        self.draft = Occurrence(Event("", *times), *times) if times else None
         self._redraw()
 
     def set_occurrences(self, occs: list[Occurrence]) -> None:
@@ -876,7 +881,9 @@ class _Grid(Canvas):
             vline(cr, m.gutter + c * cw, 0, h, pal.line)
 
         target = self.view.target
-        if isinstance(target, datetime) and target.date() in dates and not self.view.selected_keys:
+        draft = self.view.draft  # stands where it was dragged, as long as its form is open
+        free = not self.view.selected_keys and not draft
+        if isinstance(target, datetime) and target.date() in dates and free:
             # The chosen time: where New Event and Paste put things.
             c = dates.index(target.date())
             y = self._y(target, datetime.combine(target.date(), time()), m)
@@ -980,11 +987,14 @@ class _Grid(Canvas):
                     task_bar(cr, self, *box, occ.event.title, bold)
                 else:
                     self._draw_block(cr, *box, occ, caption, bold, m.caption_h)
-        if self._create and landing.start.date() in dates:
-            c = dates.index(landing.start.date())
-            day_start = datetime.combine(dates[c], time())
-            y0, y1 = self._y(landing.start, day_start, m), self._y(landing.end, day_start, m)
-            fill_rect(cr, m.gutter + c * cw + 2, y0 + 1, cw - 6, y1 - y0 - 2, pal.accent_bg, RADIUS)
+        new = landing if self._create else draft
+        for c, d in enumerate(dates if new else []):
+            day_start = datetime.combine(d, time())
+            day_end = day_start + timedelta(days=1)
+            if overlaps(new.start, new.end, day_start, day_end):
+                y0 = self._y(max(new.start, day_start), day_start, m)
+                y1 = max(self._y(min(new.end, day_end), day_start, m), y0 + min_h)
+                fill_rect(cr, m.gutter + c * cw + 2, y0 + 1, cw - 6, y1 - y0 - 2, pal.accent_bg, RADIUS)
 
         if now.date() in dates:
             c = dates.index(now.date())
@@ -1000,8 +1010,8 @@ class _Grid(Canvas):
             y = self._y(target, datetime.combine(target.date(), time()), m)
             focus_ring(cr, m.gutter + c * cw, y, cw, m.hour_h * KEY_STEP.total_seconds() / 3600, pal)
 
-        if landing and landing.start.date() in dates:
-            self._draw_badge(cr, pal, landing, w, m, 1 if self._create else len(lifted), caption)
+        if (badge := landing or draft) and badge.start.date() in dates:
+            self._draw_badge(cr, pal, badge, w, m, len(lifted), caption)
 
     def _draw_guides(self, cr, pal, w, landing: Occurrence, moving: set, m: Metrics) -> None:
         """A line across the days where it would begin and end: solid where another event
@@ -1034,7 +1044,7 @@ class _Grid(Canvas):
         if self.view.days > 1:
             parts.append(landing.start.strftime("%a"))
         parts.append(fmt_time_range(landing.start, landing.end))
-        if self._create or drag.new or drag.mode != "move":
+        if not drag or drag.new or drag.mode != "move":
             parts.append(fmt_length(landing.end - landing.start))
         if count > 1:
             parts.append(ngettext("{n} event", "{n} events", count).format(n=count))
