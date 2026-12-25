@@ -18,7 +18,7 @@ from ..model import ical, otherdates
 from ..model.dates import date_format, fmt_day
 from ..model.models import Event, Occurrence, TaskMark, days_covered, overlaps
 from . import workhours
-from .canvas import TOUCH_REACH, Canvas
+from .canvas import TOUCH_REACH, Canvas, keep_scroll_on_focus
 from .draw import (
     GHOST,
     RADIUS,
@@ -107,6 +107,8 @@ class TimeGridView(Gtk.Box):
         self.header_scroller = Gtk.ScrolledWindow(
             hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_height=True, child=self.header
         )
+        keep_scroll_on_focus(self.scroller)
+        keep_scroll_on_focus(self.header_scroller)
         self.append(self.header_scroller)
         self.append(Gtk.Separator())
         self.append(self.scroller)

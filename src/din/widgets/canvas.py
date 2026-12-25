@@ -46,6 +46,15 @@ if TYPE_CHECKING:
     from ..window import Window
 
 
+def keep_scroll_on_focus(scroller: Gtk.ScrolledWindow) -> None:
+    """GTK scrolls to whatever gets the keyboard's focus. A canvas is one widget, taller
+    than what's visible, so clicking an event would jump to the canvas's top (and leave
+    the event's menu where the event was). Views scroll to what's chosen in reveal()."""
+    viewport = scroller.get_child()
+    if isinstance(viewport, Gtk.Viewport):
+        viewport.set_scroll_to_focus(False)
+
+
 class Canvas(Gtk.Overlay):
     """A custom-drawn calendar surface.
 
