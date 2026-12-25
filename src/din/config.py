@@ -17,6 +17,8 @@ from pathlib import Path
 
 from gi.repository import Gio, GLib
 
+from .i18n import _
+
 SCHEMA_ID = "io.github.taara_apps.Din"
 
 
@@ -79,6 +81,11 @@ class Config:
     def online(self) -> bool:
         """May Din look up places and weather?"""
         return bool(self["online"] and not self["work-offline"])
+
+    @property
+    def app_name(self) -> str:
+        """What the window calls the app: Din, or Calendar if that's easier to recognise."""
+        return _("Calendar") if self["app-name"] == "calendar" else "Din"
 
     def __getitem__(self, key):
         try:

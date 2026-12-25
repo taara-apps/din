@@ -224,7 +224,20 @@ Preferences (`Ctrl+,`) apply right away. The window has a page for each of these
 - **Bottom Bar:** showing the bar, and what's in it (see [Bottom bar](#bottom-bar)).
 - **Online Extras:** looking up places and weather online (off until you turn it on), the weather's place and unit, and checking for updates. **Work Offline** turns all of it off, and pauses syncing Din’s accounts.
 - **Data and Backups:** the folder with your calendars, the daily backup, and Recently Deleted.
-- **Advanced:** the command for quick add from any app, showing Din's calendars in GNOME Calendar and the top bar, and events in the system's search (both on by default).
+- **Advanced:** calling the app Calendar instead of Din in its window (see below for the list of apps), the command for quick add from any app, showing Din's calendars in GNOME Calendar and the top bar, and events in the system's search (both on by default).
+
+### Calling it Calendar in the list of apps too
+
+Din can't rename its own launcher: that belongs to the package. A copy with another name, in your own folder, is used instead of it. For the Flatpak:
+
+```sh
+app=io.github.taara_apps.Din.desktop
+mkdir -p ~/.local/share/applications
+sed -E '/^\[Desktop Action/,$!s/^Name(\[[^]]*\])?=.*/Name\1=Calendar/' \
+  /var/lib/flatpak/exports/share/applications/$app > ~/.local/share/applications/$app
+```
+
+If you installed the Flatpak for yourself only (`--user`), the launcher is in `~/.local/share/flatpak/exports/share/applications/`; from an RPM or deb package, it's in `/usr/share/applications/`. To go back, delete the copy; do that too if you remove Din. GNOME's own calendar app may also be called Calendar.
 
 ## Reminders while Din is closed
 

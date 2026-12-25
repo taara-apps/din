@@ -247,6 +247,17 @@
       <summary>Show events in the desktop’s search</summary>
     </key>
 
+    <!-- Preferences: Advanced -->
+    <key name="app-name" type="s">
+      <choices>
+        <choice value="din"/>
+        <choice value="calendar"/>
+      </choices>
+      <default>"din"</default>
+      <summary>What the app calls itself in its window</summary>
+      <description>din, or calendar for the word “Calendar” in your language.</description>
+    </key>
+
     <!-- Preferences: Bottom Bar, and the sidebar -->
     <key name="footbar" type="b">
       <default>true</default>

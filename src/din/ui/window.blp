@@ -193,8 +193,8 @@ template $DinWindow: Adw.ApplicationWindow {
       [top]
       Adw.HeaderBar {
         [start]
-        Label {
-          label: "Din";
+        Label app_name {
+          label: "Din"; // or Calendar (Window.refresh)
           margin-start: 14; // in line with the month under it
 
           styles [
