@@ -102,6 +102,8 @@ UPCOMING_DAYS = 14
 MENU_CALENDARS = 8  # shown in an event's own menu; more of them go in a submenu
 PROGRESS_FROM = 200  # imports bigger than this show a progress row
 RECENT_SEARCHES = 5
+FIRST_RESULTS = 20  # rows shown at once, usually more than fit; the rest when Din is idle
+RESULTS_STEP = 10
 SIDEBAR_ROWS = 3  # upcoming events and open tasks shown before "Show More"
 LOCAL_BACKENDS = ("local", "holidays", "contacts", "weather")
 DROP_WAIT_MS = 5000  # longest to show a saved drop the calendar hasn’t reported yet
@@ -315,6 +317,8 @@ class Window(Adw.ApplicationWindow):
         self._visible_range = None
         self._select_after_refresh: set | None = None
         self._searched = ""  # the search on screen, if it found something
+        self._results_text = ""  # what the rows of results are for
+        self._more_results = 0  # the idle source adding the rest of them
         self._undo_toast: Adw.Toast | None = None  # the one about the last change
         self._drops: list[Drop] = []  # dragged events waiting for the calendar to save them
 
@@ -1447,6 +1451,9 @@ class Window(Adw.ApplicationWindow):
     # -- search -------------------------------------------------------------------
 
     def _update_search(self) -> None:
+        if self._more_results:
+            GLib.source_remove(self._more_results)
+            self._more_results = 0
         text = self.search_entry.get_text().strip()
         open_ = self.search_bar.get_search_mode()
         if not (open_ and text):
@@ -1454,6 +1461,10 @@ class Window(Adw.ApplicationWindow):
         recent = self.config["recent-searches"] if open_ and not text else []
         searching = open_ and bool(text or recent)
         self.content_stack.set_visible_child_name("search" if searching else "calendar")
+        # The same search again (a calendar changed): as many rows as there are now, or
+        # the list would jump under someone who scrolled down.
+        rows = self.search_results.observe_children().get_n_items() if text == self._results_text else 0
+        self._results_text = text
         self.search_results.remove_all()
         if not searching:
             return
@@ -1461,24 +1472,7 @@ class Window(Adw.ApplicationWindow):
             self._show_recent_searches(recent)
             return
         results = self.backend.search(text, datetime.now())
-        for occ in results:
-            cal = self.backend.calendar(occ.event.calendar)
-            when = occ.start.strftime(date_format(N_("%a, %b %-d, %Y")))
-            if not occ.is_banner:
-                when = fmt_date_time(when, occ.start)
-            parts = [when] + ([occ.event.location] if occ.event.location else [])
-            row = Adw.ActionRow(
-                title=occ.event.title,
-                subtitle=" · ".join(parts),
-                use_markup=False,
-                activatable=True,
-                tooltip_text=cal.name if cal else None,
-                css_classes=["result"],
-            )
-            row.add_prefix(event_dot(occ.color))
-            row.add_suffix(Gtk.Label(label=how_far(occ), css_classes=["dimmed", "caption"]))
-            row.occurrence = occ
-            self.search_results.append(row)
+        self._add_results(results, max(rows, FIRST_RESULTS))
         self.search_stack.set_visible_child_name("results" if results else "empty")
         # Deleting letters one by one isn't searching for what's left of the word.
         if not self._searched.startswith(text):
@@ -1495,6 +1489,43 @@ class Window(Adw.ApplicationWindow):
                 _("Search for “{text}”").format(text=guess) if guess else None,
                 lambda: self.search_entry.set_text(guess),
             )
+
+    def _add_results(self, results: list[Occurrence], at_once: int) -> None:
+        """Rows for the first ones now, and for the rest a few at a time while idle."""
+        for occ in results[:at_once]:
+            self.search_results.append(self._result_row(occ))
+        rest = results[at_once:]
+
+        def more() -> bool:
+            for occ in rest[:RESULTS_STEP]:
+                self.search_results.append(self._result_row(occ))
+            del rest[:RESULTS_STEP]
+            if rest:
+                return GLib.SOURCE_CONTINUE
+            self._more_results = 0
+            return GLib.SOURCE_REMOVE
+
+        if rest:
+            self._more_results = GLib.idle_add(more)
+
+    def _result_row(self, occ: Occurrence) -> Adw.ActionRow:
+        cal = self.backend.calendar(occ.event.calendar)
+        when = occ.start.strftime(date_format(N_("%a, %b %-d, %Y")))
+        if not occ.is_banner:
+            when = fmt_date_time(when, occ.start)
+        parts = [when] + ([occ.event.location] if occ.event.location else [])
+        row = Adw.ActionRow(
+            title=occ.event.title,
+            subtitle=" · ".join(parts),
+            use_markup=False,
+            activatable=True,
+            tooltip_text=cal.name if cal else None,
+            css_classes=["result"],
+        )
+        row.add_prefix(event_dot(occ.color))
+        row.add_suffix(Gtk.Label(label=how_far(occ), css_classes=["dimmed", "caption"]))
+        row.occurrence = occ
+        return row
 
     def _remember_search(self) -> None:
         """What was typed last and found something, once the search is over."""

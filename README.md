@@ -244,7 +244,7 @@ In Preferences (`Ctrl+,`), under Notifications:
 
 ## Large calendars
 
-Din is tested with a calendar of about 8,500 events: ten years of history, 150 repeating events with edited and skipped occurrences, 300 yearly birthdays, and invitations with up to 25 guests. `uv run tools/benchmark.py` builds that calendar in a private, throwaway calendar service (inside a headless GNOME compositor, so nothing shows on your screen) and times it on your machine. On a recent laptop: moving to the next day, week or month takes 8–17 ms, the next year about 2 ms, drawing a frame 5–14 ms (and not much more on a HiDPI screen), searching 9 ms, loading everything at startup 0.3 s and importing it 1.4 s. What makes that work, on slower machines too:
+Din is tested with a calendar of about 8,500 events: ten years of history, 150 repeating events with edited and skipped occurrences, 300 yearly birthdays, and invitations with up to 25 guests. `uv run tools/benchmark.py` builds that calendar in a private, throwaway calendar service (inside a headless GNOME compositor, so nothing shows on your screen) and times it on your machine. On a recent laptop: moving to the next day, week or month takes 3–8 ms, the next year about 2 ms (0.4 s for one Din hasn’t worked out yet), drawing a frame 4–11 ms (6–16 ms on a HiDPI screen), a change to an event shows after 36 ms, search results 75 ms after the last letter, loading everything at startup takes 0.3 s and importing it 0.8 s. What makes that work, on slower machines too:
 
 - **Repeating events** are worked out a year at a time and kept until the event changes. For a series that began years ago, Din skips ahead to that year instead of stepping through every occurrence since the first. Each occurrence is converted with as few calls into libical as it takes.
 - **Working ahead while idle:** after you move, Din works out repeating events for the years around the one on screen (and, in the Year view, their busy days) in small slices when nothing else is happening, so moving into a new year rarely waits. It never takes more than a few milliseconds at a time, so drawing and typing don't wait for it.
@@ -252,7 +252,7 @@ Din is tested with a calendar of about 8,500 events: ten years of history, 150 r
 - **One-off events** are kept sorted by start time, so finding a week's events doesn't look at all of them.
 - **Guest lists** are read only when needed (opening an event, an invitation's answer), not for every event at startup.
 - **Drawing:** text is laid out once and reused between frames; settings, colors, opening-hours warnings and screen reader descriptions are kept between frames rather than worked out for every event in every frame. The sidebar month reuses its widgets instead of making new ones.
-- **The Agenda** only rebuilds the days whose events changed. A long agenda shows its first days at once and builds the rest between frames.
+- **The Agenda** only rebuilds the days whose events changed. A long agenda shows its first days at once and builds the rest between frames, and so do search results.
 - **Imports** go in 200 events at a time and are written to the file once, and calendar files are read and written in the background.
 
 Threads don't help here: expanding repeating events calls back into Python for every occurrence, so with Python's global lock more threads are slower, not faster (measured: 2 threads 1.3× slower, 12 threads 9×). Din uses the hardware by doing less work, doing it ahead while idle, and leaving compositing to GTK's GPU renderer.
