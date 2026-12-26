@@ -11,6 +11,7 @@ from collections.abc import Iterator
 from gi.repository import Adw, GLib, Gtk, Pango
 
 from ..i18n import _
+from .letgo import let_go
 
 WIDTH, HEIGHT = 900, 880
 NARROW = "max-width: 640sp"
@@ -26,13 +27,13 @@ class PreferencesDialog(Adw.Dialog):
     def __init__(self, pages: list[Adw.PreferencesPage], page_name: str | None = None):
         super().__init__(title=_("Preferences"), content_width=WIDTH, content_height=HEIGHT)
         self.set_size_request(320, 294)  # as small as the smallest window
+        # A page joins the stack when it's first chosen: GTK would lay all of them out at once.
         self._pages = pages
         self._stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
         self._list = Gtk.ListBox(css_classes=["navigation-sidebar", "preferences-sidebar"])
         self._list.update_property([Gtk.AccessibleProperty.LABEL], [_("Pages")])
         for page in pages:
             _widen(page)
-            self._stack.add_named(page, page.get_name())
             self._list.append(self._sidebar_row(page.get_title(), page.get_icon_name(), page=page))
         self._list.connect("row-selected", self._on_selected)
         self._list.connect("row-activated", lambda _l, row: self._show_page(row.page))
@@ -89,6 +90,12 @@ class PreferencesDialog(Adw.Dialog):
         self._split.set_show_content(page_name is not None)
         self.set_focus(self._list.get_selected_row())
 
+    def let_go(self) -> None:
+        """Closed: the pages that were never opened aren't among its widgets (see letgo.py)."""
+        for page in self._pages:
+            if page.get_parent() is None:
+                let_go(page)
+
     # -- pages --------------------------------------------------------------------
 
     @staticmethod
@@ -122,6 +129,8 @@ class PreferencesDialog(Adw.Dialog):
         if row is None:
             return
         self.pop_subpage()
+        if row.page.get_parent() is None:
+            self._stack.add_named(row.page, row.page.get_name())
         self._stack.set_visible_child(row.page)
         self._title.set_label(row.page.get_title())
         self._page.set_title(row.page.get_title())
