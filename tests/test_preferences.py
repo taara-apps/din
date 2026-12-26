@@ -3,21 +3,27 @@
 
 """The Preferences pages: every setting is there, once, and has its own Alt key."""
 
+import gc
 import re
 from importlib.resources import files
+from unittest.mock import MagicMock
+from weakref import ref
 
 import pytest
 
 import din.application  # noqa: F401  (loads the UI files)
 from din.resources import RESOURCE_BASE
 
-from gi.repository import Adw, Gtk  # isort: skip
+from gi.repository import Adw, GLib, Gtk  # isort: skip
 
 if not Gtk.init_check():
     pytest.skip("needs a display", allow_module_level=True)
 Adw.init()
 
-from din.widgets.preferences import _rows_in
+from din.application import Application
+from din.config import Config
+from din.widgets.letgo import let_go
+from din.widgets.preferences import PreferencesDialog, _rows_in
 
 PAGES = {
     "general": "style compact app_icon open_with new_event_calendar default_duration default_reminder "
@@ -76,3 +82,72 @@ def test_every_look_of_the_icon_can_be_chosen():
     assert chosen == ["glow"] and not row._buttons["print"].get_active()
     row._buttons["kde"].set_active(True)  # can't be: it goes back
     assert row._buttons["print"].get_active() and not row._buttons["kde"].get_active()
+
+
+@pytest.fixture
+def zones():
+    config = Config()
+    config["time-zone"], config["second-timezone"] = "Europe/Paris", "Asia/Tokyo"
+    yield
+    for key in ("time-zone", "second-timezone"):
+        config.settings.reset(key)
+
+
+def opened(monkeypatch) -> tuple[PreferencesDialog, MagicMock]:
+    """Preferences as the app opens it, not on screen, and the app's stand-in."""
+    shown = []
+    monkeypatch.setattr(PreferencesDialog, "present", lambda dialog, _window: shown.append(dialog))
+    app = MagicMock(config=Config())
+    app.window.config = app.config
+    app.window.get_width.return_value = 1280
+    Application._show_preferences(app)
+    return shown.pop(), app
+
+
+def page_of(dialog: PreferencesDialog, name: str) -> Adw.PreferencesPage:
+    return next(page for page in dialog._pages if page.get_name() == name)
+
+
+def test_a_page_is_laid_out_only_once_it_is_opened(monkeypatch):
+    dialog, _app = opened(monkeypatch)
+    there = lambda: [page.get_name() for page in dialog._pages if page.get_parent()]  # noqa: E731
+    assert there() == ["general"]
+    dialog._select("data")
+    dialog._select("general")
+    dialog._select("data")
+    assert there() == ["general", "data"] and dialog._stack.get_visible_child_name() == "data"
+
+
+def test_search_finds_the_settings_of_pages_not_opened_yet(monkeypatch):
+    dialog, _app = opened(monkeypatch)
+    dialog._search.set_text("second time zone")
+    dialog._update_search()
+    assert dialog._results.get_row_at_index(0).setting.get_buildable_id() == "second_timezone"
+    dialog._open_first_result()
+    assert dialog._stack.get_visible_child_name() == "views"
+
+
+def test_looking_at_the_time_zones_changes_nothing(monkeypatch, zones):
+    dialog, app = opened(monkeypatch)
+    rows = {row.get_buildable_id(): row for row in _rows_in(page_of(dialog, "views"))}
+    dialog._select("views")
+    page_of(dialog, "views").emit("map")
+    zones = [rows[name].get_selected_item().get_string() for name in ("time_zone", "second_timezone")]
+    assert zones == ["Europe/Paris", "Asia/Tokyo"]
+    assert (app.config["time-zone"], app.config["second-timezone"]) == ("Europe/Paris", "Asia/Tokyo")
+    app.window.apply_settings.assert_not_called()
+    rows["second_timezone"].set_selected(0)  # and choosing one still does
+    assert app.config["second-timezone"] == ""
+    app.window.apply_settings.assert_called_once()
+
+
+def test_pages_never_opened_are_freed_with_the_dialog(monkeypatch):
+    dialog = opened(monkeypatch)[0]
+    them = [ref(dialog), *map(ref, dialog._pages)]
+    let_go(dialog)
+    del dialog
+    for _ in range(3):
+        while GLib.MainContext.default().iteration(False):
+            pass
+        gc.collect()
+    assert not [it for it in them if it() is not None]

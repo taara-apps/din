@@ -417,6 +417,8 @@ class Application(Adw.Application):
         def combo(row_id, key, choices, apply=True):
             """Fill a combo row with (label, value) choices bound to a config key."""
             row = get(row_id)
+            if row.get_enable_search():  # first: it selects again, and nothing was chosen
+                row.set_expression(Gtk.PropertyExpression.new(Gtk.StringObject, None, "string"))
             row.set_model(Gtk.StringList.new([label for label, _value in choices]))
             values = [value for _label, value in choices]
             row.set_selected(values.index(config[key]) if config[key] in values else 0)
@@ -535,14 +537,18 @@ class Application(Adw.Application):
             "time-format",
             [(_("From the region"), "auto"), (_("12-hour"), "12h"), (_("24-hour"), "24h")],
         )
-        zones = [(_("None"), "")] + [(ical.zone_label(z), z) for z in ical.all_tzids()]
-        computer = _("This Computer’s ({zone})").format(
-            zone=ical.zone_label(ical.COMPUTER_TZID).rsplit("/", 1)[-1]
-        )
-        combo("time_zone", "time-zone", [(computer, "")] + zones[1:])
-        get("time_zone").set_expression(Gtk.PropertyExpression.new(Gtk.StringObject, None, "string"))
-        combo("second_timezone", "second-timezone", zones)
-        get("second_timezone").set_expression(Gtk.PropertyExpression.new(Gtk.StringObject, None, "string"))
+
+        def fill_zones(page) -> None:
+            """Hundreds of them: only once their page is opened."""
+            page.disconnect(opened)
+            zones = [(ical.zone_label(z), z) for z in ical.all_tzids()]
+            computer = _("This Computer’s ({zone})").format(
+                zone=ical.zone_label(ical.COMPUTER_TZID).rsplit("/", 1)[-1]
+            )
+            combo("time_zone", "time-zone", [(computer, ""), *zones])
+            combo("second_timezone", "second-timezone", [(_("None"), ""), *zones])
+
+        opened = get("views").connect("map", fill_zones)
         switch("shade_work_hours", "shade-work-hours")
         hours_row = get("work_hours")
 
