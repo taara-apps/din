@@ -1805,6 +1805,17 @@ class Backend(GObject.Object):
 
         return op
 
+    def still_there(self, occ: Occurrence, scope: str) -> bool:
+        """After other changes: can this one still be made? Moving a series, or the rest of
+        it, goes by where occ was: once that has moved, it would move twice."""
+        cal = self.calendar(occ.event.calendar)
+        if cal is None or occ.event.uid not in cal.items:
+            return False
+        if scope == Scope.THIS or not occ.is_instance:
+            return True
+        there = self.occurrences(occ.start, occ.start + timedelta(minutes=1), [cal])
+        return any(o.key == occ.key for o in there)
+
     def _move_series(self, occ: Occurrence, edited: Event, whole: bool) -> None:
         """edited is occ with new values: make it stand for the whole series, or for the one
         that begins at occ. On another day, the rule goes along (every Wednesday becomes

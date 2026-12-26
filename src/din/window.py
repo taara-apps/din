@@ -1938,7 +1938,9 @@ class Window(Adw.ApplicationWindow):
                 saved,
                 failure=_("Couldn’t save “{title}”").format(title=ev.title),
                 drops=drops,
-                again=self.changes.unless_changed(now, lambda: apply(scope, [])),
+                again=self.changes.unless_changed(
+                    now, lambda: apply(scope, []), lambda: self.backend.still_there(occ, scope)
+                ),
             )
 
         drops = [drop] if drop else []
