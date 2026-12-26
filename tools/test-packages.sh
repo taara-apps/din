@@ -75,10 +75,10 @@ try_appimage() {  # nothing is installed but a screen to show it on, and a way t
   local system=$1 name out bad=0; name=$(tr ":/" "--" <<<"${system##*/}")
   out=$(podman run --rm --memory=1500m --device /dev/fuse --cap-add SYS_ADMIN --security-opt label=disable -e SYSTEM="appimage-$name" \
     -v "$PWD/dist:/dist:ro" -v "$PWD/dist/shots:/shots" -v "$PWD/build-aux/packages/try-inside.py:/aux/try-inside.py:ro" "$system" bash -c '
-log() { "$@" >/tmp/log 2>&1 || { tail -n 25 /tmp/log; echo "  FAIL $*"; exit 1; }; }
+log() { "$@" >/tmp/log 2>&1 || { tail -n 25 /tmp/log; echo "  FAIL $*"; exit 1; } >&2; }
 if command -v dnf; then log dnf install -y --setopt=install_weak_deps=False weston dbus-daemon procps-ng fuse3
 elif command -v pacman; then log pacman -Sy --noconfirm weston dbus procps-ng fuse3
-elif command -v zypper; then log zypper -n install --no-recommends weston dbus-1-daemon procps fuse3 Mesa-libgbm1 dejavu-fonts tar
+elif command -v zypper; then log zypper -n install --no-recommends weston libgbm1 dbus-1-daemon dbus-1-tools procps fuse3 dejavu-fonts tar
 else export DEBIAN_FRONTEND=noninteractive; log apt-get update; log apt-get install -y --no-install-recommends weston dbus procps fuse3; fi >/dev/null
 export LC_ALL=C.UTF-8 PYTHONDONTWRITEBYTECODE=1 IMAGE="/opt/my apps/Din.AppImage"
 mkdir -p "/opt/my apps"; cp "$(ls -t /dist/din-*.AppImage | head -1)" "$IMAGE"
