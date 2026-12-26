@@ -67,3 +67,22 @@ def test_back_when_nothing_is_selected(din, rings):
     din.settle()
     din.window.select_none()
     assert rings() == 1
+
+
+def test_the_all_day_events_have_one_of_their_own(din, rings):
+    din.add("Fair", TEN.replace(hour=0), 24 * 60, all_day=True)
+    din.window.select(None, TEN.date())
+    header = din.window.view().header
+
+    def drawn() -> int:
+        header.grab_focus()
+        din.window.set_focus_visible(True)
+        din.settle()
+        rings.drawn.clear()
+        header.queue_draw()
+        din.pause(0.1)
+        return len(rings.drawn)
+
+    assert drawn() == 1
+    din.pick("Fair")
+    assert drawn() == 0

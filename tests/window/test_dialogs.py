@@ -8,6 +8,7 @@ from datetime import date, datetime, time, timedelta
 import pytest
 
 import din.application  # noqa: F401  (loads the UI files)
+from din.model.freetimes import next_days
 from din.model.templates import Template
 from din.widgets.calendars import holidays_dialog
 
@@ -45,7 +46,7 @@ def test_go_to_a_date(din, dialog):
 
 
 def test_free_times_leave_out_whats_taken(din, dialog):
-    day = TODAY + timedelta(days=(7 - TODAY.weekday()) % 7 or 7)  # the next Monday
+    [day] = next_days(TODAY, 1, range(5))  # the next workday
     din.add("Lunch", datetime.combine(day, time(12)))
     form = dialog("free-times")
     text = din.find(form, Gtk.TextView).get_buffer()

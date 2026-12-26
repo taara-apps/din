@@ -19,7 +19,11 @@ run() { # NAME CMD…
 run ruff .venv/bin/ruff check &
 run format .venv/bin/ruff format --check &
 # In parts: the unit tests by file, the others by test.
-tests_in() { .venv/bin/python $pytest --collect-only "$@" 2>/dev/null | grep ::; }
+tests_in() { # what can't be loaded is a failure too
+  local found
+  found=$(.venv/bin/python $pytest --collect-only "$@" 2>/dev/null) || echo "$found" >>"$LOGS/finding the tests"
+  grep "^tests/.*::" <<<"$found"
+}
 files=(tests/test_*.py)
 mapfile -t service < <(DIN_EDS_TEST=1 tests_in tests/test_eds.py tests/test_accounts.py)
 mapfile -t window < <(DIN_WINDOW_TEST=1 tests_in tests/window)

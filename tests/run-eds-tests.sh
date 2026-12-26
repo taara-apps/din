@@ -6,6 +6,7 @@
 # isolated in a temporary directory.
 set -e
 cd "$(dirname "$0")/.."
+export PYTHONPATH=$PWD/src  # the code beside these tests
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 export XDG_CONFIG_HOME=$TMP/config XDG_DATA_HOME=$TMP/data XDG_CACHE_HOME=$TMP/cache
