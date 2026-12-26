@@ -164,7 +164,7 @@ class MonthView(Canvas):
         # Too short for chips, or a narrow window: colored dots instead (the window
         # lists the focused day's events under the grid).
         compact = slots == 0 or self.host.narrow
-        accessible = []
+        shown = []
         for r in range(rows):
             if numbers_w:
                 week = row_week_number(start + timedelta(days=7 * r))
@@ -184,13 +184,7 @@ class MonthView(Canvas):
                 d = start + timedelta(days=7 * r + c)
                 x, y = numbers_w + ci * cw, header_h + r * ch
                 day_occs = by_day.get(d, [])
-                accessible.append(
-                    (
-                        spoken_day(d, len(day_occs)),
-                        (x, y, cw, ch),
-                        [self.host.spoken_event(o) for o in day_occs],
-                    )
-                )
+                shown.append((d, (x, y, cw, ch), day_occs))
                 self._draw_cell(
                     cr,
                     pal,
@@ -220,7 +214,12 @@ class MonthView(Canvas):
         for occ, box, opacity in self.motion.leaving():
             self._draw_chip_at(cr, pal, *box, occ, occ.start.date(), opacity)
         self.draw_box(cr, pal)
-        self.set_accessible_items(accessible)
+        self.set_accessible_items(
+            lambda: [
+                (spoken_day(d, len(occs)), box, [self.host.spoken_event(o) for o in occs])
+                for d, box, occs in shown
+            ]
+        )
         if self.show_focus():
             offset = (self._target - start).days
             if 0 <= offset < 7 * rows and offset % 7 in cols:
