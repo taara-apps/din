@@ -11,7 +11,7 @@ from gi.repository import GLib, Gtk
 
 from ..i18n import _, ngettext
 from ..model.models import Occurrence
-from .canvas import Canvas, Hits, keep_scroll_on_focus
+from .canvas import Canvas, Groups, Hits, keep_scroll_on_focus
 from .draw import fill_rect, focus_ring, line_height, spoken_day, stroke_rect, text, week_start
 
 MIN_MONTH_W = 196
@@ -110,7 +110,7 @@ class _YearCanvas(Canvas):
         gap_y = max(8, (h - rows * block_h) / (rows + 1))  # the rows spread over the height
         year, today = self.view.anchor.year, date.today()
         self._hits.clear()
-        accessible = []
+        shown = []
 
         for m in range(12):
             mx = SIDE + (m % cols) * (month_w + GAP_X)
@@ -127,16 +127,7 @@ class _YearCanvas(Canvas):
                 pal.fg,
                 font=heading,
             )
-            busy = [d for d in sorted(self.view.colors) if d.year == year and d.month == m + 1]
-            accessible.append(
-                (
-                    ngettext(
-                        "{month}, {n} day with events", "{month}, {n} days with events", len(busy)
-                    ).format(month=first.strftime("%B %Y"), n=len(busy)),
-                    (mx, my, month_w, block_h),
-                    [spoken_day(d, len(self.view.colors[d])) for d in busy],
-                )
-            )
+            shown.append((first, (mx, my, month_w, block_h)))
             start = week_start(first)
             for c in range(7):
                 name = (start + timedelta(days=c)).strftime("%a")[:1]
@@ -161,7 +152,17 @@ class _YearCanvas(Canvas):
                 self._draw_day(cr, pal, d, x, y, cell_w, cell_h, today, caption)
                 self._hits.add(x, y, cell_w, cell_h, "day", d)
 
-        self.set_accessible_items(accessible)
+        colors = self.view.colors
+
+        def describe() -> Groups:
+            for first, box in shown:
+                busy = [d for d in sorted(colors) if (d.year, d.month) == (first.year, first.month)]
+                month = ngettext(
+                    "{month}, {n} day with events", "{month}, {n} days with events", len(busy)
+                ).format(month=first.strftime("%B %Y"), n=len(busy))
+                yield month, box, [spoken_day(d, len(colors[d])) for d in busy]
+
+        self.set_accessible_items(describe)
         if self.show_focus():
             box = self.cell_box(self.view.target)
             if box:

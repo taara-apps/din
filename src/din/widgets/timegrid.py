@@ -654,7 +654,7 @@ class _Header(Canvas):
 
         banners = [occ for occ, *_rest in self._items if not any(occ is o for o in self._lifted)]
         self.set_accessible_items(
-            [
+            lambda: [
                 (
                     ngettext("{n} all-day event", "{n} all-day events", len(banners)).format(n=len(banners)),
                     (0, m.name_h, w, h - m.name_h),
@@ -907,7 +907,7 @@ class _Grid(Canvas):
         self.motion.begin()
         handles = []  # of the selected events, drawn over everything
         min_h = MIN_BLOCK.total_seconds() / 3600 * m.hour_h
-        accessible = []
+        shown = []
         for c, d in enumerate(dates):
             day_start = datetime.combine(d, time())
             day_end = day_start + timedelta(days=1)
@@ -916,13 +916,7 @@ class _Grid(Canvas):
                 for o in timed
                 if o.start < day_end and (o.end > day_start or o.start >= day_start)
             ]
-            accessible.append(
-                (
-                    spoken_day(d, sum(not isinstance(o, TaskMark) for o, _s, _e in segs)),
-                    (m.gutter + c * cw, 0, cw, h),
-                    [self.host.spoken_event(o) for o, _s, _e in segs],
-                )
-            )
+            shown.append((d, (m.gutter + c * cw, 0, cw, h), [o for o, _s, _e in segs]))
             for occ, s, e, col, ncols in layout_columns(segs):
                 ghost = occ.key in gone  # its place, while it's being dragged
                 if ghost and resizing:
@@ -964,7 +958,16 @@ class _Grid(Canvas):
         for hx, hy in handles:
             handle(cr, hx, hy, pal)
 
-        self.set_accessible_items(accessible)
+        self.set_accessible_items(
+            lambda: [
+                (
+                    spoken_day(d, sum(not isinstance(o, TaskMark) for o in occs)),
+                    box,
+                    [self.host.spoken_event(o) for o in occs],
+                )
+                for d, box, occs in shown
+            ]
+        )
         for c, d in enumerate(dates):  # what's being dragged, over everything
             day_start = datetime.combine(d, time())
             day_end = day_start + timedelta(days=1)

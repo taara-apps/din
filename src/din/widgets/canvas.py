@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable, Iterable
 from datetime import datetime, time, timedelta
 from typing import TYPE_CHECKING
 
@@ -41,6 +42,8 @@ ARROWS = {
 }
 TOUCH_REACH = 16  # px around a round handle that a finger still takes hold of
 NUDGE_WAIT_MS = 600  # after the last arrow key, events moved with them are saved
+
+Groups = Iterable[tuple[str, tuple[float, float, float, float], Iterable[str]]]
 
 if TYPE_CHECKING:
     from ..window import Window
@@ -81,6 +84,8 @@ class Canvas(Gtk.Overlay):
         self.add_overlay(self._a11y_layer)
         self.set_measure_overlay(self._a11y_layer, False)
         self._a11y_items = None
+        self._a11y_describe: Callable[[], Groups] | None = None
+        self._a11y_waiting = 0  # the idle callback that will ask it
         self.set_focusable(True)
         self.set_hexpand(True)
         self.set_vexpand(True)
@@ -151,21 +156,23 @@ class Canvas(Gtk.Overlay):
     def set_content_height(self, height: int) -> None:
         self.area.set_content_height(height)
 
-    def set_accessible_items(self, groups) -> None:
-        """Describe what's drawn for screen readers.
+    def set_accessible_items(self, describe: Callable[[], Groups]) -> None:
+        """Describe what's drawn for screen readers, once it's on screen.
 
-        groups: [(label, (x, y, w, h), [item label, …])] — e.g. a day and its events.
-        Rebuilt after drawing (never during it), and only when something changed.
+        describe returns [(label, (x, y, w, h), [item label, …])], e.g. a day and its
+        events. It's called when Din has nothing more urgent to do: working out the texts
+        takes about as long as drawing. So it must use what was drawn, not what's there by then.
         """
-        groups = [(label, tuple(int(v) for v in box), tuple(items)) for label, box, items in groups]
-        if groups == self._a11y_items:
-            return
-        self._a11y_items = groups
-        GLib.idle_add(self._rebuild_accessible_items, groups)
+        self._a11y_describe = describe
+        if not self._a11y_waiting:  # else the newest is described: nobody saw the others
+            self._a11y_waiting = GLib.idle_add(self._update_accessible_items)
 
-    def _rebuild_accessible_items(self, groups) -> bool:
-        if groups != self._a11y_items:
-            return GLib.SOURCE_REMOVE  # superseded
+    def _update_accessible_items(self) -> bool:
+        self._a11y_waiting, describe, self._a11y_describe = 0, self._a11y_describe, None
+        groups = [(label, tuple(int(v) for v in box), tuple(items)) for label, box, items in describe()]
+        if groups == self._a11y_items:
+            return GLib.SOURCE_REMOVE
+        self._a11y_items = groups
         layer = self._a11y_layer
         while child := layer.get_first_child():
             layer.remove(child)
