@@ -289,6 +289,7 @@ The pages also work opened straight from the folder. To preview them as they'll 
 ## Development
 
 ```sh
+tools/check.sh                   # every check below, side by side: before a commit, and on GitHub
 uv run pytest                    # unit tests: event model, iCalendar conversion, repeat rules,
                                  # invitations, meeting links, quick add, settings, world clocks,
                                  # places, weather, UI files, translations
@@ -379,7 +380,7 @@ src/din/
 po/               translations (din.pot template, fr.po)
 tests/            unit tests, and calendar-service tests run by run-eds-tests.sh, and
                   the real window's (window/) run by run-window-tests.sh
-tools/            build-resources.sh, update-translations.sh, install-search-provider.sh,
+tools/            check.sh, build-resources.sh, update-translations.sh, install-search-provider.sh,
                   build-flatpak.sh, build-packages.sh, test-packages.sh, take-screenshots.py, benchmark.py
 data/             desktop entry, app metadata, settings schema and D-Bus service for installed builds
 design/taara/     the Taara brand book: principles, layout, components, logos and icons

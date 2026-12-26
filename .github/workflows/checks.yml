@@ -1,0 +1,38 @@
+# SPDX-FileCopyrightText: 2026 Nave Kuhar
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Every check, for every push and pull request: the same tools/check.sh as before a commit.
+name: Checks
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  checks:
+    name: Checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container: registry.fedoraproject.org/fedora:45
+    steps:
+      - name: System packages
+        run: >
+          dnf install -y --setopt=install_weak_deps=False
+          git-core uv python3-gobject gtk4 libadwaita evolution-data-server libical-glib libsoup3
+          libsecret libportal-gtk4 blueprint-compiler glib2-devel gettext mutter dbus-daemon
+          mesa-dri-drivers glibc-all-langpacks procps-ng util-linux openssl gjs
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Python packages
+        run: |
+          useradd tester
+          chown -R tester .
+          su tester -c "uv venv --system-site-packages && uv sync --frozen"
+      - name: Compile the UI files
+        run: su tester -c tools/build-resources.sh
+      - name: Checks
+        run: su tester -c tools/check.sh
