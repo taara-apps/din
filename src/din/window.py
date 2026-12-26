@@ -1518,12 +1518,14 @@ class Window(Adw.ApplicationWindow):
         calendars: list[str] = (),
         keeps: list[Callable[[], Deleted]] = (),
         toggles: Collection[str] = (),
+        again: Callable[[], None] | None = None,
     ) -> None:
         """Run backend operations off the UI thread, in order; record undo on success.
 
         label: names the change in the history. snapshots: what to restore on
         undo, or a function of the ops' results. failure: the toast if it fails,
-        and on_failure is called then. drops: dragged events shown in place until
+        and on_failure is called then. again: what its Try Again button does, so nothing
+        that was typed is lost. drops: dragged events shown in place until
         this write is saved. calendars: the ones changed, when there are several ops,
         so each file is written once. keeps: one for each op, if they delete: what to
         keep in Recently Deleted (see Backend.plan_keep). toggles: the entries there that
@@ -1562,7 +1564,7 @@ class Window(Adw.ApplicationWindow):
                     self.toast(_("It may be in both calendars now: the server didn’t answer"), undo=True)
                     self._update_actions()
                 else:
-                    self.toast(failure or _("Couldn’t save the change"))
+                    self.toast(failure or _("Couldn’t save the change"), again=again)
                 if on_failure:
                     on_failure()
                 self._forget_drops(drops)
@@ -1766,6 +1768,8 @@ class Window(Adw.ApplicationWindow):
             drops=drops,
             calendars=[ev.calendar for ev in events],
             toggles=toggles,
+            # In the form, where another calendar can be chosen too.
+            again=(lambda: self.edit_new(events[0])) if len(events) == 1 else None,
         )  # undo = remove them
 
     def _with_series_rule(self, occ: Occurrence, ev: Event) -> Event:
@@ -2108,15 +2112,20 @@ class Window(Adw.ApplicationWindow):
                     self.toast(done, undo=True)
 
             label = (_("Move “{title}”") if kind == "move" else _("Change “{title}”")).format(title=ev.title)
-            self._write(
-                [op],
-                label,
-                # Undo also removes the event that "this and following" added.
-                lambda results: snapshots + [(ev.calendar, uid, []) for uid in results if uid],
-                saved,
-                failure=_("Couldn’t save “{title}”").format(title=ev.title),
-                drops=drops,
-            )
+
+            def write(drops: list[Drop] = ()) -> None:
+                self._write(
+                    [op],
+                    label,
+                    # Undo also removes the event that "this and following" added.
+                    lambda results: snapshots + [(ev.calendar, uid, []) for uid in results if uid],
+                    saved,
+                    failure=_("Couldn’t save “{title}”").format(title=ev.title),
+                    drops=drops,
+                    again=write,
+                )
+
+            write(drops)
 
         series = self.backend.series(occ)
         if not occ.is_instance or not series.same_rule(edited) or edited.calendar != ev.calendar:
@@ -2340,20 +2349,22 @@ class Window(Adw.ApplicationWindow):
     def new_task_details(self, text: str | None = None) -> None:
         """⋮ beside "New task": the full task dialog, filled in from what was typed
         (there, or as text)."""
-        lists = self._task_list_choices()
-        if not lists:
+        if not self._task_list_choices():
             self.toast(_("There’s no task list you can add tasks to"))
             return
         if text is None:
             text = self._task_entry.get_text().strip()
-        draft = self.parse_task(text) if text else Task(title="", due=None, list=self.default_task_list())
+        self._new_task(
+            self.parse_task(text) if text else Task(title="", due=None, list=self.default_task_list())
+        )
 
+    def _new_task(self, draft: Task) -> None:
         def save(task: Task) -> None:
             list_uid = task.new_list or task.list
             task.list, task.new_list = list_uid, None
             self.create_task(list_uid, task)
 
-        TaskDialog(draft, lists=lists, on_save=save, new=True).present(self)
+        TaskDialog(draft, lists=self._task_list_choices(), on_save=save, new=True).present(self)
 
     def add_task(self, text: str) -> None:
         """From the "New task" field; understands "Buy milk tomorrow" or "Call Sam 5pm"."""
@@ -2375,6 +2386,7 @@ class Window(Adw.ApplicationWindow):
             _("Add “{title}”").format(title=task.title),
             lambda uids: [(list_uid, uids[0], [])],
             failure=_("Couldn’t add “{title}”").format(title=task.title),
+            again=lambda: self._new_task(task),
         )
 
     def toggle_task(self, task: Task, done: bool) -> None:
@@ -2401,12 +2413,18 @@ class Window(Adw.ApplicationWindow):
         def save(edited: Task):
             if edited.done and not task.done:
                 edited = finish(edited, date.today())
-            self._write(
-                [self.backend.plan_save_task(edited)],
-                _("Change “{title}”").format(title=task.title),
-                self.backend.task_snapshots(edited),
-                failure=_("Couldn’t save “{title}”").format(title=task.title),
-            )
+            op, snapshots = self.backend.plan_save_task(edited), self.backend.task_snapshots(edited)
+
+            def write() -> None:
+                self._write(
+                    [op],
+                    _("Change “{title}”").format(title=task.title),
+                    snapshots,
+                    failure=_("Couldn’t save “{title}”").format(title=task.title),
+                    again=write,
+                )
+
+            write()
 
         TaskDialog(
             task,
@@ -2847,7 +2865,8 @@ class Window(Adw.ApplicationWindow):
             self._undo_toast.dismiss()
             self._undo_toast = None
 
-    def toast(self, title: str, undo: bool = False) -> None:
+    def toast(self, title: str, undo: bool = False, again: Callable[[], None] | None = None) -> None:
+        """again: something wasn't saved. It stays, with a button to try once more."""
         if self.quick_only:  # something went wrong with quick add: say it where it's seen
             self.quick_only = False
             self.present()
@@ -2858,6 +2877,10 @@ class Window(Adw.ApplicationWindow):
             self._undo_toast = toast
             toast.set_button_label(_("_Undo"))
             toast.set_action_name("win.undo")
+        if again:
+            toast.set_timeout(0)
+            toast.set_button_label(_("_Try Again"))
+            toast.connect("button-clicked", lambda _t: again())
         # A dialog covers the window's own toasts.
         (self._deleted_dialog or self).toasts.add_toast(toast)
 

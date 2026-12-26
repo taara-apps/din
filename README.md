@@ -294,6 +294,7 @@ uv run pytest                    # unit tests: event model, iCalendar conversion
                                  # places, weather, UI files, translations
 tests/run-eds-tests.sh           # calendar-service tests: saving, repeating events, import/export,
                                  # reminders, subscriptions and tasks, in a private throwaway session
+tests/run-window-tests.sh        # Din's real window, on a hidden desktop (needs mutter)
 tools/build-resources.sh         # after editing src/din/ui/*.blp, style.css, icons or the settings schema
 tools/update-translations.sh     # after changing any user-visible text
 uv run tools/take-screenshots.py # the website's screenshots (see Website)
@@ -376,7 +377,8 @@ src/din/
   style.css       the few style rules libadwaita doesn't have (compiled into the GResource)
   locale/         compiled translations (built by tools/update-translations.sh)
 po/               translations (din.pot template, fr.po)
-tests/            unit tests, and calendar-service tests run by run-eds-tests.sh
+tests/            unit tests, and calendar-service tests run by run-eds-tests.sh, and
+                  the real window's (window/) run by run-window-tests.sh
 tools/            build-resources.sh, update-translations.sh, install-search-provider.sh,
                   build-flatpak.sh, build-packages.sh, test-packages.sh, take-screenshots.py, benchmark.py
 data/             desktop entry, app metadata, settings schema and D-Bus service for installed builds
