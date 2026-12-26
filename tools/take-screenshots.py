@@ -41,6 +41,7 @@ if not os.environ.get("DIN_SCREENSHOTS"):
         XDG_DATA_HOME=f"{tmp}/data",
         XDG_CACHE_HOME=f"{tmp}/cache",
         XDG_STATE_HOME=f"{tmp}/state",
+        XDG_RUNTIME_DIR=tmp,  # not the real desktop's, where its services listen
         PYTHONPATH=str(ROOT / "src"),
     )
     for name in ("DISPLAY", "WAYLAND_DISPLAY"):
