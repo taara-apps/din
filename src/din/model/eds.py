@@ -92,6 +92,7 @@ class Calendar:
     index: TimeIndex | None = None  # built when needed, dropped when items change
     tasks: list[Task] | None = None  # a task list's, with their steps: the same
     titles: dict[str, tuple[str, Event]] | None = None  # by_title()'s: the same
+    texts: list[tuple[str, str]] | None = None  # searchable()'s: the same
     zones: dict = field(default_factory=dict)
     email: str = ""  # your address in this calendar's account (for invitations), if it has one
     # The Year view's busy days, by year: (the calendar's color, {date: [colors]}). Kept until
@@ -169,7 +170,7 @@ class Calendar:
 
     def items_changed(self) -> None:
         """Forget what was worked out from all the items together."""
-        self.index = self.tasks = self.titles = None
+        self.index = self.tasks = self.titles = self.texts = None
         self.busy.clear()
 
     def by_title(self) -> dict[str, tuple[str, Event]]:
@@ -184,6 +185,17 @@ class Calendar:
                     elif ev.start > known[1].start:
                         self.titles[title] = known[0], ev
         return self.titles
+
+    def searchable(self) -> list[tuple[str, str]]:
+        """The folded text of every event, with its uid. Days of a series that were
+        changed have their own."""
+        if self.texts is None:
+            self.texts = [
+                (f"{ev.title}\n{ev.location}\n{ev.notes}".casefold(), uid)
+                for uid, group in self.items.items()
+                for _comp, ev in group.values()
+            ]
+        return self.texts
 
     def with_steps(self) -> list[Task]:
         """The same objects until something changes: the agenda builds only what's new."""
@@ -1475,9 +1487,8 @@ class Backend(GObject.Object):
                 if not detached or key not in detached:
                     yield Occurrence(ev, s, e, rid=rid, color=color)
         elif master:
-            comp, ev = master
-            if overlaps(ev.start, ev.end, start, end):
-                yield Occurrence(ev, ev.start, ev.end, color=ev.color or cal.color)
+            if overlaps(master[1].start, master[1].end, start, end):
+                yield _once(cal, master[1])
         for comp, ev in detached.values():
             if overlaps(ev.start, ev.end, start, end):
                 rid, _tzid = ical.prop_time(comp, I.PropertyKind.RECURRENCEID_PROPERTY, cal.resolve_zone)
@@ -1553,25 +1564,34 @@ class Backend(GObject.Object):
             return []
         self._check_expansion_zone()
         start, end = around - timedelta(days=365), around + timedelta(days=730)
-        upcoming, past = [], []
+        upcoming, past = [], []  # (start, calendar, what's there then)
         for cal in self.calendars.values():
             if not cal.visible:
                 continue
-            for group in cal.items.values():
-                if not any(
-                    all(w in f"{ev.title}\n{ev.location}\n{ev.notes}".casefold() for w in words)
-                    for _comp, ev in group.values()
-                ):
-                    continue
-                occs = list(self._group_occurrences(cal, group, start, end))
-                later = [o for o in occs if o.end > around]
-                if later:
-                    upcoming.append(min(later, key=lambda o: o.start))
-                elif occs:
-                    past.append(max(occs, key=lambda o: o.start))
-        upcoming.sort(key=lambda o: o.start)
-        past.sort(key=lambda o: o.start, reverse=True)
-        return (upcoming + past)[:limit]
+            found = dict.fromkeys(uid for text, uid in cal.searchable() if all(w in text for w in words))
+            for uid in found:
+                it = self._nearest(cal, cal.items[uid], around, start, end)
+                if it is not None:
+                    (upcoming if it.end > around else past).append((it.start, cal, it))
+        upcoming.sort(key=lambda found: found[0])
+        past.sort(key=lambda found: found[0], reverse=True)
+        return [_once(cal, it) if isinstance(it, Event) else it for _s, cal, it in (upcoming + past)[:limit]]
+
+    def _nearest(self, cal: Calendar, group: dict, around: datetime, start, end) -> Event | Occurrence | None:
+        """Of what overlaps [start, end), the next after around, or else the last. An event
+        that doesn't repeat is given as it is: a search can find thousands, and shows a few."""
+        master = group.get(None)
+        if master and len(group) == 1 and not master[1].repeats:
+            ev = master[1]
+            return ev if overlaps(ev.start, ev.end, start, end) else None
+        since = around
+        for days in (35, 370, 730):  # most repeat soon: then there's no need to look further
+            until = min(around + timedelta(days=days), end)
+            later = [o for o in self._group_occurrences(cal, group, since, until) if o.end > around]
+            if later:
+                return min(later, key=lambda o: o.start)
+            since = until
+        return max(self._group_occurrences(cal, group, start, end), key=lambda o: o.start, default=None)
 
     def used_before(self, typed: str, limit: int = 3) -> list[Event]:
         """The latest events, in calendars you can add to, whose title begins like what's
@@ -2321,6 +2341,11 @@ def _report_source(what: str, finish: str):
             print(f"Din: couldn't {what} {source.get_display_name()} in GNOME: {e.message}", file=sys.stderr)
 
     return done
+
+
+def _once(cal: Calendar, ev: Event) -> Occurrence:
+    """An event that doesn't repeat, when it is."""
+    return Occurrence(ev, ev.start, ev.end, color=ev.color or cal.color)
 
 
 def _items_of(kind: str, comps) -> list[I.Component]:
