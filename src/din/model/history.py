@@ -54,7 +54,7 @@ class History:
         try:
             data = json.loads(self.path.read_text())
             self.undo, self.redo = _entries(data["undo"]), _entries(data["redo"])
-            self.left = {str(k): str(v) for k, v in data.get("left", {}).items()}
+            self.left = {str(k): str(v) for k, v in data.get("looks", {}).items()}
         except (OSError, ValueError, KeyError, RecursionError, TypeError):
             pass
 
@@ -137,7 +137,7 @@ class History:
             undo, redo = self.undo[-LIMIT:], self.redo[-LIMIT:]
             named = {name_of(*snap[:2]) for _label, snaps, *_ids in [*undo, *redo] for snap in snaps}
             left = {k: v for k, v in self.left.copy().items() if k in named}
-            text = json.dumps({"undo": undo, "redo": redo, "left": left})
+            text = json.dumps({"undo": undo, "redo": redo, "looks": left})
             atomic_write(self.path, text, sync=False)  # on the main thread: don't wait for the disk
         except OSError:
             pass  # history is a convenience; never fail a change because of it

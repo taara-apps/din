@@ -480,13 +480,23 @@ _SEEN = [
     getattr(I.PropertyKind, f"{name}_PROPERTY")
     for name in (
         "RECURRENCEID SUMMARY DTSTART DTEND DUE DURATION LOCATION DESCRIPTION RRULE RDATE EXDATE STATUS "
-        "PERCENTCOMPLETE COLOR"
+        "PERCENTCOMPLETE COLOR PRIORITY URL ATTACH CLASS TRANSP CATEGORIES"
     ).split()
 ]
-_USUAL = {"", "CONFIRMED", "NEEDS-ACTION", "0"}  # a server may add these, and nothing has changed
+_USUAL = {
+    "",
+    "CONFIRMED",
+    "NEEDS-ACTION",
+    "0",
+    "PUBLIC",
+    "OPAQUE",
+}  # a server may add these, and nothing has changed
 
 
-def gist(comps: list[I.Component]) -> str:
+_TIMES = (I.PropertyKind.DTSTART_PROPERTY, I.PropertyKind.DTEND_PROPERTY, I.PropertyKind.DUE_PROPERTY)
+
+
+def gist(comps: list[I.Component], resolve: Resolver) -> str:
     """Short, and the same as long as an event or task looks the same to a person: servers
     rewrite the rest of it (time stamps, their own properties, the names of time zones)."""
     seen = []
@@ -495,6 +505,12 @@ def gist(comps: list[I.Component]) -> str:
         for kind in _SEEN:
             values = (" ".join((prop.get_value_as_string() or "").split()) for prop in properties(comp, kind))
             seen.append(sorted(value for value in values if value not in _USUAL))
+        for kind in _TIMES:  # the same hour in another time zone is another time
+            t, tzid = prop_time(comp, kind, resolve)
+            seen.append(time_key(t) if tzid and t.get_timezone() else None)
+        travel = x_property(comp, TRAVEL_PROPERTY)
+        seen.append(travel and travel.get_value_as_string())
+        seen.append(sorted(str(_alarm_minutes(alarm)) for alarm in _alarms(comp)))
         seen.append(
             sorted(
                 f"{(prop.get_attendee() or '').casefold()} {prop.get_parameter_as_string('PARTSTAT')}"

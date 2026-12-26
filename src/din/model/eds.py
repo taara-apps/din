@@ -2212,7 +2212,7 @@ class Backend(GObject.Object):
             cal = self.calendar(calendar)
             if cal is not None and cal.client is not None:
                 try:
-                    left[name_of(calendar, uid)] = ical.gist(self._stored(cal.client, uid))
+                    left[name_of(calendar, uid)] = ical.gist(self._stored(cal.client, uid), cal.resolve_zone)
                 except (GLib.Error, ValueError, TypeError):  # not known, then
                     left.pop(name_of(calendar, uid), None)
 
@@ -2225,18 +2225,18 @@ class Backend(GObject.Object):
         left = {} if left is None else left
         ops = [self.plan_restore(snap) for snap in snaps]
         batch = self.batch([snap[0] for snap in snaps])
-        there = [(cal.client, *snap[:2]) for snap in snaps if (cal := self.calendar(snap[0])) and cal.client]
+        there = [(cal, *snap[:2]) for snap in snaps if (cal := self.calendar(snap[0])) and cal.client]
 
         def op() -> list:
             with batch:
                 before = [
-                    (calendar, uid, [c.as_ical_string() for c in self._stored(client, uid)])
-                    for client, calendar, uid in there
+                    (calendar, uid, [c.as_ical_string() for c in self._stored(cal.client, uid)])
+                    for cal, calendar, uid in there
                 ]
                 if not anyway:
-                    for client, calendar, uid in there:
+                    for cal, calendar, uid in there:
                         known = left.get(name_of(calendar, uid))
-                        if known and known != ical.gist(self._stored(client, uid)):
+                        if known and known != ical.gist(self._stored(cal.client, uid), cal.resolve_zone):
                             raise ChangedError("It has changed since")
                 for restore, (_calendar, uid, _texts) in zip(ops, snaps, strict=True):
                     restore(partial(self._undo_elsewhere, before, uid))
