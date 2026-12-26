@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 import pytest
 
 import din.application  # noqa: F401  (loads the UI files)
+from din.model.models import Freq, Scope
 
 from gi.repository import Adw, Gtk  # isort: skip
 
@@ -160,3 +161,68 @@ def test_a_failed_drag_goes_back(din):
     assert [o.start for o in din.window.view()._occs] == [ten + hour]
     din.settle()
     assert [o.start for o in din.window.view()._occs] == [ten]
+
+
+HOUR = timedelta(hours=1)
+
+
+@pytest.fixture
+def daily(din):
+    """A daily event, and how to drag its second day an hour later."""
+    ten = datetime.now().replace(hour=10, minute=0, second=0, microsecond=0) + timedelta(days=1)
+    din.add("Standup", ten, freq=Freq.DAILY, until=(ten + timedelta(days=4)).date())
+    occ = din.pick("Standup", nth=1)[0]
+
+    def drag(scope: str) -> None:
+        din.window._save_occurrence(
+            occ, occ.event.clone(start=occ.start + HOUR, end=occ.end + HOUR), "move", done="“Standup” moved"
+        )
+        din.answer(scope)
+
+    drag.hours = lambda: [start.hour for _title, start in sorted(din.shown(), key=lambda e: e[1])]
+    return drag
+
+
+AFTER = {Scope.THIS: [10, 11, 10, 10, 10], Scope.FUTURE: [10, 11, 11, 11, 11], Scope.ALL: [11] * 5}
+
+
+@pytest.mark.parametrize("scope", list(AFTER))
+def test_a_repeating_event_is_moved_once_however_often_its_tried(din, daily, scope):
+    for _n in range(2):
+        din.folder.chmod(0o500)
+        din.press("_Try Again") if _n else daily(scope)
+        din.folder.chmod(0o700)
+        assert daily.hours() == [10] * 5
+        din.pause(0.5)
+    din.press("_Try Again")
+    assert daily.hours() == AFTER[scope]
+    din.do("undo")
+    din.settle()
+    assert daily.hours() == [10] * 5
+
+
+@pytest.mark.parametrize("scope", list(AFTER))
+def test_a_repeating_event_moved_meanwhile_isnt_moved_twice(din, daily, scope):
+    din.folder.chmod(0o500)
+    daily(scope)
+    din.folder.chmod(0o700)
+    daily(scope)
+    assert daily.hours() == AFTER[scope]
+    din.window.dismiss_undo()  # what the second one said
+    din.press("_Try Again")
+    din.says("Not saved: it has changed since then")
+    if scope == Scope.THIS:  # it's still clear which one is meant
+        din.press("_Save Anyway")
+    din.pause(0.3)
+    assert daily.hours() == AFTER[scope]
+    assert not din.window._staying
+
+
+def test_what_was_deleted_meanwhile_isnt_tried_forever(din, failed):
+    din.pick("Lunch")
+    din.do("delete")
+    din.settle()
+    din.window.dismiss_undo()
+    din.press("_Try Again")
+    din.says("Not saved: it has changed since then")
+    assert din.titles() == [] and not din.window._staying

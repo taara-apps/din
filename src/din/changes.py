@@ -110,16 +110,20 @@ class Changes:
 
         self.backend.run(run_all, done)
 
-    def unless_changed(self, now: Callable[[], list], write: Callable[[], None]) -> Callable[[], None]:
+    def unless_changed(
+        self, now: Callable[[], list], write: Callable[[], None], possible: Callable[[], bool] = lambda: True
+    ) -> Callable[[], None]:
         """What Try Again does: write again, but ask first if something was changed since
-        it failed. now: the snapshots of what write changes."""
+        it failed. now: the snapshots of what write changes. possible: does write still
+        make sense then?"""
         before = now()
 
         def again() -> None:
             if now() == before:
                 write()
                 return
-            self.host.toast(_("Not saved: it has changed since then"), again=write, button=_("_Save Anyway"))
+            anyway = {"again": write, "button": _("_Save Anyway")} if possible() else {}
+            self.host.toast(_("Not saved: it has changed since then"), **anyway)
 
         return again
 
@@ -158,6 +162,8 @@ class Changes:
                     self.host.toast(_("Couldn’t redo the change") if redo else _("Couldn’t undo the change"))
                     self.history.put_back()
                 else:
+                    if redo:  # it's the last change now, not the one a message may be about
+                        self.host.dismiss_undo()
                     self.history.done(target, before)
                     self.drops.forget_saved()
                     if deleted:

@@ -366,3 +366,15 @@ def test_how_events_were_left_is_kept_with_the_history(tmp_path):
     history.left |= {"work/uid": "abc", "work/other": "def"}
     history.record("Move", [("work", "uid", [])])
     assert History(tmp_path / "history.json").left == {"work/uid": "abc"}  # what can be undone
+
+
+def test_a_redo_that_ends_after_a_new_change_takes_its_undo_button_away(tmp_path):
+    """Or the button would undo what was redone, not what its message says."""
+    window = Undoing(tmp_path, [("Lunch", "a")], set())
+    window.undo()
+    window.changes.redo()
+    window.history.record("Tea", [("b", "Tea", [])])
+    gone = []
+    window.dismiss_undo = lambda: gone.append(window.left)
+    window.undo(0)
+    assert window.left == ["Tea", "Lunch"] and gone
