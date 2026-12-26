@@ -59,6 +59,13 @@ class Din:
         action = self.window.lookup_action(name) or self.app.lookup_action(name)
         action.activate(value)
 
+    @staticmethod
+    def text(value: str):
+        """What an action about a calendar is given."""
+        from gi.repository import GLib
+
+        return GLib.Variant("s", value)
+
     def titles(self) -> list[str]:
         """Of every event and task in the calendars."""
         cals = [*self.backend.calendars.values(), *self.backend.task_lists.values()]
