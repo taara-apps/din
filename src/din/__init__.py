@@ -23,6 +23,11 @@ def main() -> int:
         from .waiting import main as wait
 
         return wait()
+    if sys.argv[1:] == ["--quick-add"]:  # if Din is open already, that one shows it
+        from .handover import quick_add
+
+        if quick_add():
+            return 0
     from .application import main as run
 
     return run()
