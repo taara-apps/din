@@ -27,7 +27,7 @@ from test_sync import MKCOL, PASSWORD, USER, World, ics, titles
 
 from din.model import accounts, oauth
 from din.model.accounts import Accounts, links_of
-from din.model.eds import SHARED_PREFIX, AccountCalendar, Backend
+from din.model.eds import SHARED_PREFIX, AccountCalendar, Backend, ChangedError
 from din.model.models import Attendee, Event, Reply, Scope, Task
 from din.model.trash import Trash
 
@@ -207,6 +207,28 @@ def test_working_offline_sends_nothing(world, make, config):
     config["work-offline"] = False
     din.sync()
     assert len(world.stored()) == 1
+
+
+def test_undo_leaves_what_a_phone_changed(world, make):
+    din = make()
+    din.add(world)
+    din.backend.create("copy-of-work", Event("Mine", NINE, TEN))
+    pump(din.backend, lambda: din.titles() == ["Mine"])
+    [uid] = {comp.get_uid() for comp in din.backend.calendar("copy-of-work").components()}
+    left, added = {}, [("copy-of-work", uid, [])]
+    din.backend.note(added, left)
+    din.sync()  # the server has it now, and nothing has changed for a person
+    now = din.backend.plan_restore_all(added, left, anyway=False)()
+    pump(din.backend, lambda: din.titles() == [])
+    din.backend.plan_restore_all(now, left, anyway=False)()
+    pump(din.backend, lambda: din.titles() == ["Mine"])
+    din.sync()
+    world.put(uid, ics(uid, "From the phone"))
+    din.sync()
+    pump(din.backend, lambda: din.titles() == ["From the phone"])
+    with pytest.raises(ChangedError):
+        din.backend.plan_restore_all(added, left, anyway=False)()
+    assert din.titles() == ["From the phone"]
 
 
 def test_a_conflict_is_told_and_kept(world, make):
