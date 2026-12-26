@@ -59,7 +59,7 @@ def files():
     say(APP.encode() in (SHARE / "glib-2.0/schemas/gschemas.compiled").read_bytes(), "settings are set up")
     say((SHARE / "locale/fr/LC_MESSAGES/din.mo").is_file(), "translations")
     compiled = list(VENDOR.rglob("*.pyc")) and list((SHARE / "din").rglob("*.pyc"))
-    say(IN_FLATPAK or bool(compiled), "compiled for this Python", sys.version.split()[0])
+    say(bool(compiled), "compiled for this Python", sys.version.split()[0])
 
     meta = (SHARE / f"metainfo/{APP}.metainfo.xml").read_text()
     found = dict(re.findall(r'<url type="([^"]+)">([^<]+)</url>', meta))
