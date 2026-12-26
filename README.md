@@ -370,6 +370,7 @@ src/din/
   desktop.py      .desktop entry, icon, start at login
   config.py       preferences, in GSettings (schema in data/)
   i18n.py         gettext setup (po/ has the translations)
+  drops.py        dragged events, shown where they were dropped until their calendar has them
   layout.py       overlap/lane layout and drag state (no UI)
   resources.py    loads data/din.gresource (built by tools/build-resources.sh)
   ui/             the UI, in Blueprint: window, event dialog, preferences, task dialog,

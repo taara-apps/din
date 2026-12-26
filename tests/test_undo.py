@@ -9,10 +9,11 @@ from types import SimpleNamespace
 import pytest
 
 import din.application  # noqa: F401  (loads the UI files)
+from din.drops import Drop, Drops
 from din.model.eds import ChangedError
 from din.model.history import LIMIT, History
 from din.model.models import Event, Occurrence
-from din.window import Drop, Window
+from din.window import Window
 
 from gi.repository import GLib, Gtk  # isort: skip
 
@@ -34,7 +35,7 @@ def test_an_undo_that_fails_can_be_tried_again(tmp_path, error):
         toast=told.append,
         _swapping=False,
         _swaps=[],
-        _drops=[],
+        drops=Drops(None, lambda: None),
         _dismiss_undo=lambda: None,
         _update_actions=lambda: None,
     )
@@ -50,7 +51,7 @@ class Undoing:
 
     def __init__(self, tmp_path, changes: list[tuple[str, str]], broken: set[str]):
         self.history, self.broken, self.waiting = History(tmp_path / "history.json"), broken, []
-        self._swapping, self._swaps, self._drops = False, [], []
+        self._swapping, self._swaps, self.drops = False, [], Drops(None, lambda: None)
         for label, calendar in changes:
             self.history.record(label, [(calendar, label, [])])
         self.backend = SimpleNamespace(
@@ -191,36 +192,32 @@ def dropped(calendar: str) -> Drop:
 class Dragging:
     """A window with an event at 12 that's dragged about. Its calendar takes a while."""
 
-    _with_drops, _is_waiting, _has = Window._with_drops, Window._is_waiting, Window._has
-    _forget_drops, _settled = Window._forget_drops, Window._settled
-
     def __init__(self):
         self.there = lunch(NOON)  # what the calendar has
-        self.backend = SimpleNamespace(
+        backend = SimpleNamespace(
             reported=set(),
             calendar=lambda uid: SimpleNamespace(uid=uid, items={self.there.event.uid: {}}),
             occurrences=lambda start, end, _cals: [
                 o for o in [self.there] if o.start < end and o.end > start
             ],
         )
-        self.refresh = self._refresh_lists = lambda *_args: None
-        self._drops: list[Drop] = []
+        self.drops = Drops(backend, lambda: None)
 
     def drag(self, *hours: int) -> None:
         """From where it's shown to these hours, one after the other, all written at once."""
         for hour in hours:
             [start] = self.shown()
             to = lunch(NOON.replace(hour=hour))
-            self._drops.append(Drop(lunch(start).key, to, saved=True, drag=len(self._drops) + 1))
+            self.drops.saved(self.drops.add([(lunch(start), to)]))
 
     def report(self, hour: int | None = None, calendar: str = "evolution") -> None:
         if hour is not None:
             self.there = lunch(NOON.replace(hour=hour))
-        self.backend.reported = {calendar}
-        Window._on_backend_changed(self)
+        self.drops.backend.reported = {calendar}
+        self.drops.calendars_changed()
 
     def shown(self) -> list[datetime]:
-        return [o.start for o in self._with_drops([self.there], NOON - 12 * HOUR, NOON + 12 * HOUR)]
+        return [o.start for o in self.drops.over([self.there], NOON - 12 * HOUR, NOON + 12 * HOUR)]
 
     @property
     def hours(self) -> list[int]:
@@ -235,7 +232,7 @@ def test_an_event_dragged_twice_quickly_is_shown_once_where_it_was_dropped_last(
     for hour in way:  # the calendar reports the changes one by one
         window.report(hour)
         assert window.hours == [way[-1]]
-    assert not window._drops
+    assert not window.drops.waiting
 
 
 def test_a_dropped_event_stays_when_its_calendar_reports_something_else_first():
@@ -243,21 +240,21 @@ def test_a_dropped_event_stays_when_its_calendar_reports_something_else_first():
     window.drag(15)
     window.report()
     window.report(calendar="another")
-    assert window.hours == [15] and window._drops
+    assert window.hours == [15] and window.drops.waiting
     window.report(15)
-    assert window.hours == [15] and not window._drops
+    assert window.hours == [15] and not window.drops.waiting
 
 
 def test_a_drop_its_calendar_reports_before_the_write_ends_is_over_once_its_saved():
     """Or undoing it at once would leave it where it was dropped."""
     window = Dragging()
     window.drag(15)
-    [drop] = window._drops
+    [drop] = window.drops.waiting
     drop.saved = False
     window.report(15)
-    assert window._drops == [drop]
-    Window._saved_drops(window, [drop])
-    assert not window._drops
+    assert window.drops.waiting == [drop]
+    window.drops.saved([drop])
+    assert not window.drops.waiting
     window.report(12)
     assert window.hours == [12]
 
@@ -265,17 +262,16 @@ def test_a_drop_its_calendar_reports_before_the_write_ends_is_over_once_its_save
 def test_undoing_a_drag_before_the_calendar_reports_it_puts_the_event_back(tmp_path):
     window, undoing = Dragging(), Undoing(tmp_path, [("Move", "evolution")], set())
     window.drag(15)
-    undoing._drops = window._drops
+    undoing.drops = window.drops
     undoing.undo()
-    window._drops = undoing._drops
-    assert window.hours == [12] and not window._drops
+    assert window.hours == [12] and not window.drops.waiting
 
 
 def test_a_dropped_event_that_was_changed_on_the_way_is_shown_as_its_calendar_has_it():
     window = Dragging()
     window.drag(15)
     window.report(16)  # the server's own idea
-    assert window.hours == [16] and not window._drops
+    assert window.hours == [16] and not window.drops.waiting
 
 
 def test_dragged_there_and_back_it_takes_only_as_long_as_the_calendar_does():
@@ -283,22 +279,22 @@ def test_dragged_there_and_back_it_takes_only_as_long_as_the_calendar_does():
     window = Dragging()
     window.drag(13, 12)
     window.report(12)
-    chain = list(window._drops)
+    chain = list(window.drops.waiting)
     window.there = lunch(NOON.replace(hour=13))  # it was only passing by
-    Window._settled(window, chain)
-    assert window.hours == [12] and window._drops
+    window.drops._settled(chain)
+    assert window.hours == [12] and window.drops.waiting
     window.there = lunch(NOON)
-    Window._settled(window, chain)
-    assert window.hours == [12] and not window._drops
+    window.drops._settled(chain)
+    assert window.hours == [12] and not window.drops.waiting
 
 
 def test_a_drag_back_that_isnt_saved_yet_still_counts():
     window = Dragging()
     window.drag(13, 12)
-    window._drops[1].saved = False
+    window.drops.waiting[1].saved = False
     window.report(13)
     window.report(13)
-    assert window.hours == [12] and window._drops
+    assert window.hours == [12] and window.drops.waiting
 
 
 def test_days_of_one_series_dragged_together_all_stay():
@@ -309,8 +305,8 @@ def test_days_of_one_series_dragged_together_all_stay():
         return Occurrence(event, NOON + timedelta(days=n), NOON + timedelta(days=n) + HOUR)
 
     window = Dragging()
-    window._drops = [Drop(day(n).key, day(n + 1), drag=1) for n in range(3)]
-    shown = window._with_drops([day(n) for n in range(3)], NOON, NOON + timedelta(days=9))
+    window.drops.waiting = [Drop(day(n).key, day(n + 1), drag=1) for n in range(3)]
+    shown = window.drops.over([day(n) for n in range(3)], NOON, NOON + timedelta(days=9))
     assert [o.start.day - NOON.day for o in shown] == [1, 2, 3]
 
 
@@ -320,24 +316,19 @@ def test_a_new_event_waits_until_its_calendar_has_it():
     items = {"file": {}, "evolution": {}}
     file, evolution, unsaved = dropped("file"), dropped("evolution"), dropped("file")
     unsaved.saved = False
-    window = SimpleNamespace(
-        backend=SimpleNamespace(
-            reported={"file"},
-            calendar=lambda uid: SimpleNamespace(uid=uid, items=items[uid]),
-            occurrences=lambda *_args: [],
-        ),
-        refresh=lambda: None,
-        _refresh_lists=lambda: None,
-        _drops=[file, evolution, unsaved],
+    backend = SimpleNamespace(
+        reported={"file"},
+        calendar=lambda uid: SimpleNamespace(uid=uid, items=items[uid]),
+        occurrences=lambda *_args: [],
     )
-    window._has = lambda drop: Window._has(window, drop)
-    window._is_waiting = lambda drop: Window._is_waiting(window, drop)
+    drops = Drops(backend, lambda: None)
+    drops.waiting = [file, evolution, unsaved]
     file.uid = evolution.uid = "new"
-    Window._on_backend_changed(window)
-    assert window._drops == [file, evolution, unsaved]
+    drops.calendars_changed()
+    assert drops.waiting == [file, evolution, unsaved]
     items["file"]["new"] = items["evolution"]["new"] = {}
-    Window._on_backend_changed(window)
-    assert window._drops == [evolution, unsaved]
+    drops.calendars_changed()
+    assert drops.waiting == [evolution, unsaved]
 
 
 def test_a_copy_of_an_event_that_cant_be_changed_waits_for_the_calendar_its_in():
