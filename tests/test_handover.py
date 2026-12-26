@@ -78,3 +78,23 @@ def test_the_open_din_is_asked_without_loading_gtk(tmp_path):
         "old True ['open']",  # from before an update: its window
         "toolkit []",
     ]
+
+
+@pytest.mark.skipif(not shutil.which("dbus-run-session"), reason="needs dbus-run-session")
+def test_without_a_screen_it_ends(tmp_path):
+    """Half started, it would keep Din's name, and every later start would go to it."""
+    result = subprocess.run(
+        ["dbus-run-session", "--", sys.executable, "-m", "din"],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        env={
+            "PATH": "/usr/bin:/bin",
+            "PYTHONPATH": str(Path(din.__file__).parents[1]),
+            "XDG_RUNTIME_DIR": str(tmp_path),
+            "HOME": str(tmp_path),
+            "GSETTINGS_BACKEND": "memory",
+        },
+    )
+    assert result.returncode == 1
+    assert "no screen" in result.stderr and "Traceback" not in result.stderr

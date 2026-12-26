@@ -15,7 +15,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gio, GLib, GObject, Gtk
+from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk
 
 from . import DONATE_URL, HELP_URL, VERSION, desktop, places, waiting
 from .config import Config
@@ -117,6 +117,9 @@ class Application(Adw.Application):
     # -- lifecycle ---------------------------------------------------------------
 
     def do_handle_local_options(self, options: GLib.VariantDict) -> int:
+        if Gdk.Display.get_default() is None:  # half started, it would keep its name from the next one
+            print("Din: there’s no screen to open on", file=sys.stderr)
+            return 1
         self._start_hidden = options.contains(waiting.BACKGROUND_OPTION)
         if self._start_hidden:
             self.register(None)
