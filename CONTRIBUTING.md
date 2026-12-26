@@ -8,8 +8,12 @@ Din follows the Taara brand book in `design/taara/`. Before any UI, icon, naming
 `design/taara/components/` (for the calendar grid: `CalendarView.md`). Use libadwaita widgets, style
 classes and named colors; never hardcode the brand's hex values in the app.
 
-- Unit tests: `uv run pytest`. Calendar-service tests: `tests/run-eds-tests.sh` (they run in a
-  private, throwaway D-Bus session, so they never touch your own calendars).
+- Before every commit: `tools/check.sh` runs ruff, the unit tests, the calendar service's tests and
+  the ones that use Din's real window, side by side. Nothing shows on your screen, and your own
+  calendars and settings are never touched. It needs `mutter`. GitHub runs the same script for
+  every push and pull request (`.github/workflows/checks.yml`).
+- One kind at a time: `uv run pytest`, `tests/run-eds-tests.sh`, `tests/run-window-tests.sh`; each
+  takes pytest's options.
 - The UI is written in Blueprint (`src/din/ui/*.blp`); it and the custom icons are compiled
   into a GResource: run `tools/build-resources.sh` after changing anything under `src/din/ui/`
   or `src/din/icons/`. It needs `blueprint-compiler` (`sudo dnf install blueprint-compiler`), or
