@@ -11,7 +11,8 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 systems=("$@")
 [ $# -gt 0 ] || systems=(registry.fedoraproject.org/fedora:{43,45} docker.io/library/ubuntu:26.04 docker.io/library/debian:{trixie,testing} flatpak refuses
-    appimage:docker.io/library/{ubuntu:24.04,debian:bookworm,archlinux:latest} appimage:registry.fedoraproject.org/fedora:45)
+    appimage:docker.io/library/{ubuntu:24.04,debian:bookworm,archlinux:latest} appimage:registry.fedoraproject.org/fedora:45
+    appimage:registry.opensuse.org/opensuse/tumbleweed:latest)
 mkdir -p dist/shots
 session='
 export XDG_RUNTIME_DIR=/tmp/run HOME=/tmp/home XDG_DATA_HOME=/tmp/home/.local/share; mkdir -p -m 700 /tmp/run /tmp/home; cd /tmp/home
@@ -77,6 +78,7 @@ try_appimage() {  # nothing is installed but a screen to show it on, and a way t
 log() { "$@" >/tmp/log 2>&1 || { tail -n 25 /tmp/log; echo "  FAIL $*"; exit 1; }; }
 if command -v dnf; then log dnf install -y --setopt=install_weak_deps=False weston dbus-daemon procps-ng fuse3
 elif command -v pacman; then log pacman -Sy --noconfirm weston dbus procps-ng fuse3
+elif command -v zypper; then log zypper -n install --no-recommends weston dbus-1-daemon procps fuse3 Mesa-libgbm1 dejavu-fonts tar
 else export DEBIAN_FRONTEND=noninteractive; log apt-get update; log apt-get install -y --no-install-recommends weston dbus procps fuse3; fi >/dev/null
 export LC_ALL=C.UTF-8 PYTHONDONTWRITEBYTECODE=1 IMAGE="/opt/my apps/Din.AppImage"
 mkdir -p "/opt/my apps"; cp "$(ls -t /dist/din-*.AppImage | head -1)" "$IMAGE"
