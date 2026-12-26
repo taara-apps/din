@@ -10,7 +10,8 @@ optional, and checks this list by using Din.
 | Python 3.13 | everything | doesn't start | GNOME runtime | `python3` | `python3` |
 | PyGObject, pycairo | Python's way to GTK | doesn't start | GNOME runtime | `python3-gobject` | `python3-gi`, `python3-gi-cairo` |
 | GTK 4.18, libadwaita 1.7 | the whole app | doesn't start | GNOME runtime | `gtk4`, `libadwaita` | `gir1.2-gtk-4.0`, `gir1.2-adw-1` |
-| libecal, libedataserver, evolution-data-server | reading calendars, the desktop's calendar service | doesn't start | in the Flatpak | `evolution-data-server` | `gir1.2-ecal-2.0`, `gir1.2-edataserver-1.2`, `evolution-data-server` |
+| libecal, libedataserver | reading calendars | doesn't start | in the Flatpak | `evolution-data-server` | `gir1.2-ecal-2.0`, `gir1.2-edataserver-1.2` |
+| evolution-data-server | GNOME's calendars and online accounts | Din's own calendars and accounts still work | the desktop's | `evolution-data-server` | `evolution-data-server`, except on KDE (see below) |
 | libical-glib | reading and writing `.ics` | doesn't start | in the Flatpak | `libical-glib` | `gir1.2-ical-3.0` |
 | descriptions of GLib and libxml2 for Python | libecal refers to them | doesn't start | GNOME runtime | `gobject-introspection` | `gir1.2-glib-2.0`, `gir1.2-freedesktop`, brought by the rest |
 | libsoup 3 | subscriptions, weather, places | doesn't start | GNOME runtime | `libsoup3` | `gir1.2-soup-3.0` |
@@ -27,7 +28,11 @@ same checksums (`vendor.py`), with their licences next to them (or in
 PyYAML come from the system because their builds fit a single Python version.
 
 Asked for politely (installed by default; Din copes without them): a desktop portal and
-GNOME Keyring, or any other keyring that speaks the Secret Service protocol.
+a keyring. The ones a desktop already has are enough.
+
+On KDE, the deb leaves out `evolution-data-server`: Debian's and Ubuntu's asks for GNOME
+Keyring, which takes the place of KDE's wallet from the next login on, so other apps no
+longer find their passwords.
 
 The AppImage brings all of it: the deb's list from Ubuntu 26.04, with GTK, Python and the C
 library (`appimage_libs.py`). It uses the system's C library instead when

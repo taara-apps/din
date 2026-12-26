@@ -32,8 +32,9 @@ Requires:       adwaita-icon-theme
 Requires:       hicolor-icon-theme
 Requires(posttrans): python3
 Requires(preun): findutils
-Recommends:     xdg-desktop-portal-gnome
-Recommends:     gnome-keyring
+# Any desktop's own will do: on KDE, nothing of GNOME comes along.
+Recommends:     (xdg-desktop-portal-gtk or xdg-desktop-portal-gnome or xdg-desktop-portal-kde)
+Recommends:     (gnome-keyring or kf6-kwallet)
 # Its name up to 2.0.1. (Debian's din is a synthesizer: hence the new one.)
 Obsoletes:      din < 2.1
 
