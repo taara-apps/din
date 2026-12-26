@@ -299,8 +299,8 @@ def session(command):
     # Not about Din: a container has no accessibility service or portal, and newer libadwaitas would
     # rather have the dark style in one file, which older ones can't read.
     known = re.compile(
-        r"accessibility bus|Failed to read portal settings|style-(dark|hc)\.css is deprecated"
-        r"|camel provider directory|Sources5 was not provided"  # GNOME's calendar service: optional
+        r"accessibility bus|Failed to read portal settings|Cannot get portal|style-(dark|hc)\.css is deprecated"
+        r"|camel provider directory|Sources5"  # GNOME's calendar service: optional
         r"|Fontconfig (warning|error)|libEGL warning|MESA|VK_ERROR"  # the AppImage with the system's
     )
     trouble = [x for x in text.splitlines() if re.search(r"CRITICAL|Traceback|Error|couldn.t|WARNING", x)]
