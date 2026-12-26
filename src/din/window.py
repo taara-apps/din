@@ -242,6 +242,7 @@ class Window(Adw.ApplicationWindow):
         self._visible_range = None
         self._select_after_refresh: set | None = None
         self._undo_toast: Adw.Toast | None = None  # the one about the last change
+        self._staying: set[Adw.Toast] = set()  # those that wait for an answer
         self.drops = Drops(backend, self.refresh)  # dragged events waiting for their calendars
         self.changes = Changes(self, backend, self.history, self.trash, self.drops)
         self.deleted = RecentlyDeleted(self, backend, self.changes)
@@ -1897,19 +1898,19 @@ class Window(Adw.ApplicationWindow):
     ) -> None:
         """kind: "change" or "move". drop: a dragged event, shown in place. done: the toast."""
         ev = occ.event
-        snapshots = [self.backend.snapshot(ev.calendar, ev.uid)]
-        if edited.calendar and edited.calendar != ev.calendar:
-            # Undo removes it there again, or puts back the copy that was there already.
-            snapshots.append(self.backend.snapshot(edited.calendar, ev.uid))
-        drops = [drop] if drop else []
+        # Undo removes it from a new calendar again, or puts back the copy that was there already.
+        where = dict.fromkeys([ev.calendar, edited.calendar or ev.calendar])
 
-        def apply(scope: str | None):
+        def now() -> list:
+            return [self.backend.snapshot(calendar, ev.uid) for calendar in where]
+
+        def apply(scope: str | None, drops: list[Drop]) -> None:
             if scope is None:
                 self.drops.forget(drops)
                 self.refresh()  # put a dragged event back where it was
                 return
             try:
-                op = self.backend.plan_save(occ, edited, scope)
+                op = self.backend.plan_save(occ, replace(edited), scope)  # it may change edited
             except KeyError:
                 self.drops.forget(drops, refresh=True)
                 self.toast(_("That calendar isn’t available right now"))
@@ -1928,25 +1929,30 @@ class Window(Adw.ApplicationWindow):
 
             label = (_("Move “{title}”") if kind == "move" else _("Change “{title}”")).format(title=ev.title)
 
-            def write(drops: list[Drop] = ()) -> None:
-                self.changes.write(
-                    [op],
-                    label,
-                    # Undo also removes the event that "this and following" added.
-                    lambda results: snapshots + [(ev.calendar, uid, []) for uid in results if uid],
-                    saved,
-                    failure=_("Couldn’t save “{title}”").format(title=ev.title),
-                    drops=drops,
-                    again=write,
-                )
+            snapshots = now()
+            self.changes.write(
+                [op],
+                label,
+                # Undo also removes the event that "this and following" added.
+                lambda results: snapshots + [(ev.calendar, uid, []) for uid in results if uid],
+                saved,
+                failure=_("Couldn’t save “{title}”").format(title=ev.title),
+                drops=drops,
+                again=self.changes.unless_changed(now, lambda: apply(scope, [])),
+            )
 
-            write(drops)
-
+        drops = [drop] if drop else []
         series = self.backend.series(occ)
         if not occ.is_instance or not series.same_rule(edited) or edited.calendar != ev.calendar:
-            apply(Scope.ALL)  # changing the rule or calendar only makes sense for the series
+            apply(Scope.ALL, drops)  # changing the rule or calendar only makes sense for the series
         else:
-            ask_scope(self, kind, ev.title, apply, following=not self.backend.is_first(occ))
+            ask_scope(
+                self,
+                kind,
+                ev.title,
+                lambda scope: apply(scope, drops),
+                following=not self.backend.is_first(occ),
+            )
 
     def move_to_calendar(self, calendar_uid: str) -> None:
         """Move the selected events (whole series) to another calendar, with Undo."""
@@ -2228,15 +2234,17 @@ class Window(Adw.ApplicationWindow):
         def save(edited: Task):
             if edited.done and not task.done:
                 edited = finish(edited, date.today())
-            op, snapshots = self.backend.plan_save_task(edited), self.backend.task_snapshots(edited)
+
+            def now() -> list:
+                return self.backend.task_snapshots(edited)
 
             def write() -> None:
                 self.changes.write(
-                    [op],
+                    [self.backend.plan_save_task(edited)],
                     _("Change “{title}”").format(title=task.title),
-                    snapshots,
+                    now(),
                     failure=_("Couldn’t save “{title}”").format(title=task.title),
-                    again=write,
+                    again=self.changes.unless_changed(now, write),
                 )
 
             write()
@@ -2560,7 +2568,8 @@ class Window(Adw.ApplicationWindow):
         again: Callable[[], object] | None = None,
         button: str | None = None,
     ) -> None:
-        """again: something wasn't done. It stays, with a button to try once more."""
+        """undo: it's about undoing the last change. again: something wasn't done. It stays,
+        with a button to try once more; what happens meanwhile is said before it."""
         if self.quick_only:  # something went wrong with quick add: say it where it's seen
             self.quick_only = False
             self.present()
@@ -2569,12 +2578,24 @@ class Window(Adw.ApplicationWindow):
             # Undo is for the last change: the toasts about earlier ones make way.
             self.dismiss_undo()
             self._undo_toast = toast
-            toast.set_button_label(_("_Undo"))
-            toast.set_action_name("win.undo")
         if again:
+
+            def clicked(toast: Adw.Toast) -> None:
+                if toast in self._staying:  # once, also with two quick clicks
+                    self._staying.discard(toast)
+                    again()
+
             toast.set_timeout(0)
             toast.set_button_label(button or _("_Try Again"))
-            toast.connect("button-clicked", lambda _t: again())
+            toast.connect("button-clicked", clicked)
+            toast.connect("dismissed", self._staying.discard)
+        elif undo:
+            toast.set_button_label(_("_Undo"))
+            toast.set_action_name("win.undo")
+        if self._staying:
+            toast.set_priority(Adw.ToastPriority.HIGH)
+        if again:
+            self._staying.add(toast)
         # A dialog covers the window's own toasts.
         (self.deleted.dialog or self).toasts.add_toast(toast)
 

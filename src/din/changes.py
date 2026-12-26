@@ -102,12 +102,26 @@ class Changes:
             if toggles:
                 self.trash.toggle(toggles)
                 self.save_trash()
+            self.host.dismiss_undo()  # it was about the change before
             self.history.record(label, snaps, [*(e.id for e in kept), *toggles])
             if on_success:
                 on_success(results)
             self.host.update_actions()
 
         self.backend.run(run_all, done)
+
+    def unless_changed(self, now: Callable[[], list], write: Callable[[], None]) -> Callable[[], None]:
+        """What Try Again does: write again, but ask first if something was changed since
+        it failed. now: the snapshots of what write changes."""
+        before = now()
+
+        def again() -> None:
+            if now() == before:
+                write()
+                return
+            self.host.toast(_("Not saved: it has changed since then"), again=write, button=_("_Save Anyway"))
+
+        return again
 
     def _swap(self, source: list, target: list, anyway: bool = False) -> None:
         """Restore the newest entry of source, saving the current state to target. One at a
@@ -135,6 +149,7 @@ class Changes:
                         _("Not redone: it has changed since then")
                         if redo
                         else _("Not undone: it has changed since then"),
+                        undo=True,
                         again=lambda: source and source[-1] is entry and self._swap(source, target, True),
                         button=_("_Redo Anyway") if redo else _("_Undo Anyway"),
                     )

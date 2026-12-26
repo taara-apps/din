@@ -346,7 +346,7 @@ def test_a_change_made_elsewhere_isnt_undone_unasked(tmp_path):
     """The entry stays the newest one, however often it's tried."""
     window = Undoing(tmp_path, [("one", "a"), ("two", "b")], set())
     asked = []
-    window.toast = lambda text, again, button: asked.append((text, again, button))
+    window.toast = lambda text, undo, again, button: asked.append((text, again, button))
     for _n in range(2):
         window.changes.undo()
         window.changes.undo()  # pressed twice: the older one waits too
