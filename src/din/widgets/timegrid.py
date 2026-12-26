@@ -662,7 +662,7 @@ class _Header(Canvas):
                 )
             ]
         )
-        if self.show_focus() and target_day in self.view.dates():
+        if self.show_focus() and target_day in self.view.dates() and not self.view.selected_keys:
             c = self.view.dates().index(target_day)
             focus_ring(cr, m.gutter + c * cw, m.name_h, cw, h - m.name_h, pal)
 
@@ -1008,7 +1008,8 @@ class _Grid(Canvas):
             cr.arc(m.gutter + c * cw, y, 4, 0, 6.2832)
             cr.fill()
 
-        if self.show_focus() and isinstance(target, datetime) and target.date() in dates:
+        if self.show_focus() and isinstance(target, datetime) and target.date() in dates and free:
+            # Not while an event is selected: the arrow keys move that event then.
             c = dates.index(target.date())
             y = self._y(target, datetime.combine(target.date(), time()), m)
             focus_ring(cr, m.gutter + c * cw, y, cw, m.hour_h * KEY_STEP.total_seconds() / 3600, pal)
