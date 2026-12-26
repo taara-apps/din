@@ -173,6 +173,12 @@ class Calendar:
         self.index = self.tasks = self.titles = self.texts = None
         self.busy.clear()
 
+    def clear(self) -> None:
+        """Forget everything in it, to read it again."""
+        for kept in (self.items, self.unread, self.expansions, self.event_days):
+            kept.clear()
+        self.items_changed()
+
     def by_title(self) -> dict[str, tuple[str, Event]]:
         """Each title, folded -> (its words, the latest event that has it)."""
         if self.titles is None:
@@ -753,10 +759,7 @@ class Backend(GObject.Object):
         if self.calendar(cal.uid) is not cal:
             return GLib.SOURCE_REMOVE  # removed meanwhile
         if reset:
-            cal.items.clear()
-            cal.unread.clear()
-            cal.expansions.clear()
-            cal.event_days.clear()
+            cal.clear()
             if self._read_details(cal):
                 self.emit("calendars-changed")
         if removed:
@@ -1524,10 +1527,7 @@ class Backend(GObject.Object):
             self._expansion_zone = zone
             for cal in (*self.calendars.values(), *self.task_lists.values()):
                 comps = cal.components()
-                cal.items.clear()
-                cal.unread.clear()
-                cal.expansions.clear()
-                cal.event_days.clear()
+                cal.clear()
                 self._store(cal, comps, clone=False)
 
     def series(self, occ: Occurrence) -> Event:
