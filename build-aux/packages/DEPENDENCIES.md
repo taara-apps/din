@@ -11,7 +11,7 @@ optional, and checks this list by using Din.
 | PyGObject, pycairo | Python's way to GTK | doesn't start | GNOME runtime | `python3-gobject` | `python3-gi`, `python3-gi-cairo` |
 | GTK 4.18, libadwaita 1.7 | the whole app | doesn't start | GNOME runtime | `gtk4`, `libadwaita` | `gir1.2-gtk-4.0`, `gir1.2-adw-1` |
 | libecal, libedataserver | reading calendars | doesn't start | in the Flatpak | `evolution-data-server` | `gir1.2-ecal-2.0`, `gir1.2-edataserver-1.2` |
-| evolution-data-server | GNOME's calendars and online accounts | Din's own calendars and accounts still work | the desktop's | `evolution-data-server` | `evolution-data-server`, except on KDE (see below) |
+| evolution-data-server | GNOME's calendars and online accounts | no calendars from a link; Din's own calendars and accounts still work | the desktop's | `evolution-data-server` | `evolution-data-server`, except on KDE (see below) |
 | libical-glib | reading and writing `.ics` | doesn't start | in the Flatpak | `libical-glib` | `gir1.2-ical-3.0` |
 | descriptions of GLib and libxml2 for Python | libecal refers to them | doesn't start | GNOME runtime | `gobject-introspection` | `gir1.2-glib-2.0`, `gir1.2-freedesktop`, brought by the rest |
 | libsoup 3 | subscriptions, weather, places | doesn't start | GNOME runtime | `libsoup3` | `gir1.2-soup-3.0` |

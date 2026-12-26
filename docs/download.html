@@ -126,8 +126,8 @@
         </div>
         <ul class="requirements">
           <li><b>Linux</b><span>Made for GNOME; works on KDE Plasma, Xfce and other desktops too.</span></li>
-          <li><b>GNOME’s calendar service</b><span>To show Din’s calendars in GNOME Calendar. Comes with GNOME, and with the RPM and deb.</span></li>
-          <li><b>5 to 15 MB</b><span>Plus the GNOME libraries it shares with other apps, which come by themselves.</span></li>
+          <li><b>GNOME’s calendar service</b><span>To show Din’s calendars in GNOME Calendar. Also for calendars from a link. Comes with GNOME and with the RPM; on KDE, the deb leaves it out so your wallet stays as it is.</span></li>
+          <li><b>5 to 16 MB</b><span>Plus the GNOME libraries it shares with other apps, which come by themselves. The AppImage has them inside: 73 MB.</span></li>
         </ul>
       </div>
     </header>
@@ -175,11 +175,11 @@
         </div>
 
         <h3 id="update">Update</h3>
-        <p>Download the new file and install it the same way. Your events and settings stay as they are.</p>
+        <p>Download the new file and install it the same way. Your events and settings stay as they are. Coming from Din 2.0 with the RPM or deb? Open Din once afterwards, so <b>Start at Login</b> works again, and change a Quick Add shortcut to <code>taara-din --quick-add</code>.</p>
 
         <div class="callout">
           <svg class="icon" aria-hidden="true"><use href="#info"/></svg>
-          <p>Do you have the deb of Din 2.0? Run <code>sudo apt remove din</code> before you install this one. Ubuntu and Debian have another program called <code>din</code>, and an update of the system may put it in Din’s place. That’s why the package is called <code>taara-din</code> now. Your calendars stay. A keyboard shortcut for Quick Add needs the new command, <code>taara-din --quick-add</code>.</p>
+          <p>Do you have the deb of Din 2.0? Run <code>sudo apt remove din</code> before you install this one. Ubuntu and Debian have another program called <code>din</code>, and an update of the system may put it in Din’s place. That’s why the package is called <code>taara-din</code> now. Your calendars stay.</p>
         </div>
 
         <h3 id="uninstall">Uninstall</h3>
@@ -229,7 +229,7 @@ meson install -C build</code></pre>
           </details>
           <details>
             <summary>My calendars don’t show up <svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></summary>
-            <div><p>The calendars on your computer are in Din’s folder (<code>~/.var/app/io.github.taara_apps.Din/data/din/calendars/</code> in the Flatpak, <code>~/.local/share/din/calendars/</code> otherwise); the first time it starts, Din moves over the ones GNOME had. Add iCloud, Nextcloud and other servers in <b>Preferences → Accounts</b>, and Google or Microsoft 365 in GNOME’s <b>Settings → Online Accounts</b>. Then check that the calendars are shown in <b>Preferences → Calendars</b>.</p></div>
+            <div><p>The calendars on your computer are in Din’s folder (<code>~/.var/app/io.github.taara_apps.Din/data/din/calendars/</code> in the Flatpak, <code>~/.local/share/din/calendars/</code> otherwise); the first time it starts, Din moves over the ones GNOME had. Add iCloud, Nextcloud and other servers in <b>Preferences → Accounts</b>, and Google or Microsoft 365 in GNOME’s <b>Settings → Online Accounts</b>. On other desktops, Din can’t sign in to those two yet. Then check that the calendars are shown in <b>Preferences → Calendars</b>.</p></div>
           </details>
           <details>
             <summary>Reminders don’t come when Din is closed <svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></summary>
