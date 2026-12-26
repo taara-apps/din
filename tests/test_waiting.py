@@ -4,6 +4,7 @@
 """Reminders while Din is closed: the list it leaves, and the helper that waits."""
 
 import json
+import os
 import subprocess
 import sys
 import time
@@ -110,3 +111,15 @@ def test_an_appimage_starts_its_helper_from_the_file(monkeypatch):
     monkeypatch.setattr(waiting.os, "execv", Mock(side_effect=AssertionError))
     waiting.become("reminders")
     assert started.call_args.args[0] == ["/home/me/din.AppImage", "--reminders"]
+
+
+def test_a_reminder_comes_from_din_not_from_python(tmp_path):
+    """KDE writes the sender's name above a notification."""
+    code = (
+        "from gi.repository import GLib; from din import waiting; w = waiting.Waiting(); "
+        "w.register(None); print(GLib.get_application_name())"
+    )
+    env = os.environ | {"XDG_CONFIG_HOME": str(tmp_path), "XDG_DATA_HOME": str(tmp_path)}
+    env["GSETTINGS_BACKEND"] = "memory"
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env)
+    assert out.stdout.strip() == "Din", out.stderr
