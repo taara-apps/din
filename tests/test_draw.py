@@ -74,3 +74,11 @@ def test_month_weeks(monkeypatch, month, monday, sunday):
     assert draw.month_weeks(month) == monday
     monkeypatch.setattr(draw, "first_weekday", lambda: 6)
     assert draw.month_weeks(month) == sunday
+
+
+def test_a_day_of_another_year_says_which():
+    """A yearly task is due again on the same day of the next one."""
+    today = date.today()
+    assert str(today.year + 1) in draw.relative_day(date(today.year + 1, 12, 26))
+    far = date(today.year, 1 if today.month > 6 else 12, 9)
+    assert str(today.year) not in draw.relative_day(far)

@@ -179,6 +179,8 @@ def relative_day(d: date) -> str:
         return _("Tomorrow")
     if today < d < today + timedelta(days=7):
         return d.strftime("%A")
+    if d.year != today.year:
+        return d.strftime(date_format(N_("%a, %B %-d, %Y")))
     return d.strftime(date_format(N_("%a, %b %-d")))
 
 
