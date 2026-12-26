@@ -2402,7 +2402,7 @@ class Window(Adw.ApplicationWindow):
         label = _("Finish “{title}”") if done else _("Reopen “{title}”")
         text = _("“{title}” done")
         if done and not changed.done:  # it repeats
-            text = _("“{title}” done, due again {day}")
+            text = _("“{title}” done. Due again: {day}")
         text = text.format(title=task.title, day=relative_day(changed.due_date) if changed.due else "")
         # The Undo toast only once the change is in the history, or it would undo another one.
         self._write(
