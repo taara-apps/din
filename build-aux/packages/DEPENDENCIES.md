@@ -28,3 +28,9 @@ PyYAML come from the system because their builds fit a single Python version.
 
 Asked for politely (installed by default; Din copes without them): a desktop portal and
 GNOME Keyring, or any other keyring that speaks the Secret Service protocol.
+
+The AppImage brings all of it: the deb's list from Ubuntu 26.04, with GTK, Python and the C
+library (`appimage_libs.py`). It uses the system's C library instead when
+that one is newer, so the system's graphics driver loads. From the system it needs FUSE
+(`fuse3`; without it, start it with `--appimage-extract-and-run`), a graphics driver with
+`libgbm`, fonts and a D-Bus session.

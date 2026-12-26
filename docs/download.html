@@ -117,7 +117,7 @@
   <main id="main">
     <header class="page-head">
       <div class="wrap narrow">
-        <span class="eyebrow">Version 2.0.1</span>
+        <span class="eyebrow">Version 2.1.0</span>
         <h1>Download Din</h1>
         <p>For Fedora, Ubuntu, Debian and any other Linux. Din is free, and always will be.</p>
         <div class="actions left" hidden data-repo-only>
@@ -140,26 +140,32 @@
           <li>
             <div>
               <h3>Fedora 43 or later</h3>
-              <p>Get <a href="https://github.com/taara-apps/din/releases/download/v2.0.1/din-2.0.1-x86_64.rpm"><code>din-2.0.1-x86_64.rpm</code></a>, then run this in your Downloads folder:</p>
-              <pre><code>sudo dnf install ./din-2.0.1-x86_64.rpm</code></pre>
+              <p>Get <a href="https://github.com/taara-apps/din/releases/download/v2.1.0/taara-din-2.1.0-x86_64.rpm"><code>taara-din-2.1.0-x86_64.rpm</code></a>, then run this in your Downloads folder:</p>
+              <pre><code>sudo dnf install ./taara-din-2.1.0-x86_64.rpm</code></pre>
             </div>
           </li>
           <li>
             <div>
               <h3>Ubuntu 26.04, Debian 13, or later</h3>
-              <p>Get <a href="https://github.com/taara-apps/din/releases/download/v2.0.1/din-2.0.1-x86_64.deb"><code>din-2.0.1-x86_64.deb</code></a>, then run this in your Downloads folder:</p>
-              <pre><code>sudo apt install ./din-2.0.1-x86_64.deb</code></pre>
+              <p>Get <a href="https://github.com/taara-apps/din/releases/download/v2.1.0/taara-din-2.1.0-x86_64.deb"><code>taara-din-2.1.0-x86_64.deb</code></a>, then run this in your Downloads folder:</p>
+              <pre><code>sudo apt install ./taara-din-2.1.0-x86_64.deb</code></pre>
             </div>
           </li>
           <li>
             <div>
               <h3>Any other Linux, or an older one</h3>
-              <p>Get <a href="https://github.com/taara-apps/din/releases/download/v2.0.1/din-2.0.1.flatpak"><code>din-2.0.1.flatpak</code></a>, then run this in your Downloads folder:</p>
-              <pre><code>flatpak install --user ./din-2.0.1.flatpak</code></pre>
+              <p>Get <a href="https://github.com/taara-apps/din/releases/download/v2.1.0/din-2.1.0.flatpak"><code>din-2.1.0.flatpak</code></a>, then run this in your Downloads folder:</p>
+              <pre><code>flatpak install --user ./din-2.1.0.flatpak</code></pre>
+            </div>
+          </li>
+          <li>
+            <div>
+              <h3>Nothing to install: the AppImage</h3>
+              <p>Get <a href="https://github.com/taara-apps/din/releases/download/v2.1.0/din-2.1.0-x86_64.AppImage"><code>din-2.1.0-x86_64.AppImage</code></a>. In Files, right-click it, choose <b>Properties</b>, and turn on <b>Executable as Program</b>. Then double-click it. Keep the file where it is: it is Din.</p>
             </div>
           </li>
         </ul>
-        <p>Then find Din among your apps. New here? The <a href="guide.html#getting-started">User Guide</a> shows you around. The <a href="https://github.com/taara-apps/din/releases/tag/v2.0.1">release page</a> has the checksums.</p>
+        <p>Then find Din among your apps. New here? The <a href="guide.html#getting-started">User Guide</a> shows you around. The <a href="https://github.com/taara-apps/din/releases/tag/v2.1.0">release page</a> has the checksums.</p>
         <p>The first time, Flatpak also downloads GNOME’s runtime, which other GNOME apps share. If it asks to add Flathub for that, say yes.</p>
         <div class="callout">
           <svg class="icon" aria-hidden="true"><use href="#info"/></svg>
@@ -169,15 +175,20 @@
         <h3 id="update">Update</h3>
         <p>Download the new file and install it the same way. Your events and settings stay as they are.</p>
 
+        <div class="callout">
+          <svg class="icon" aria-hidden="true"><use href="#info"/></svg>
+          <p>Do you have the deb of Din 2.0? Run <code>sudo apt remove din</code> before you install this one. Ubuntu and Debian have another program called <code>din</code>, and an update of the system may put it in Din’s place. That’s why the package is called <code>taara-din</code> now. Your calendars stay. A keyboard shortcut for Quick Add needs the new command, <code>taara-din --quick-add</code>.</p>
+        </div>
+
         <h3 id="uninstall">Uninstall</h3>
-        <p>Remove Din in your software app, or run the line for your file:</p>
-        <pre><code>sudo dnf remove din
-sudo apt remove din
+        <p>Remove Din in your software app, or run the line for your file. For the AppImage, turn off <b>Start at Login</b> in Din, then delete the file.</p>
+        <pre><code>sudo dnf remove taara-din
+sudo apt remove taara-din
 flatpak uninstall io.github.taara_apps.Din</code></pre>
-        <p>Your calendars and settings stay on the computer for when you install Din again: in <code>~/.var/app/io.github.taara_apps.Din</code> for the Flatpak, and in <code>~/.local/share/din</code> for the RPM and deb. Deleting that folder, or adding <code>--delete-data</code> to the Flatpak’s line, deletes <b>every event in the calendars Din keeps on this computer</b>: choose <b>Export Events…</b> in Din first. Events in online accounts stay in the account.</p>
+        <p>Your calendars and settings stay on the computer for when you install Din again: in <code>~/.var/app/io.github.taara_apps.Din</code> for the Flatpak, and in <code>~/.local/share/din</code> for the RPM, deb and AppImage. Deleting that folder, or adding <code>--delete-data</code> to the Flatpak’s line, deletes <b>every event in the calendars Din keeps on this computer</b>: choose <b>Export Events…</b> in Din first. Events in online accounts stay in the account.</p>
 
         <h3 id="switch">Changing From One Kind to Another</h3>
-        <p>The Flatpak keeps its calendars apart from the RPM and deb. To take them with you, choose <b>Export Events…</b> in the one you have, and <b>Import From File…</b> in the new one, before you uninstall.</p>
+        <p>The Flatpak keeps its calendars apart from the RPM, deb and AppImage, which share theirs. To take them with you, choose <b>Export Events…</b> in the one you have, and <b>Import From File…</b> in the new one, before you uninstall.</p>
       </section>
 
       <section class="dl-section" id="build" aria-labelledby="build-title">
@@ -228,13 +239,32 @@ meson install -C build</code></pre>
           </details>
           <details>
             <summary>My events don’t appear in the Activities search <svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></summary>
-            <div><p>GNOME Shell looks for search providers when you log in, so log out and back in once after installing Din.</p></div>
+            <div><p>With the Flatpak, turn on Din in GNOME’s <b>Settings → Search</b>. With the RPM or deb, log out and back in once after installing Din. The AppImage can’t show events there.</p></div>
           </details>
         </div>
       </section>
 
       <section class="dl-section" id="release-notes" aria-labelledby="notes-title">
         <h2 id="notes-title">What’s New</h2>
+        <article class="release">
+          <header>
+            <h3>Din 2.1</h3>
+            <time datetime="2026-12-26">December 26, 2026</time>
+          </header>
+          <p>Din is quicker, harder to lose a change in, and comes as an AppImage too, for Linux systems the other files are too new for.</p>
+          <ul>
+            <li>Add an event from any app: a small Quick Add window, opened with a keyboard shortcut of your own.</li>
+            <li>Changes show as soon as you make them. Preferences open in under half the time, and search results come sooner.</li>
+            <li>A change that couldn’t be saved can be tried again, and Undo leaves alone what was changed somewhere else since.</li>
+            <li>Moving or dragging an event never loses it, also when the connection breaks off.</li>
+            <li>Swipe sideways on a touchpad or touchscreen to go to the next or previous days.</li>
+            <li>Tasks can show at the time they’re due, in the day and week views.</li>
+            <li>Five looks for the app icon, and Din can call itself Calendar.</li>
+            <li>Preferences are sorted anew, with an Advanced page.</li>
+            <li>French is complete.</li>
+            <li>The RPM and the deb are now called taara-din, as Debian and Ubuntu have another program called din. The command is taara-din as well.</li>
+          </ul>
+        </article>
         <article class="release">
           <header>
             <h3>Din 2.0</h3>

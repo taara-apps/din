@@ -28,11 +28,14 @@ Download the file for your system from the [latest release](https://github.com/t
 
 | You have | Get | Then, in your Downloads folder |
 | --- | --- | --- |
-| Fedora 43 or later | `din-2.0.1-x86_64.rpm` | `sudo dnf install ./din-2.0.1-x86_64.rpm` |
-| Ubuntu 26.04, Debian 13, or later | `din-2.0.1-x86_64.deb` | `sudo apt install ./din-2.0.1-x86_64.deb` |
-| Any other Linux, or an older one | `din-2.0.1.flatpak` | `flatpak install --user ./din-2.0.1.flatpak` |
+| Fedora 43 or later | `taara-din-2.1.0-x86_64.rpm` | `sudo dnf install ./taara-din-2.1.0-x86_64.rpm` |
+| Ubuntu 26.04, Debian 13, or later | `taara-din-2.1.0-x86_64.deb` | `sudo apt install ./taara-din-2.1.0-x86_64.deb` |
+| Any other Linux, or an older one | `din-2.1.0.flatpak` | `flatpak install --user ./din-2.1.0.flatpak` |
+| Nothing you want to install to | `din-2.1.0-x86_64.AppImage` | `chmod +x din-2.1.0-x86_64.AppImage`, then open it |
 
-To build the Flatpak yourself, install the builder and the GNOME SDK once, then run the build script. It installs Din for you and makes `din-2.0.1.flatpak` to share:
+The RPM and the deb are called `taara-din`, and so is their command, because Debian and Ubuntu have another package called `din`. If you have the 2.0 deb, remove it first with `sudo apt remove din`, or an update of the system may replace it with that other program. Your calendars stay.
+
+To build the Flatpak yourself, install the builder and the GNOME SDK once, then run the build script. It installs Din for you and makes `din-2.1.0.flatpak` to share:
 
 ```sh
 flatpak install --user flathub org.flatpak.Builder org.gnome.Sdk//51
@@ -42,7 +45,7 @@ tools/build-flatpak.sh
 To build a package of each kind, without installing anything, run these. They need `podman`, and put everything in `dist/`:
 
 ```sh
-tools/build-packages.sh   # an RPM, a deb and a Flatpak
+tools/build-packages.sh   # an RPM, a deb, an AppImage and a Flatpak
 tools/test-packages.sh    # installs and uses each on clean systems, in containers
 ```
 
@@ -144,7 +147,7 @@ The event editor supports:
 
 As you type, each phrase Din understood is underlined with dots, and the date, time, repeat and place are highlighted too; what will be added shows below.
 
-**Quick add from any app:** `din --quick-add` (in the Flatpak, `flatpak run io.github.taara_apps.Din --quick-add`) opens a small window to add an event or a task, and closes when it's added; Shift+Enter keeps it open for the next one. Make a shortcut for that command in your system's keyboard settings. **Preferences → Advanced** has the command to copy.
+**Quick add from any app:** `taara-din --quick-add` (in the Flatpak, `flatpak run io.github.taara_apps.Din --quick-add`) opens a small window to add an event or a task, and closes when it's added; Shift+Enter keeps it open for the next one. Make a shortcut for that command in your system's keyboard settings. **Preferences → Advanced** has the command to copy.
 
 Quick add understands English phrasing: dates (today, tomorrow, friday, next friday, sep 30, 9/30, the 1st, in 3 days), several days (oct 3-7, this weekend), times (1pm, 13:00, noon, half past seven, 1-2pm, from 9 to 11am, at 8 in the evening, in 20 minutes), lengths (for 2 hours), “all day”, repeats (every day, every monday and thursday, weekdays, every other week) that can end (until june, for 10 days, 6 times) and places (@ Room 4, or “at” followed by a name). The preview under the text shows what it understood.
 
