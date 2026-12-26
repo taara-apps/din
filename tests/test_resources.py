@@ -3,8 +3,13 @@
 
 """The compiled GResource must be rebuilt after UI, CSS or icon changes."""
 
+import gettext
 import re
+import shutil
+import subprocess
 from pathlib import Path
+
+import pytest
 
 PKG = Path(__file__).resolve().parents[1] / "src" / "din"
 
@@ -79,3 +84,17 @@ def test_every_icon_is_in_the_resources():
     listed = (PKG / "din.gresource.xml").read_text()
     icons = [p.relative_to(PKG).as_posix() for p in (PKG / "icons").rglob("*.svg")]
     assert icons and [i for i in icons if i not in listed] == []
+
+
+@pytest.mark.skipif(not shutil.which("msgfmt"), reason="needs gettext")
+def test_the_compiled_translations_are_the_ones_in_po(tmp_path):
+    """After changing one: tools/update-translations.sh."""
+    for lang in (PKG.parents[1] / "po" / "LINGUAS").read_text().split():
+        new = tmp_path / f"{lang}.mo"
+        subprocess.run(["msgfmt", "-o", new, PKG.parents[1] / "po" / f"{lang}.po"], check=True)
+        texts = []
+        for path in (new, PKG / "locale" / lang / "LC_MESSAGES" / "din.mo"):
+            with path.open("rb") as file:
+                texts.append(gettext.GNUTranslations(file)._catalog)
+            texts[-1].pop("")  # when it was made
+        assert texts[0] == texts[1]
