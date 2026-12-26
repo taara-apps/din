@@ -27,6 +27,7 @@ from .calendars import (
 from .dialogs import add_row, fit_height, note
 from .draw import fmt_time, fmt_when
 from .editor import open_uri
+from .letgo import weakly
 from .preferences import PreferencesDialog, subpage
 from .style import check_css_class, color_css_class
 
@@ -510,7 +511,7 @@ class AccountsPage(Adw.PreferencesPage):
 
         self._others = Adw.PreferencesGroup(visible=False)
         self.add(self._others)
-        when_gnome_settings_known(self._show_others)
+        when_gnome_settings_known(weakly(self._show_others))  # it may be closed by then
 
         moving = Adw.PreferencesGroup(title=_("Moving From Another App"))
         moving.add(add_row(_("_Bring Calendars Over…"), "din-bring-over-symbolic", window.bring_calendars))
@@ -537,15 +538,14 @@ class AccountsPage(Adw.PreferencesPage):
                     "You find it in the calendar’s settings on the web."
                 )
             )
-            row = add_row(
-                _("_Subscribe to Calendar…"),
-                "list-add-symbolic",
-                lambda: subscribe_dialog(self._backend, self),
-            )
+            row = add_row(_("_Subscribe to Calendar…"), "list-add-symbolic", weakly(self._subscribe))
         else:
             return
         self._others.add(row)
         self._others.set_visible(True)
+
+    def _subscribe(self) -> None:
+        subscribe_dialog(self._backend, self)
 
     def _set(self, key: str, value: object) -> None:
         self._config[key] = value

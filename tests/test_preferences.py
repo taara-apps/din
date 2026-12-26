@@ -164,7 +164,11 @@ def test_looking_at_the_time_zones_changes_nothing(monkeypatch, zones):
     app.window.apply_settings.assert_called_once()
 
 
-def test_pages_never_opened_are_freed_with_the_dialog(monkeypatch):
+@pytest.mark.parametrize("gnome", [True, False])
+def test_pages_never_opened_are_freed_with_the_dialog(monkeypatch, gnome):
+    """Also if the answer whether GNOME Settings is there comes after it's closed."""
+    ask = lambda then: GLib.idle_add(lambda: then(gnome) and False)  # noqa: E731
+    monkeypatch.setattr("din.widgets.accounts.when_gnome_settings_known", ask)
     dialog = opened(monkeypatch)[0]
     them = [ref(dialog), *map(ref, dialog._pages)]
     let_go(dialog)
