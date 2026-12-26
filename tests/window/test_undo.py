@@ -109,3 +109,14 @@ def test_an_event_that_may_be_in_both_calendars_can_be_put_back(din, other):
     assert din.titles() == ["Lunch", "Lunch"]
     din.press("_Undo")
     assert din.titles() == ["Lunch"] and din.pick("Lunch")[0].event.calendar == occ.event.calendar
+
+
+def test_only_one_question_about_undoing_and_only_while_it_makes_sense(din, lunch):
+    change_elsewhere(din, "Lunch with Sam", "Lunch with Sam and Kim")
+    for _n in range(3):
+        din.do("undo")
+        din.settle()
+    assert len(din.window._staying) == 1
+    din.add("Dinner", datetime.now() + timedelta(days=2))  # Undo is about this one now
+    din.pause(0.5)
+    assert not din.window._staying and not message(din)
