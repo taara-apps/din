@@ -6,7 +6,7 @@ website. Score each release the same way, on real desktops, to see if it gets be
 | Way to install | 2.0.1 | 2.1.0 | What still costs points |
 | --- | --- | --- | --- |
 | RPM, Fedora (GNOME) | 72 | 72 | choosing a file −5, warnings −4, wrong name or icon −4, no updates −15 |
-| RPM, Fedora KDE | 72 | 72 | choosing a file −5, warnings −4, wrong name or icon −4, no updates −15 |
+| RPM, Fedora KDE | 52 | 72 | choosing a file −5, warnings −4, wrong name or icon −4, no updates −15 |
 | deb, Ubuntu 26.04 | 43 | 68 | choosing a file −5, warnings ×2 −8, wrong name or icon −4, no updates −15 |
 | deb, Kubuntu 26.04 | 23 | 68 | choosing a file −5, warnings ×2 −8, wrong name or icon −4, no updates −15 |
 | Flatpak, Fedora | 68 | 68 | choosing a file −5, second password −4, disk space −5, no updates −15, system search −3 |

@@ -33,7 +33,7 @@ Download the file for your system from the [latest release](https://github.com/t
 | Any other Linux, or an older one | `din-2.1.0.flatpak` | `flatpak install --user ./din-2.1.0.flatpak` |
 | Nothing you want to install to | `din-2.1.0-x86_64.AppImage` | `chmod +x din-2.1.0-x86_64.AppImage`, then open it |
 
-The RPM and the deb bring everything they need. Two things may be missing for the others:
+The RPM and the deb bring everything they need (on KDE, calendars from a link also need `evolution-data-server`). Two things may be missing for the others:
 
 - **Flatpak:** Ubuntu and Debian don't come with it. Run `sudo apt install flatpak` first (on Arch, `sudo pacman -S flatpak`), and restart the computer once Din is installed, so it shows among your apps.
 - **AppImage:** it needs FUSE, which nearly every desktop has. If nothing opens, install `fuse3` with `apt`, `dnf` or `pacman`.
