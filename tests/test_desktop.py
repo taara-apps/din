@@ -62,7 +62,13 @@ def test_the_chosen_icon_stays_when_din_starts_again(home, monkeypatch):
 
 @pytest.mark.parametrize("command", ["", "/usr/bin/din"])
 @pytest.mark.parametrize(
-    "icon", ["<svg/>", desktop._icon("night") + "<!-- mine -->", desktop._sealed("kde")[1:]]
+    "icon",
+    [
+        "<svg/>",
+        desktop._icon("night") + "<!-- mine -->",
+        desktop._sealed("kde")[1:],
+        desktop._sealed("kde") + "<!-- mine -->",
+    ],
 )
 def test_an_icon_the_person_made_is_theirs(home, monkeypatch, command, icon):
     desktop.install()  # what the source copy left is taken away, but not this

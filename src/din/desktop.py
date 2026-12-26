@@ -47,6 +47,7 @@ AUTOSTART_PATH = _config_home() / "autostart" / f"{APP_ID}.desktop"
 # Lets GNOME Shell start Din for searches when it isn't running.
 DBUS_SERVICE_PATH = _data_home() / "dbus-1" / "services" / f"{APP_ID}.service"
 
+SIGNATURE = "<!-- Written by Din "
 # Icons written before Din signed them, up to 2.0.1.
 UNSIGNED = ("bd65478a0e205c20", "d7bc7c5d7b359a84", "7e5301f8488c5b90")
 
@@ -128,10 +129,13 @@ def _seal(svg: str) -> str:
     return hashlib.sha256(svg.encode()).hexdigest()[:16]
 
 
+def _signed(svg: str) -> str:
+    return f"{svg}{SIGNATURE}{_seal(svg)} -->\n"
+
+
 def _sealed(look: str) -> str:
     """The icon as Din writes it: signed, so that Din knows it again, also in later versions."""
-    svg = _icon(look)
-    return f"{svg}<!-- Written by Din {_seal(svg)} -->\n"
+    return _signed(_icon(look))
 
 
 def _is_theirs() -> bool:
@@ -142,8 +146,9 @@ def _is_theirs() -> bool:
         return ICON_PATH.is_symlink()
     except (OSError, UnicodeDecodeError):
         return True
-    svg, _mark, seal = svg.partition("<!-- Written by Din ")
-    return _seal(svg) not in (seal[:16], *UNSIGNED)
+    if _seal(svg) in UNSIGNED:
+        return False
+    return svg != _signed(svg.partition(SIGNATURE)[0])
 
 
 def set_icon(look: str) -> bool:
