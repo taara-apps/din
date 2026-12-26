@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable
 
 from gi.repository import Adw, Gdk, Gtk
@@ -55,6 +56,19 @@ class QuickAddWindow(Adw.ApplicationWindow):
         keys = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
         keys.connect("key-pressed", self._on_key)
         self.add_controller(keys)
+
+    def do_realize(self) -> None:
+        """When this is Din's first window, GTK picks how to draw here, for as long as Din
+        runs. OpenGL starts in half the time of GTK's own choice, Vulkan, which is most of
+        the wait for this window. Someone's own GSK_RENDERER is left as it is."""
+        choose = "GSK_RENDERER" not in os.environ
+        if choose:
+            os.environ["GSK_RENDERER"] = "gl"
+        try:
+            Adw.ApplicationWindow.do_realize(self)
+        finally:
+            if choose:  # not for the programs Din opens
+                del os.environ["GSK_RENDERER"]
 
     def _on_key(self, _controller, keyval: int, _code, state: Gdk.ModifierType) -> bool:
         if keyval == Gdk.KEY_Escape:

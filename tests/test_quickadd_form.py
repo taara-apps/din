@@ -4,6 +4,7 @@
 """Quick add's form: what it shows while you type, what it adds, and moving to a small
 window of its own and back. (test_quickadd.py is about understanding the text.)"""
 
+import os
 from datetime import date, datetime, time, timedelta
 from types import SimpleNamespace
 
@@ -12,7 +13,9 @@ import pytest
 import din.application  # noqa: F401  (loads the UI files)
 from din.model.models import Event, Task
 from din.model.templates import Template, Templates
+from din.widgets import quickwindow
 from din.widgets.quickadd import QuickAdd
+from din.widgets.quickwindow import QuickAddWindow
 
 from gi.repository import Adw, GLib, GObject, Gtk  # isort: skip
 
@@ -225,3 +228,18 @@ def test_it_goes_under_the_button_that_shows(host, quick):
         GLib.MainContext.default().iteration(False)
     assert quick.get_parent() is None
     window.destroy()
+
+
+@pytest.mark.parametrize("own_choice", [None, "cairo"])
+def test_the_small_window_chooses_how_to_draw_for_itself_alone(monkeypatch, own_choice):
+    """Programs Din opens don't inherit it, and someone's own choice is kept."""
+    if own_choice:
+        monkeypatch.setenv("GSK_RENDERER", own_choice)
+    else:
+        monkeypatch.delenv("GSK_RENDERER", raising=False)
+    seen = []
+    base = SimpleNamespace(do_realize=lambda _w: seen.append(os.environ.get("GSK_RENDERER")))
+    monkeypatch.setattr(quickwindow, "Adw", SimpleNamespace(ApplicationWindow=base))
+    QuickAddWindow.do_realize(None)
+    assert seen == [own_choice or "gl"]
+    assert os.environ.get("GSK_RENDERER") == own_choice
