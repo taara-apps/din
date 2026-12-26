@@ -20,9 +20,9 @@ It stays quick with big calendars: years of history, many repeating events, thou
   <a href="https://taara-apps.github.io/assets/video/din-film-hq.mp4">▶ Watch the film, with sound</a> (82 seconds) · <a href="https://taara-apps.github.io/#/din">See Din's page</a>
 </p>
 
-The film shows the next version of Din, with a new look. Version 1.0.0, the one you can download today, looks older and doesn't have everything in it yet.
-
 ## Install
+
+**2.1.0 isn't out yet**, so its files below aren't there yet. Until then, get 2.0.1 as [Din's website](https://taara-apps.github.io/din/download.html) explains. On Ubuntu and Debian, that's the Flatpak.
 
 Download the file for your system from the [latest release](https://github.com/taara-apps/din/releases/latest), or see [Din's website](https://taara-apps.github.io/din/download.html) for more help:
 
