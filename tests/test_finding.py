@@ -8,14 +8,15 @@ from types import SimpleNamespace
 
 import pytest
 
-from din.model.eds import Backend, Calendar
+from din.model.eds import Backend, Calendar, Parsed
+from din.model.ical import local_tzid
 from din.model.models import Event, Occurrence, overlaps
 
 
 class Kept(Calendar):
     """A calendar without the calendar service."""
 
-    visible, color = True, "#3584e4"
+    uid, visible, color = "kept", True, "#3584e4"
 
     def put(self, uid: str, title: str, day: int = 1, key: int | None = None, **more) -> Event:
         start = datetime(2026, 3, 1, 9) + timedelta(days=day - 1)
@@ -133,3 +134,20 @@ def test_a_series_is_found_when_it_is_next_or_was_last(home, search, days, found
         home.put("a", "Standup", day, key=key)
     when = datetime(2026, 3, 1) + timedelta(days=(found or 0) - 1)
     assert search("standup") == ([("Standup", when.day)] if found else [])
+
+
+def test_searching_while_a_file_is_read_again_brings_nothing_back(home, search):
+    """Another program renamed the calendar and deleted its events: that's told before the
+    new events are in, and an open search looks at once."""
+    home.put("a", "Lunch", 12)
+    assert search("lunch") == [("Lunch", 12)]
+    found = []
+    backend = SimpleNamespace(
+        calendar=lambda _uid: home,
+        _read_details=lambda _cal: True,
+        emit=lambda _signal: found.append(search("lunch")),
+        _queue_changed=lambda _cal: None,
+        _merge=lambda cal, parsed: Backend._merge(backend, cal, parsed),
+    )
+    Backend._on_file_change(backend, home, Parsed(local_tzid(), []), [], reset=True)
+    assert found == [[]] and not home.items
