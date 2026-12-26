@@ -7,13 +7,14 @@ from __future__ import annotations
 
 import sys
 from collections.abc import Callable, Collection
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from datetime import date, datetime, time, timedelta
 
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Graphene, Gtk, Pango
 
 from . import desktop, places, printing, weather, worldclock
 from .config import Config
+from .drops import Drop, Drops
 from .i18n import N_, _, ngettext, pgettext
 from .layout import Change, align_starts, same_length, space_evenly
 from .model import accounts, ical, repeat
@@ -31,8 +32,6 @@ from .model.models import (
     Scope,
     Task,
     TaskMark,
-    overlaps,
-    sort_occurrences,
 )
 from .model.quickadd import parse as quick_parse
 from .model.tasks import finish
@@ -103,8 +102,6 @@ MENU_CALENDARS = 8  # shown in an event's own menu; more of them go in a submenu
 PROGRESS_FROM = 200  # imports bigger than this show a progress row
 SIDEBAR_ROWS = 3  # upcoming events and open tasks shown before "Show More"
 LOCAL_BACKENDS = ("local", "holidays", "contacts", "weather")
-DROP_WAIT_MS = 5000  # longest to show a saved drop the calendar hasn’t reported yet
-DROP_SETTLE_MS = 600  # after quick drags there and back
 
 # Event shortcuts that would clash with text editing (copy, paste, delete,
 # undo, select all) only apply while the calendar has focus, not in dialogs.
@@ -150,22 +147,6 @@ def describe_occurrence(occ: Occurrence, calendar_name: str = "") -> str:
 
 def count_label(n: int) -> str:
     return ngettext("{n} event", "{n} events", n).format(n=n)
-
-
-@dataclass(eq=False)
-class Drop:
-    """A dragged event, shown where it was dropped until the calendar reports the change."""
-
-    old_key: tuple | None  # the occurrence it replaces; None for a copy
-    shown: Occurrence
-    saved: bool = False
-    arrived: bool = False  # its calendar has it, maybe before the write is finished
-    drag: int = 0  # which drag it's from: several events can be dragged at once
-    uid: str | None = None  # a copy's own, once it's saved
-
-    def goes_on(self, earlier: Drop) -> bool:
-        """Was it dragged on from where the earlier drag had left it?"""
-        return self.drag > earlier.drag and self.old_key == earlier.shown.key
 
 
 def one_off(ev: Event) -> Event:
@@ -263,8 +244,7 @@ class Window(Adw.ApplicationWindow):
         self._undo_toast: Adw.Toast | None = None  # the one about the last change
         self._swapping = False  # an undo or redo is being written
         self._swaps: list[tuple[list, list]] = []  # those asked for meanwhile
-        self._drops: list[Drop] = []  # dragged events waiting for the calendar to save them
-        self._drags = 0  # so far
+        self.drops = Drops(backend, self.refresh)  # dragged events waiting for their calendars
 
         self.set_default_size(config["width"], config["height"])
         if desktop.DEVEL:  # libadwaita's striped header bar, so it's never mistaken for the release
@@ -774,7 +754,7 @@ class Window(Adw.ApplicationWindow):
             view.set_busy_days(self.backend.busy_days(start.year))
             occs = []
         else:
-            occs = self._with_drops(self.backend.occurrences(start, end), start, end)
+            occs = self.drops.over(self.backend.occurrences(start, end), start, end)
         pending = self._select_after_refresh  # events just created, once they appear
         found = [o for o in occs if o.key in pending] if pending else []
         if found:
@@ -1572,10 +1552,10 @@ class Window(Adw.ApplicationWindow):
                     self.toast(failure or _("Couldn’t save the change"), again=again)
                 if on_failure:
                     on_failure()
-                self._forget_drops(drops)
+                self.drops.forget(drops)
                 self.refresh()
                 return
-            self._saved_drops(drops)
+            self.drops.saved(drops)
             results, snaps = written
             if toggles:
                 self.trash.toggle(toggles)
@@ -1980,106 +1960,16 @@ class Window(Adw.ApplicationWindow):
     def _spaced(self, occs: list[Occurrence]) -> list[Change]:
         return space_evenly(occs, self.config["snap-minutes"])
 
-    # -- dropped events ---------------------------------------------------------------
-    # A drop is written in the background, and the calendar reports the change a
-    # moment later. Until then the event is shown where it was dropped, so it doesn't
-    # jump back to where it came from.
-
     def _drop(self, shown: list[tuple[Occurrence | None, Occurrence]]) -> list[Drop]:
         """Show events in place of others (None for a new copy) until they're saved."""
-        self._drags += 1
-        drops = [Drop(occ.key if occ else None, new, drag=self._drags) for occ, new in shown]
-        self._drops += drops
+        drops = self.drops.add(shown)
         new = {d.old_key: d.shown for d in drops if d.old_key}
         self.selection = [new.get(o.key, o) for o in self.selection]  # they stay selected
         self.refresh()
         return drops
 
-    def _with_drops(self, occs: list[Occurrence], start: datetime, end: datetime) -> list[Occurrence]:
-        if not self._drops:
-            return occs
-        hidden = {d.old_key for d in self._drops}
-        shown = [o for o in occs if o.key not in hidden]
-        # Once the calendar has the change, the event itself is in occs (with another UID,
-        # when "this and following" made it an event of its own).
-        present = {(o.event.calendar, o.event.title, o.start, o.end) for o in shown}
-        for d in self._drops:
-            o = d.shown
-            if any(later.goes_on(d) for later in self._drops):
-                continue  # dragged on from there before it was saved
-            if (o.event.calendar, o.event.title, o.start, o.end) not in present and overlaps(
-                o.start, o.end, start, end
-            ):
-                shown.append(o)
-        return sort_occurrences(shown)
-
-    def _saved_drops(self, drops: list[Drop]) -> None:
-        """The calendar reports the saved change right after the write returns; if it
-        doesn't (a slow or remote calendar), stop waiting after a while."""
-        for drop in drops:
-            drop.saved = True
-        self._forget_drops([d for d in drops if d.arrived], refresh=True)
-
-        def give_up():
-            self._forget_drops(drops, refresh=True)
-            return GLib.SOURCE_REMOVE
-
-        if drops:
-            GLib.timeout_add(DROP_WAIT_MS, give_up)
-
-    def _forget_drops(self, drops: list[Drop], refresh: bool = False) -> None:
-        left = [d for d in self._drops if d not in drops]
-        if len(left) != len(self._drops):
-            self._drops = left
-            if refresh:
-                self.refresh()
-
-    def _settled(self, chain: list[Drop]) -> bool:
-        if self._has(chain[-1]):
-            self._forget_drops(chain, refresh=True)
-        return GLib.SOURCE_REMOVE
-
-    def _has(self, drop: Drop) -> bool:
-        """Does its calendar show the event where it was dropped?"""
-        o = drop.shown
-        cal = self.backend.calendar(o.event.calendar)
-        there = self.backend.occurrences(o.start, o.start + timedelta(minutes=1), [cal]) if cal else []
-        return any((e.event.title, e.start, e.end) == (o.event.title, o.start, o.end) for e in there)
-
-    def _is_waiting(self, drop: Drop) -> bool:
-        """Does its calendar still have the event where it was dragged from? Another
-        calendar's report, or one about another event, can come first."""
-        cal = self.backend.calendar(drop.shown.event.calendar)
-        if cal is None:
-            return False
-        if cal.uid not in self.backend.reported:
-            return True
-
-        if self._has(drop):
-            return False
-        if drop.old_key is None:  # new: until it's there, maybe not as it was sent
-            return drop.uid is None or drop.uid not in cal.items
-        start = drop.old_key[2]
-        there = self.backend.occurrences(start, start + timedelta(minutes=1), [cal])
-        return any(o.key == drop.old_key for o in there)
-
     def _on_backend_changed(self, *_args) -> None:
-        waiting: list[Drop] = []
-        for drop in self._drops:
-            # Dragged twice quickly, the calendar may have reported only the first change.
-            follows = any(drop.goes_on(d) for d in waiting)
-            drop.arrived = drop.arrived or not (follows or self._is_waiting(drop))
-            if not (drop.saved and drop.arrived):
-                waiting.append(drop)
-        self._drops = waiting
-        for drop in waiting:
-            # Dragged there and back, it's where the first drag began, so that one never
-            # seems to arrive. The calendar may also pass by on its way: wait a little.
-            chain = [drop]
-            while later := next((d for d in waiting if d.goes_on(chain[-1])), None):
-                chain.append(later)
-            if len(chain) > 1 and all(d.saved for d in chain) and self._has(chain[-1]):
-                GLib.timeout_add(DROP_SETTLE_MS, self._settled, chain)
+        self.drops.calendars_changed()
         self.refresh()
         self._refresh_lists()
 
@@ -2096,17 +1986,17 @@ class Window(Adw.ApplicationWindow):
 
         def apply(scope: str | None):
             if scope is None:
-                self._forget_drops(drops)
+                self.drops.forget(drops)
                 self.refresh()  # put a dragged event back where it was
                 return
             try:
                 op = self.backend.plan_save(occ, edited, scope)
             except KeyError:
-                self._forget_drops(drops, refresh=True)
+                self.drops.forget(drops, refresh=True)
                 self.toast(_("That calendar isn’t available right now"))
                 return
             except (ValueError, OverflowError):  # past the end of time, or a rule that makes no sense
-                self._forget_drops(drops, refresh=True)
+                self.drops.forget(drops, refresh=True)
                 self.toast(_("Couldn’t save “{title}”").format(title=ev.title))
                 return
 
@@ -2622,7 +2512,7 @@ class Window(Adw.ApplicationWindow):
                     self.history.put_back()
                 else:
                     self.history.done(target, before)
-                    self._drops = [d for d in self._drops if not d.saved]  # what was dragged may be back
+                    self.drops.forget_saved()
                     if deleted:
                         self.trash.toggle(deleted)
                         self._save_trash()
