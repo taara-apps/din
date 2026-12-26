@@ -56,7 +56,7 @@ def test_dragged_to_another_day_and_deleted(din, milk):
     din.settle()
     assert din.backend.tasks() == []
     entry = din.window.trash.shown()[0]
-    din.window.restore_deleted(entry, "Buy milk")
+    din.window.deleted.restore(entry, "Buy milk")
     din.settle()
     assert the_task(din).due == TODAY + timedelta(days=3)
 

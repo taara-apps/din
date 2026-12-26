@@ -202,7 +202,7 @@ def test_restored_from_recently_deleted(din):
     din.settle()
     entry = din.window.trash.shown()[0]
     din.do("recently-deleted")
-    din.window.restore_deleted(entry, "Lunch")
+    din.window.deleted.restore(entry, "Lunch")
     din.settle()
     assert din.shown() == [("Lunch", TEN)] and entry not in din.window.trash.shown()
     undo(din)
