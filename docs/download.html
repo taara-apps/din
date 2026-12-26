@@ -125,7 +125,7 @@
           <a class="button" data-repo-link href="#"><svg class="icon" aria-hidden="true"><use href="#code"/></svg> Source Code</a>
         </div>
         <ul class="requirements">
-          <li><b>Linux</b><span>Made for GNOME; works on other desktops too.</span></li>
+          <li><b>Linux</b><span>Made for GNOME; works on KDE Plasma, Xfce and other desktops too.</span></li>
           <li><b>GNOME’s calendar service</b><span>To show Din’s calendars in GNOME Calendar. Comes with GNOME, and with the RPM and deb.</span></li>
           <li><b>5 to 15 MB</b><span>Plus the GNOME libraries it shares with other apps, which come by themselves.</span></li>
         </ul>
@@ -156,12 +156,14 @@
               <h3>Any other Linux, or an older one</h3>
               <p>Get <a href="https://github.com/taara-apps/din/releases/download/v2.1.0/din-2.1.0.flatpak"><code>din-2.1.0.flatpak</code></a>, then run this in your Downloads folder:</p>
               <pre><code>flatpak install --user ./din-2.1.0.flatpak</code></pre>
+              <p>Ubuntu and Debian don’t come with Flatpak. Run <code>sudo apt install flatpak</code> first (on Arch, <code>sudo pacman -S flatpak</code>).</p>
             </div>
           </li>
           <li>
             <div>
               <h3>Nothing to install: the AppImage</h3>
               <p>Get <a href="https://github.com/taara-apps/din/releases/download/v2.1.0/din-2.1.0-x86_64.AppImage"><code>din-2.1.0-x86_64.AppImage</code></a>. In Files, right-click it, choose <b>Properties</b>, and turn on <b>Executable as Program</b>. Then double-click it. Keep the file where it is: it is Din.</p>
+              <p>Nothing opens? Then your system lacks FUSE, which most have. Install it with <code>sudo apt install fuse3</code>, <code>sudo dnf install fuse3</code> or <code>sudo pacman -S fuse3</code>.</p>
             </div>
           </li>
         </ul>

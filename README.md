@@ -33,6 +33,11 @@ Download the file for your system from the [latest release](https://github.com/t
 | Any other Linux, or an older one | `din-2.1.0.flatpak` | `flatpak install --user ./din-2.1.0.flatpak` |
 | Nothing you want to install to | `din-2.1.0-x86_64.AppImage` | `chmod +x din-2.1.0-x86_64.AppImage`, then open it |
 
+The RPM and the deb bring everything they need. Two things may be missing for the others:
+
+- **Flatpak:** Ubuntu and Debian don't come with it. Run `sudo apt install flatpak` first (on Arch, `sudo pacman -S flatpak`).
+- **AppImage:** it needs FUSE, which nearly every desktop has. If nothing opens, install `fuse3` with `apt`, `dnf` or `pacman`.
+
 The RPM and the deb are called `taara-din`, and so is their command, because Debian and Ubuntu have another package called `din`. If you have the 2.0 deb, remove it first with `sudo apt remove din`, or an update of the system may replace it with that other program. Your calendars stay.
 
 To build the Flatpak yourself, install the builder and the GNOME SDK once, then run the build script. It installs Din for you and makes `din-2.1.0.flatpak` to share:
