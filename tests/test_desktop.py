@@ -168,3 +168,17 @@ def test_a_package_replaces_the_appimage(home, monkeypatch):
     assert [p.name for p in home.iterdir()] == ["AUTOSTART_PATH"]
     assert "\nExec=/usr/bin/taara-din --background\n" in desktop.AUTOSTART_PATH.read_text()
     assert "AppImage" not in desktop.AUTOSTART_PATH.read_text()
+
+
+def test_the_desktop_looks_again_when_dins_icon_goes(home, monkeypatch):
+    """GNOME showed nothing in its place until the next login."""
+    told = []
+    monkeypatch.setattr(desktop, "_tell_desktop", lambda: told.append(1))
+    monkeypatch.setattr(desktop, "APPIMAGE", "/home/me/din.AppImage")
+    desktop.install()
+    assert not told
+    monkeypatch.setattr(desktop, "flatpak_installed", lambda: True)
+    desktop.install()
+    assert told and not desktop.ICON_PATH.exists()
+    desktop.install()
+    assert len(told) == 1  # nothing left to tell

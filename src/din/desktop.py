@@ -179,6 +179,19 @@ def _is_theirs() -> bool:
     return svg != _signed(svg.partition(SIGNATURE)[0])
 
 
+def _tell_desktop() -> None:
+    """Din's own icon came or went: until it looks again, the desktop shows the old one, or
+    nothing in its place."""
+    os.utime(ICON_PATH.parents[2])  # the desktop looks for new icons when this folder changed
+    if not IN_FLATPAK:
+        # GNOME does so within seconds when the launchers' folder changes, otherwise
+        # when it next needs an icon.
+        LAUNCHER_PATH.parent.mkdir(parents=True, exist_ok=True)
+        nudge = LAUNCHER_PATH.with_suffix(".new")
+        nudge.touch()
+        nudge.unlink()
+
+
 def set_icon(look: str) -> bool:
     """Give Din this look in the list of apps. False if that can't be done."""
     if not can_change_icon() or _is_theirs():
@@ -191,14 +204,7 @@ def set_icon(look: str) -> bool:
             new = ICON_PATH.with_suffix(".new")
             new.write_text(_sealed(look))
             new.replace(ICON_PATH)
-        os.utime(ICON_PATH.parents[2])  # the desktop looks for new icons when this folder changed
-        if not IN_FLATPAK:
-            # GNOME does so within seconds when the launchers' folder changes, otherwise
-            # when it next needs an icon.
-            LAUNCHER_PATH.parent.mkdir(parents=True, exist_ok=True)
-            nudge = LAUNCHER_PATH.with_suffix(".new")
-            nudge.touch()
-            nudge.unlink()
+        _tell_desktop()
     except OSError as e:
         print(f"Din: couldn't change the icon: {e}", file=sys.stderr)
         return False
@@ -220,6 +226,7 @@ def install(look: str = "night") -> None:
         if _from_source(LAUNCHER_PATH):
             for path in (LAUNCHER_PATH, SYMBOLIC_ICON_PATH, *([] if _is_theirs() else [ICON_PATH])):
                 path.unlink(missing_ok=True)
+            _tell_desktop()
         if _from_source(DBUS_SERVICE_PATH):
             DBUS_SERVICE_PATH.unlink()
         if COMMAND and (_from_source(AUTOSTART_PATH) or _from_before(AUTOSTART_PATH)):
