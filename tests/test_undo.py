@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 import din.application  # noqa: F401  (loads the UI files)
+from din.model.eds import ChangedError
 from din.model.history import LIMIT, History
 from din.model.models import Event, Occurrence
 from din.window import Drop, Window
@@ -27,7 +28,7 @@ def test_an_undo_that_fails_can_be_tried_again(tmp_path, error):
     window = SimpleNamespace(
         history=history,
         backend=SimpleNamespace(
-            plan_restore_all=lambda snapshots: snapshots,
+            plan_restore_all=lambda snapshots, *_how: snapshots,
             run=lambda _op, done: done(None if error else ["now"], error),
         ),
         toast=told.append,
@@ -53,14 +54,14 @@ class Undoing:
         for label, calendar in changes:
             self.history.record(label, [(calendar, label, [])])
         self.backend = SimpleNamespace(
-            plan_restore_all=lambda snapshots: snapshots,
+            plan_restore_all=lambda snapshots, *_how: snapshots,
             run=lambda snapshots, done: self.waiting.append((snapshots, done)),
         )
         self.toast = lambda _text: None
         self._dismiss_undo = self._update_actions = lambda: None
 
-    def _swap(self, source, target) -> None:
-        Window._swap(self, source, target)
+    def _swap(self, *how) -> None:
+        Window._swap(self, *how)
 
     def undo(self, times: int = 1) -> None:
         for _n in range(times):
@@ -354,3 +355,29 @@ def test_a_copy_of_an_event_that_cant_be_changed_waits_for_the_calendar_its_in()
     )
     Window.add_events(window, [copy], "Copy", drops=[drop])
     assert (drop.shown.event.calendar, drop.shown.event.uid) == ("mine", "new uid")
+
+
+def test_a_change_made_elsewhere_isnt_undone_unasked(tmp_path):
+    """The entry stays the newest one, however often it's tried."""
+    window = Undoing(tmp_path, [("one", "a"), ("two", "b")], set())
+    asked = []
+    window.toast = lambda text, again, button: asked.append((text, again, button))
+    for _n in range(2):
+        window._swap(window.history.undo, window.history.redo)
+        window._swap(window.history.undo, window.history.redo)  # pressed twice: the older one waits too
+        window.waiting.pop()[1](None, ChangedError("It has changed since"))
+        assert window.left == ["one", "two"] and not window.history.redo and not window.waiting
+    text, again, button = asked[-1]
+    assert "changed" in text and button == "_Undo Anyway"
+    again()
+    window.undo(0)
+    assert window.left == ["one"] and [label for label, *_rest in window.history.redo] == ["two"]
+    asked[0][1]()  # an older message's button: what it was about is undone already
+    assert window.left == ["one"] and not window.waiting
+
+
+def test_how_events_were_left_is_kept_with_the_history(tmp_path):
+    history = History(tmp_path / "history.json")
+    history.left |= {"work/uid": "abc", "work/other": "def"}
+    history.record("Move", [("work", "uid", [])])
+    assert History(tmp_path / "history.json").left == {"work/uid": "abc"}  # what can be undone
