@@ -146,7 +146,7 @@ class PreferencesDialog(Adw.Dialog):
     def _settings(self) -> Iterator[tuple[Adw.PreferencesPage, Adw.PreferencesRow]]:
         for page in self._pages:
             for row in _rows_in(page):
-                if row.get_title() and row.get_visible():
+                if row.get_title():
                     yield page, row
 
     def _update_search(self) -> None:
@@ -214,9 +214,12 @@ def _plain(row: Adw.PreferencesRow) -> str:
 
 
 def _rows_in(widget: Gtk.Widget) -> Iterator[Adw.PreferencesRow]:
+    """Those that can be seen: a whole group can be hidden, too."""
     child = widget.get_first_child()
     while child is not None:
-        if isinstance(child, Adw.PreferencesRow):
+        if not child.get_visible():
+            pass
+        elif isinstance(child, Adw.PreferencesRow):
             yield child
         else:
             yield from _rows_in(child)

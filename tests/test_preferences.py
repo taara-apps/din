@@ -22,6 +22,7 @@ Adw.init()
 
 from din.application import Application
 from din.config import Config
+from din.widgets.draw import set_time_format
 from din.widgets.letgo import let_go
 from din.widgets.preferences import PreferencesDialog, _rows_in
 
@@ -125,6 +126,28 @@ def test_search_finds_the_settings_of_pages_not_opened_yet(monkeypatch):
     assert dialog._results.get_row_at_index(0).setting.get_buildable_id() == "second_timezone"
     dialog._open_first_result()
     assert dialog._stack.get_visible_child_name() == "views"
+
+
+def test_search_leaves_out_a_hidden_group(monkeypatch):
+    dialog, _app = opened(monkeypatch)
+    found = lambda: [row.get_title() for _page, row in dialog._settings()]  # noqa: E731
+    row = next(row for _page, row in dialog._settings() if row.get_title() == "_Morning Summary")
+    row.get_ancestor(Adw.PreferencesGroup).set_visible(False)
+    assert "_Morning Summary" not in found() and "_Tasks Due" not in found() and "Snoo_ze For" in found()
+
+
+def test_the_morning_summarys_time_follows_the_time_format(monkeypatch):
+    dialog, app = opened(monkeypatch)
+    app.window.apply_settings.side_effect = lambda: set_time_format(app.config["time-format"])
+    rows = {row.get_buildable_id(): row for _page, row in dialog._settings()}
+    try:
+        rows["time_format"].set_selected(1)
+        assert "AM" in rows["morning_summary"].get_subtitle()
+        rows["time_format"].set_selected(2)
+        assert "AM" not in rows["morning_summary"].get_subtitle()
+    finally:
+        app.config.settings.reset("time-format")
+        set_time_format(app.config["time-format"])
 
 
 def test_looking_at_the_time_zones_changes_nothing(monkeypatch, zones):

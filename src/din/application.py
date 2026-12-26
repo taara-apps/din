@@ -493,7 +493,11 @@ class Application(Adw.Application):
         switch("task_reminders", "task-reminders", apply=False)
         switch("missed_reminders", "missed-reminders", apply=False)
         summary = switch("morning_summary", "morning-summary", apply=False)
-        summary.set_subtitle(_("What’s on today, at {time}").format(time=fmt_hour(SUMMARY_HOUR)))
+
+        def write_summary(*_args) -> None:
+            summary.set_subtitle(_("What’s on today, at {time}").format(time=fmt_hour(SUMMARY_HOUR)))
+
+        write_summary()
         combo(
             "default_reminder",
             "default-reminder",
@@ -561,6 +565,7 @@ class Application(Adw.Application):
 
         write_hours()
         get("time_format").connect("notify::selected", write_hours)  # after combo()'s own handler
+        get("time_format").connect("notify::selected", write_summary)
         hours_row.connect(
             "activated",
             lambda _r: dialog.push_subpage(
