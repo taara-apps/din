@@ -36,7 +36,7 @@ ln -s $id.svg $app/.DirIcon
 mkdir -p $app/usr/share/metainfo; cp /usr/share/metainfo/$id.metainfo.xml $app/usr/share/metainfo/
 mkdir -p $app/usr/share/doc  # the licences of what it brings
 for d in /usr/share/doc/*/copyright; do install -Dm644 "$d" "$app/usr/share/doc/$(basename "$(dirname "$d")")/copyright"; done
-"$app/lib/ld-linux-x86-64.so.2" --library-path $app/lib --argv0 $app/usr/bin/python3 $app/usr/bin/python3 -I -m compileall -q \
+"$app/libc/ld-linux-x86-64.so.2" --library-path $app/libc:$app/lib --argv0 $app/usr/bin/python3 $app/usr/bin/python3 -I -m compileall -q \
     --invalidation-mode unchecked-hash -s $app $app/usr/lib $app/usr/share/taara-din || true
 chmod -R u+rwX,go+rX,go-w $app
 curl -fsSL -o /tmp/runtime "$RUNTIME"; echo "$RUNTIME_SHA256  /tmp/runtime" | sha256sum -c --quiet

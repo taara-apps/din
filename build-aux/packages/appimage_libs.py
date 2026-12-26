@@ -30,7 +30,10 @@ for typelib in (app / "girepository-1.0").glob("*.typelib"):
         continue
     seeds += [Path(cache[name]) for name in names if not NOT_OURS.match(name)]
 
+# The C library, which AppRun only uses where the system's is older.
+LIBC = re.compile(r"lib(c|m|dl|rt|pthread|resolv|util|anl|mvec|nss_\w+|BrokenLocale)\.so\.\d+")
 (app / "lib").mkdir(exist_ok=True)
+(app / "libc").mkdir()
 done, missing = {}, set()
 while seeds:
     file = seeds.pop()
@@ -46,6 +49,6 @@ while seeds:
         else:
             seeds.append(Path(path).parent / soname)
     if app not in file.parents:
-        shutil.copy(file, app / "lib" / file.name)
-shutil.copy("/lib64/ld-linux-x86-64.so.2", app / "lib")
+        shutil.copy(file, app / ("libc" if LIBC.fullmatch(file.name) else "lib") / file.name)
+shutil.copy("/lib64/ld-linux-x86-64.so.2", app / "libc")
 print(f"   {len(list((app / 'lib').iterdir()))} libraries", *sorted(missing))
