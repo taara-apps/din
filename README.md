@@ -363,6 +363,7 @@ src/din/
   search_provider.py  GNOME Shell search provider (D-Bus)
   reminders.py    which reminders are due, and which the desktop shows itself
   waiting.py      the small helper that reminds while Din is closed (no GTK)
+  handover.py     `din --quick-add` while Din is open: asks the open one (no GTK)
   notify.py       the notifications, and the list of the coming ones
   desktop.py      .desktop entry, icon, start at login
   config.py       preferences, in GSettings (schema in data/)
