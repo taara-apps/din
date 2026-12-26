@@ -4,33 +4,20 @@
 """Daylight saving changes: events keep their wall-clock time in their own zone,
 and show at the right local time when the zones change on different days.
 
-The computer's zone is set to America/Toronto for these tests (DST 2026: starts
-8 March, ends 1 November; London: 29 March and 25 October)."""
+The tests' own zone is America/Toronto (DST 2026: starts 8 March, ends 1 November;
+London: 29 March and 25 October)."""
 
 import os
-import time
 from datetime import datetime, timedelta
 
 import gi
 import pytest
 
 gi.require_version("ICalGLib", "3.0")
-from gi.repository import GLib
 from gi.repository import ICalGLib as I
 
 from din.model import ical
 from din.model.models import Event, Freq
-
-
-@pytest.fixture(autouse=True)
-def toronto(monkeypatch):
-    monkeypatch.setenv("TZ", "America/Toronto")
-    time.tzset()
-    if GLib.TimeZone.new_local().get_identifier() != "America/Toronto":
-        pytest.skip("GLib doesn't follow TZ here")
-    yield
-    monkeypatch.delenv("TZ")
-    time.tzset()
 
 
 def starts(comp, first, last):
