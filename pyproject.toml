@@ -32,6 +32,7 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "pytest>=9.1.1",
+    "radicale>=3.9.4",  # the calendar server the account tests talk to, on this computer
     "ruff>=0.17.6",
 ]
 
