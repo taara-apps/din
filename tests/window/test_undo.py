@@ -1,13 +1,14 @@
 # SPDX-FileCopyrightText: 2026 Nave Kuhar
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Undo, when something else has changed the event since."""
+"""Undo: of quick changes, and when something else has changed the event since."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import pytest
 
 import din.application  # noqa: F401  (loads the UI files)
+from din.model.eds import InBothError
 
 from gi.repository import Gtk  # isort: skip
 
@@ -58,3 +59,53 @@ def test_a_newer_change_stays_unless_asked(din, lunch):
     din.do("redo")  # and it isn't lost
     din.settle()
     assert din.titles() == ["Lunch with Sam and Kim"]
+
+
+def test_quick_drags_and_undos_dont_wait_for_each_other(din):
+    ten = datetime.now().replace(hour=10, minute=0, second=0, microsecond=0) + timedelta(days=1)
+    hour = timedelta(hours=1)
+    din.window.stack.set_visible_child_name("agenda")
+    din.do("today")
+    din.add("Lunch", ten)
+    din.pick("Lunch")
+
+    def where() -> list[datetime]:
+        """As the view shows it, saved or not."""
+        return [o.start for o in din.window.view()._occs]
+
+    for n in (2, 4):  # the second one before the first is saved
+        [occ] = din.window.selection
+        din.window.apply_changes([(occ, ten + n * hour, ten + (n + 1) * hour)])
+        assert where() == [ten + n * hour] and din.window.selection[0].start == ten + n * hour
+    din.settle()
+    assert where() == [ten + 4 * hour] and din.shown() == [("Lunch", ten + 4 * hour)]
+    din.do("undo")
+    din.do("undo")  # the first one isn't done yet
+    din.settle()
+    assert where() == [ten] and din.shown() == [("Lunch", ten)] and din.window.selection == []
+
+
+def test_an_event_that_may_be_in_both_calendars_can_be_put_back(din, other):
+    ten = datetime.now().replace(hour=10, minute=0, second=0, microsecond=0) + timedelta(days=1)
+    din.add("Lunch", ten)
+    [occ] = din.pick("Lunch")
+
+    def half_done(*_args):
+        def operation():
+            comp = occ.event.clone(calendar=other)
+            comp.uid = occ.event.uid
+            din.backend.plan_create(other, comp)()
+            raise InBothError("The server doesn't answer")
+
+        return operation
+
+    din.backend.plan_save, usual = half_done, din.backend.plan_save
+    try:
+        din.window._save_occurrence(occ, occ.event.clone(calendar=other), "change")
+        din.settle()
+    finally:
+        din.backend.plan_save = usual
+    din.says("It may be in both calendars now: the server didn’t answer")
+    assert din.titles() == ["Lunch", "Lunch"]
+    din.press("_Undo")
+    assert din.titles() == ["Lunch"] and din.pick("Lunch")[0].event.calendar == occ.event.calendar
