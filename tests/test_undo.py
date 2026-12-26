@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 import din.application  # noqa: F401  (loads the UI files)
+from din.changes import Changes
 from din.drops import Drop, Drops
 from din.model.eds import ChangedError
 from din.model.history import LIMIT, History
@@ -27,19 +28,13 @@ def test_an_undo_that_fails_can_be_tried_again(tmp_path, error):
     history.record("Move “Dentist”", [("work", "uid", ["BEGIN:VEVENT"])])
     [entry] = history.undo
     window = SimpleNamespace(
-        history=history,
-        backend=SimpleNamespace(
-            plan_restore_all=lambda snapshots, *_how: snapshots,
-            run=lambda _op, done: done(None if error else ["now"], error),
-        ),
-        toast=told.append,
-        _swapping=False,
-        _swaps=[],
-        drops=Drops(None, lambda: None),
-        _dismiss_undo=lambda: None,
-        _update_actions=lambda: None,
+        toast=told.append, dismiss_undo=lambda: None, update_actions=lambda: None, selection=[]
     )
-    Window._swap(window, history.undo, history.redo)
+    backend = SimpleNamespace(
+        plan_restore_all=lambda snapshots, *_how: snapshots,
+        run=lambda _op, done: done(None if error else ["now"], error),
+    )
+    Changes(window, backend, history, None, Drops(None, lambda: None)).undo()
     if error:
         assert history.undo == [entry] and not history.redo and len(told) == 1
     else:
@@ -51,22 +46,19 @@ class Undoing:
 
     def __init__(self, tmp_path, changes: list[tuple[str, str]], broken: set[str]):
         self.history, self.broken, self.waiting = History(tmp_path / "history.json"), broken, []
-        self._swapping, self._swaps, self.drops = False, [], Drops(None, lambda: None)
         for label, calendar in changes:
             self.history.record(label, [(calendar, label, [])])
-        self.backend = SimpleNamespace(
+        backend = SimpleNamespace(
             plan_restore_all=lambda snapshots, *_how: snapshots,
             run=lambda snapshots, done: self.waiting.append((snapshots, done)),
         )
         self.toast = lambda _text: None
-        self._dismiss_undo = self._update_actions = lambda: None
-
-    def _swap(self, *how) -> None:
-        Window._swap(self, *how)
+        self.dismiss_undo = self.update_actions = lambda: None
+        self.changes = Changes(self, backend, self.history, None, Drops(None, lambda: None))
 
     def undo(self, times: int = 1) -> None:
         for _n in range(times):
-            self._swap(self.history.undo, self.history.redo)
+            self.changes.undo()
         while self.waiting:
             snapshots, done = self.waiting.pop(0)
             bad = any(calendar in self.broken for calendar, *_event in snapshots)
@@ -79,8 +71,8 @@ class Undoing:
 
 def test_quick_undos_wait_for_each_other(tmp_path):
     window = Undoing(tmp_path, [("one", "good"), ("two", "good"), ("three", "good")], set())
-    window._swap(window.history.undo, window.history.redo)
-    window._swap(window.history.undo, window.history.redo)
+    window.changes.undo()
+    window.changes.undo()
     assert len(window.waiting) == 1
     window.undo(0)
     assert window.left == ["one"] and [label for label, *_rest in window.history.redo] == ["three", "two"]
@@ -262,7 +254,7 @@ def test_a_drop_its_calendar_reports_before_the_write_ends_is_over_once_its_save
 def test_undoing_a_drag_before_the_calendar_reports_it_puts_the_event_back(tmp_path):
     window, undoing = Dragging(), Undoing(tmp_path, [("Move", "evolution")], set())
     window.drag(15)
-    undoing.drops = window.drops
+    undoing.changes.drops = window.drops
     undoing.undo()
     assert window.hours == [12] and not window.drops.waiting
 
@@ -342,7 +334,9 @@ def test_a_copy_of_an_event_that_cant_be_changed_waits_for_the_calendar_its_in()
         config={},
         default_calendar=lambda: "mine",
         refresh=lambda: None,
-        _write=lambda _ops, _label, _snapshots, created, **_more: created(["new uid"]),
+        changes=SimpleNamespace(
+            write=lambda _ops, _label, _snapshots, created, **_more: created(["new uid"])
+        ),
     )
     Window.add_events(window, [copy], "Copy", drops=[drop])
     assert (drop.shown.event.calendar, drop.shown.event.uid) == ("mine", "new uid")
@@ -354,8 +348,8 @@ def test_a_change_made_elsewhere_isnt_undone_unasked(tmp_path):
     asked = []
     window.toast = lambda text, again, button: asked.append((text, again, button))
     for _n in range(2):
-        window._swap(window.history.undo, window.history.redo)
-        window._swap(window.history.undo, window.history.redo)  # pressed twice: the older one waits too
+        window.changes.undo()
+        window.changes.undo()  # pressed twice: the older one waits too
         window.waiting.pop()[1](None, ChangedError("It has changed since"))
         assert window.left == ["one", "two"] and not window.history.redo and not window.waiting
     text, again, button = asked[-1]

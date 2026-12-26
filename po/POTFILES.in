@@ -1,6 +1,7 @@
 src/din/__init__.py
 src/din/__main__.py
 src/din/application.py
+src/din/changes.py
 src/din/config.py
 src/din/desktop.py
 src/din/i18n.py
