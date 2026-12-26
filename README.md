@@ -48,7 +48,7 @@ tools/test-packages.sh    # installs and uses each on clean systems, in containe
 
 The RPM is for Fedora 43 and later, the deb for Ubuntu 26.04, Debian 13 and later, on 64-bit Intel and AMD computers. `build-aux/packages/DEPENDENCIES.md` lists what Din needs and where each package gets it.
 
-In the Flatpak, RPM and deb, searching from the Activities overview works without further setup. Distributions can package Din with its Meson build (`meson setup build && meson install -C build`).
+With the RPM and the deb, searching from the Activities overview works without further setup. With the Flatpak, turn on Din in GNOME's **Settings → Search** first. The AppImage can't do this. Distributions can package Din with its Meson build (`meson setup build && meson install -C build`).
 
 ## Setup
 
@@ -89,7 +89,7 @@ Preferences are stored in GSettings (schema `io.github.taara_apps.Din`), so desk
 
 ## Activities search
 
-Din can show events when you search in the GNOME Activities overview. The Flatpak sets this up by itself. Run from the source folder, GNOME Shell only reads search providers from system folders, so this needs one command with administrator rights:
+Din can show events when you search in the GNOME Activities overview. The RPM and the deb set this up by themselves; with the Flatpak, turn on Din in GNOME's **Settings → Search**. Run from the source folder, GNOME Shell only reads search providers from system folders, so this needs one command with administrator rights:
 
 ```sh
 tools/install-search-provider.sh   # then log out and back in

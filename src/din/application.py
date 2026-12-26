@@ -616,6 +616,10 @@ class Application(Adw.Application):
         combo("app_name", "app-name", [("Din", "din"), (_("Calendar"), "calendar")])
         switch("share_with_gnome", "share-with-gnome")
         switch("system_search", "system-search", apply=False)
+        if desktop.IN_FLATPAK:  # which leaves this to the person, for every app
+            get("system_search").set_subtitle(_("First turn Din on in Settings → Search"))
+        elif desktop.APPIMAGE:  # GNOME looks for it in the system's folders only
+            get("system_search").set_visible(False)
         switch("check_updates", "check-updates", apply=False)
         if self.reminders.desktop.active:  # the desktop shows them, so there's little left for Din
             get("closed_group").set_description(
