@@ -10,9 +10,7 @@ moves accounts to p42-caldav.icloud.com), and only over https."""
 
 from __future__ import annotations
 
-import os
 import re
-import ssl
 from collections.abc import Collection, Iterable
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -27,6 +25,8 @@ from caldav.lib import error as dav_error
 from caldav.lib.http_sync import requests  # niquests, where that is installed
 from gi.repository import Gio, GLib, Soup
 from lxml import etree
+
+from .certificates import trusted_certificates
 
 TIMEOUT_S = 30
 MAX_REDIRECTS = 5
@@ -214,15 +214,6 @@ def _calendar(entry: Entry, url: str) -> Remote | None:
 
 
 # -- the server -------------------------------------------------------------------
-
-
-def trusted_certificates() -> str | bool:
-    """The system's, so that a certificate the person trusts for their own server works."""
-    paths = ssl.get_default_verify_paths()
-    for path in (paths.cafile, "/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt"):
-        if path and os.path.isfile(path):
-            return path
-    return True
 
 
 class Client(dav.DAVClient):

@@ -25,7 +25,8 @@ from urllib.parse import parse_qs, quote, urlencode, urlsplit
 
 from gi.repository import Gio
 
-from .caldav import OFFLINE, PASSWORD, SERVER, STOPPED, DavError, requests, trusted_certificates
+from .caldav import OFFLINE, PASSWORD, SERVER, STOPPED, DavError, requests
+from .certificates import trusted_certificates
 
 WAIT_S = 600  # for the person to finish in the browser
 TIMEOUT_S = 30
