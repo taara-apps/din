@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Din\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 16:48-0500\n"
+"POT-Creation-Date: 2026-12-26 02:51-0500\n"
 "PO-Revision-Date: 2026-09-26 12:00-0400\n"
 "Last-Translator: Din contributors\n"
 "Language-Team: French\n"
@@ -211,14 +211,54 @@ msgstr "GNOME affiche vos rappels, Din n’a donc pas besoin de rester ouvert."
 msgid "For what GNOME doesn’t show, such as when to leave"
 msgstr "Pour ce que GNOME n’affiche pas, comme l’heure de partir"
 
+#: src/din/changes.py:91
+msgid "It may be in both calendars now: the server didn’t answer"
+msgstr "Il est peut-être dans les deux agendas : le serveur n’a pas répondu"
+
+#: src/din/changes.py:94 src/din/window.py:896
+msgid "Couldn’t save the change"
+msgstr "Impossible d’enregistrer la modification"
+
+#: src/din/changes.py:122
+msgid "Not saved: it has changed since then"
+msgstr "Non enregistré : modifié entre-temps"
+
+#: src/din/changes.py:122
+msgid "_Save Anyway"
+msgstr "_Enregistrer quand même"
+
+#: src/din/changes.py:149
+msgid "Not redone: it has changed since then"
+msgstr "Non rétabli : modifié entre-temps"
+
+#: src/din/changes.py:151
+msgid "Not undone: it has changed since then"
+msgstr "Non annulé : modifié entre-temps"
+
+#: src/din/changes.py:154
+msgid "_Redo Anyway"
+msgstr "_Rétablir quand même"
+
+#: src/din/changes.py:154
+msgid "_Undo Anyway"
+msgstr "_Annuler quand même"
+
+#: src/din/changes.py:158
+msgid "Couldn’t redo the change"
+msgstr "Impossible de rétablir la modification"
+
+#: src/din/changes.py:158
+msgid "Couldn’t undo the change"
+msgstr "Impossible d’annuler la modification"
+
 #: src/din/desktop.py:271
 msgid "Din shows reminders while it’s closed"
 msgstr "Din affiche les rappels même quand il est fermé"
 
 #: src/din/model/dates.py:54 src/din/widgets/agenda.py:45
 #: src/din/widgets/countdowns.py:72 src/din/widgets/draw.py:170
-#: src/din/widgets/draw.py:192 src/din/widgets/draw.py:698
-#: src/din/window.py:148
+#: src/din/widgets/draw.py:194 src/din/widgets/draw.py:700
+#: src/din/window.py:146
 msgid "%A, %B %-d"
 msgstr "%A %-d %B"
 
@@ -700,11 +740,11 @@ msgstr "Fermé à {time}"
 
 #: src/din/printing.py:76 src/din/widgets/agenda.py:45
 #: src/din/widgets/countdowns.py:72 src/din/widgets/draw.py:170
-#: src/din/widgets/draw.py:191 src/din/widgets/gotodate.py:36
+#: src/din/widgets/draw.py:193 src/din/widgets/gotodate.py:36
 msgid "%A, %B %-d, %Y"
 msgstr "%A %-d %B %Y"
 
-#: src/din/printing.py:78 src/din/widgets/draw.py:200
+#: src/din/printing.py:78 src/din/widgets/draw.py:202
 #, python-brace-format
 msgid "{first} – {last}"
 msgstr "{first} – {last}"
@@ -739,7 +779,7 @@ msgstr[0] "{n} de plus"
 msgstr[1] "{n} de plus"
 
 #: src/din/printing.py:306 src/din/printing.py:411 src/din/widgets/agenda.py:54
-#: src/din/widgets/templates.py:36 src/din/window.py:1197
+#: src/din/widgets/templates.py:36 src/din/window.py:1178
 msgid "All day"
 msgstr "Toute la journée"
 
@@ -750,7 +790,7 @@ msgstr "{time} {title}"
 
 #: src/din/reminders.py:53 src/din/widgets/agenda.py:29
 #: src/din/widgets/countdowns.py:66 src/din/widgets/countdowns.py:163
-#: src/din/widgets/deleted.py:47 src/din/widgets/draw.py:165
+#: src/din/widgets/deleted.py:53 src/din/widgets/draw.py:165
 #: src/din/widgets/draw.py:177 src/din/worldclock.py:47
 msgid "Today"
 msgstr "Aujourd’hui"
@@ -1061,7 +1101,7 @@ msgid "Server _Address"
 msgstr "Adresse du _serveur"
 
 #: src/din/widgets/accounts.py:274 src/din/widgets/accounts.py:331
-#: src/din/widgets/updates.py:202 src/din/window.py:2905
+#: src/din/widgets/updates.py:202 src/din/window.py:2589
 msgid "_Try Again"
 msgstr "_Réessayer"
 
@@ -1102,7 +1142,7 @@ msgstr "Seuls les agendas et les tâches sont utilisés. Les mots de passe vont 
 #: src/din/widgets/calendars.py:546 src/din/widgets/editor.py:151
 #: src/din/widgets/editor.py:350 src/din/widgets/editor.py:787
 #: src/din/widgets/editor.py:874 src/din/widgets/tasks.py:222
-#: src/din/window.py:1379 src/din/ui/quick-add.blp:136
+#: src/din/window.py:1360 src/din/ui/quick-add.blp:136
 msgid "_Add"
 msgstr "_Ajouter"
 
@@ -1268,11 +1308,11 @@ msgstr "Synchronisation…"
 msgid "“{calendar}” isn’t on the server any more, or can’t be read. Its copy stays here."
 msgstr "« {calendar} » n’est plus sur le serveur, ou est illisible. Sa copie reste ici."
 
-#: src/din/widgets/accounts.py:691 src/din/window.py:2651
+#: src/din/widgets/accounts.py:691 src/din/window.py:2330
 msgid "You’re working offline"
 msgstr "Vous travaillez hors ligne"
 
-#: src/din/widgets/accounts.py:696 src/din/window.py:2673
+#: src/din/widgets/accounts.py:696 src/din/window.py:2352
 msgid "Signed in"
 msgstr "Connecté"
 
@@ -1286,10 +1326,10 @@ msgid "“{name}” and its calendars will no longer show in Din. Nothing change
 msgstr "« {name} » et ses agendas ne s’afficheront plus dans Din. Rien ne change sur le serveur."
 
 #: src/din/widgets/accounts.py:705 src/din/widgets/calendars.py:603
-#: src/din/widgets/dialogs.py:50 src/din/widgets/dialogs.py:75
-#: src/din/widgets/editor.py:211 src/din/widgets/editor.py:1334
-#: src/din/widgets/updates.py:171 src/din/widgets/updates.py:181
-#: src/din/window.py:2570 src/din/ui/editor.blp:21
+#: src/din/widgets/deleted.py:244 src/din/widgets/dialogs.py:50
+#: src/din/widgets/dialogs.py:75 src/din/widgets/editor.py:211
+#: src/din/widgets/editor.py:1334 src/din/widgets/updates.py:171
+#: src/din/widgets/updates.py:181 src/din/ui/editor.blp:21
 #: src/din/ui/print-dialog.blp:29 src/din/ui/task-dialog.blp:17
 msgid "_Cancel"
 msgstr "_Annuler"
@@ -1406,8 +1446,8 @@ msgid_plural "{n} tasks"
 msgstr[0] "{n} tâche"
 msgstr[1] "{n} tâches"
 
-#: src/din/widgets/calendars.py:209 src/din/widgets/draw.py:697
-#: src/din/widgets/timegrid.py:1054 src/din/window.py:152
+#: src/din/widgets/calendars.py:209 src/din/widgets/draw.py:699
+#: src/din/widgets/timegrid.py:1054 src/din/window.py:150
 #, python-brace-format
 msgid "{n} event"
 msgid_plural "{n} events"
@@ -1598,7 +1638,7 @@ msgstr "Modifier l’agenda"
 #: src/din/widgets/calendars.py:580 src/din/widgets/pickers.py:115
 #: src/din/widgets/updates.py:228
 msgid "_Done"
-msgstr "_Terminée"
+msgstr "_Terminé"
 
 #: src/din/widgets/calendars.py:593
 msgid "Remove Task List?"
@@ -1672,8 +1712,8 @@ msgid_plural "{n} days"
 msgstr[0] "{n} jour"
 msgstr[1] "{n} jours"
 
-#: src/din/widgets/countdowns.py:78 src/din/widgets/deleted.py:37
-#: src/din/widgets/deleted.py:40 src/din/widgets/draw.py:182
+#: src/din/widgets/countdowns.py:78 src/din/widgets/deleted.py:43
+#: src/din/widgets/deleted.py:46 src/din/widgets/draw.py:184
 #: src/din/widgets/freetimes.py:40 src/din/widgets/pickers.py:24
 #: src/din/widgets/timegrid.py:177
 msgid "%a, %b %-d"
@@ -1708,7 +1748,7 @@ msgid "Stopped counting down to “{title}”"
 msgstr "Compte à rebours arrêté pour « {title} »"
 
 #: src/din/widgets/countdowns.py:184 src/din/widgets/templates.py:281
-#: src/din/window.py:2901
+#: src/din/window.py:2593
 msgid "_Undo"
 msgstr "_Annuler"
 
@@ -1820,79 +1860,119 @@ msgstr "Impossible de restaurer la sauvegarde"
 msgid "Calendars restored"
 msgstr "Agendas restaurés"
 
-#: src/din/widgets/deleted.py:29 src/din/widgets/deleted.py:31
+#: src/din/widgets/deleted.py:35 src/din/widgets/deleted.py:37
 msgid "Untitled"
 msgstr "Sans titre"
 
-#: src/din/widgets/deleted.py:29
+#: src/din/widgets/deleted.py:35
 #, python-brace-format
 msgid "Task · {list}"
 msgstr "Tâche · {list}"
 
-#: src/din/widgets/deleted.py:35
+#: src/din/widgets/deleted.py:41
 #, python-brace-format
 msgid "{rule}, {time}"
 msgstr "{rule}, {time}"
 
-#: src/din/widgets/deleted.py:37
+#: src/din/widgets/deleted.py:43
 #, python-brace-format
 msgid "Was {day}"
 msgstr "Était le {day}"
 
-#: src/din/widgets/deleted.py:39
+#: src/din/widgets/deleted.py:45
 #, python-brace-format
 msgid "Was {day}, {time}"
 msgstr "Était le {day}, {time}"
 
-#: src/din/widgets/deleted.py:49 src/din/widgets/draw.py:167
+#: src/din/widgets/deleted.py:55 src/din/widgets/draw.py:167
 #: src/din/worldclock.py:47
 msgid "Yesterday"
 msgstr "Hier"
 
-#: src/din/widgets/deleted.py:52
+#: src/din/widgets/deleted.py:58
 msgid "Earlier This Week"
 msgstr "Plus tôt cette semaine"
 
-#: src/din/widgets/deleted.py:54
+#: src/din/widgets/deleted.py:60
 msgid "Last Week"
 msgstr "La semaine dernière"
 
-#: src/din/widgets/deleted.py:55
+#: src/din/widgets/deleted.py:61
 msgid "Earlier"
 msgstr "Plus ancien"
 
-#: src/din/widgets/deleted.py:65
+#: src/din/widgets/deleted.py:71
 msgid "Recently Deleted"
 msgstr "Supprimés récemment"
 
-#: src/din/widgets/deleted.py:80
+#: src/din/widgets/deleted.py:86
 msgid "Kept for 30 days, then removed for good."
 msgstr "Conservés 30 jours, puis supprimés définitivement."
 
-#: src/din/widgets/deleted.py:87
+#: src/din/widgets/deleted.py:93
 msgid "Delete All for Good…"
 msgstr "Tout supprimer définitivement…"
 
-#: src/din/widgets/deleted.py:103
+#: src/din/widgets/deleted.py:109
 msgid "Nothing Here"
 msgstr "Rien ici"
 
-#: src/din/widgets/deleted.py:104
+#: src/din/widgets/deleted.py:110
 msgid "Events and tasks you delete stay here for 30 days, so you can change your mind."
 msgstr "Les évènements et les tâches que vous supprimez restent ici 30 jours, au cas où vous changeriez d’avis."
 
-#: src/din/widgets/deleted.py:144
+#: src/din/widgets/deleted.py:150
 msgid "Show More"
 msgstr "Afficher plus"
 
-#: src/din/widgets/deleted.py:163
+#: src/din/widgets/deleted.py:169
 msgid "Restore"
 msgstr "Restaurer"
 
-#: src/din/widgets/deleted.py:164 src/din/window.py:2552
+#: src/din/widgets/deleted.py:170 src/din/widgets/deleted.py:226
 #, python-brace-format
 msgid "Restore “{title}”"
 msgstr "Restaurer « {title} »"
+
+#: src/din/widgets/deleted.py:208
+#, python-brace-format
+msgid "“{calendar}” can’t be changed right now"
+msgstr "« {calendar} » ne peut pas être modifié pour l’instant"
+
+#: src/din/widgets/deleted.py:215
+#, python-brace-format
+msgid "“{title}” is in “{calendar}” already"
+msgstr "« {title} » est déjà dans « {calendar} »"
+
+#: src/din/widgets/deleted.py:218 src/din/widgets/deleted.py:229
+#, python-brace-format
+msgid "Couldn’t restore “{title}”"
+msgstr "Impossible de restaurer « {title} »"
+
+#: src/din/widgets/deleted.py:221
+#, python-brace-format
+msgid "“{title}” restored"
+msgstr "« {title} » restauré"
+
+#: src/din/widgets/deleted.py:223
+#, python-brace-format
+msgid "“{title}” restored to “{calendar}”"
+msgstr "« {title} » restauré dans « {calendar} »"
+
+#: src/din/widgets/deleted.py:237
+msgid "Delete All for Good?"
+msgstr "Tout supprimer définitivement ?"
+
+#: src/din/widgets/deleted.py:239
+#, python-brace-format
+msgid "The {n} item in Recently Deleted can’t be restored afterwards."
+msgid_plural "The {n} items in Recently Deleted can’t be restored afterwards."
+msgstr[0] "Le {n} élément de Supprimés récemment ne pourra plus être restauré."
+msgstr[1] "Les {n} éléments de Supprimés récemment ne pourront plus être restaurés."
+
+#: src/din/widgets/deleted.py:245
+msgid "_Delete for Good"
+msgstr "_Supprimer définitivement"
 
 #: src/din/widgets/dock.py:26
 msgid "A button for each calendar, to show or hide it"
@@ -1951,7 +2031,7 @@ msgid "Print button"
 msgstr "Bouton Imprimer"
 
 #: src/din/widgets/dock.py:38 src/din/widgets/shortcuts.py:47
-#: src/din/window.py:1699 src/din/ui/window.blp:208 src/din/ui/window.blp:449
+#: src/din/window.py:1599 src/din/ui/window.blp:208 src/din/ui/window.blp:449
 msgid "New Event"
 msgstr "Nouvel évènement"
 
@@ -2056,12 +2136,12 @@ msgstr "Ce que la barre affiche, de gauche à droite. Faites glisser pour change
 msgid "Drag to Reorder (Alt+↑ or Alt+↓)"
 msgstr "Glisser pour réordonner (Alt+↑ ou Alt+↓)"
 
-#: src/din/widgets/draw.py:135 src/din/widgets/draw.py:220
+#: src/din/widgets/draw.py:135 src/din/widgets/draw.py:222
 #: src/din/widgets/pickers.py:104
 msgid "PM"
 msgstr "PM"
 
-#: src/din/widgets/draw.py:135 src/din/widgets/draw.py:220
+#: src/din/widgets/draw.py:135 src/din/widgets/draw.py:222
 #: src/din/widgets/pickers.py:104
 msgid "AM"
 msgstr "AM"
@@ -2084,75 +2164,75 @@ msgctxt "duration"
 msgid "{h} h {m} min"
 msgstr "{h} h {m} min"
 
-#: src/din/widgets/draw.py:158 src/din/window.py:1204
+#: src/din/widgets/draw.py:158 src/din/window.py:1185
 #, python-brace-format
 msgctxt "day and time"
 msgid "{day}, {time}"
 msgstr "{day}, {time}"
 
-#: src/din/widgets/draw.py:191
+#: src/din/widgets/draw.py:183 src/din/widgets/draw.py:193
 msgid "%a, %B %-d, %Y"
 msgstr "%a %-d %B %Y"
 
-#: src/din/widgets/draw.py:192
+#: src/din/widgets/draw.py:194
 msgid "%a, %B %-d"
 msgstr "%a %-d %B"
 
-#: src/din/widgets/draw.py:198
+#: src/din/widgets/draw.py:200
 #, python-brace-format
 msgid "{day} · All day"
 msgstr "{day} · Toute la journée"
 
-#: src/din/widgets/draw.py:203
+#: src/din/widgets/draw.py:205
 #, python-brace-format
 msgid "{day} · {time}"
 msgstr "{day} · {time}"
 
-#: src/din/widgets/draw.py:204
+#: src/din/widgets/draw.py:206
 #, python-brace-format
 msgid "{day} · {start} – {end} ({end_day})"
 msgstr "{day} · {start} – {end} ({end_day})"
 
-#: src/din/widgets/draw.py:213
+#: src/din/widgets/draw.py:215
 msgctxt "short PM"
 msgid "p"
 msgstr "p"
 
-#: src/din/widgets/draw.py:213
+#: src/din/widgets/draw.py:215
 msgctxt "short AM"
 msgid "a"
 msgstr "a"
 
-#: src/din/widgets/draw.py:677
+#: src/din/widgets/draw.py:679
 #, python-brace-format
 msgid "{first} to {last}, all day"
 msgstr "{first} à {last}, toute la journée"
 
-#: src/din/widgets/draw.py:679
+#: src/din/widgets/draw.py:681
 #, python-brace-format
 msgid "{day}, all day"
 msgstr "{day}, toute la journée"
 
-#: src/din/widgets/draw.py:681
+#: src/din/widgets/draw.py:683
 #, python-brace-format
 msgid "{day} {start} to {end}"
 msgstr "{day} de {start} à {end}"
 
-#: src/din/widgets/draw.py:684
+#: src/din/widgets/draw.py:686
 #, python-brace-format
 msgid "{day} {time}"
 msgstr "{day} {time}"
 
-#: src/din/widgets/draw.py:685
+#: src/din/widgets/draw.py:687
 #, python-brace-format
 msgid "{title}, task, due {day}"
 msgstr "{title}, tâche à faire {day}"
 
-#: src/din/widgets/draw.py:692
+#: src/din/widgets/draw.py:694
 msgid "repeats"
 msgstr "récurrent"
 
-#: src/din/widgets/draw.py:697 src/din/window.py:732
+#: src/din/widgets/draw.py:699 src/din/window.py:713
 msgid "no events"
 msgstr "aucun évènement"
 
@@ -2340,7 +2420,7 @@ msgstr "Ouvrir ce lien ?"
 msgid "“{link}” opens in another app. Only open links you trust."
 msgstr "« {link} » s’ouvre dans une autre application. N’ouvrez que les liens auxquels vous faites confiance."
 
-#: src/din/widgets/editor.py:212 src/din/window.py:1455
+#: src/din/widgets/editor.py:212 src/din/window.py:1436
 msgid "_Open"
 msgstr "_Ouvrir"
 
@@ -2622,7 +2702,7 @@ msgid "_Details"
 msgstr "_Détails"
 
 #: src/din/widgets/eventpopover.py:142 src/din/widgets/templates.py:235
-#: src/din/window.py:1455
+#: src/din/window.py:1436
 msgid "_Edit…"
 msgstr "_Modifier…"
 
@@ -2693,7 +2773,7 @@ msgid "Copy My Free Times"
 msgstr "Copier mes disponibilités"
 
 #: src/din/widgets/freetimes.py:133 src/din/widgets/welcome.py:142
-#: src/din/window.py:1468
+#: src/din/window.py:1449
 msgid "_Copy"
 msgstr "_Copier"
 
@@ -2857,8 +2937,8 @@ msgstr "Impossible d’enregistrer l’image"
 msgid "Saved “{name}”"
 msgstr "« {name} » enregistré"
 
-#: src/din/widgets/quickadd.py:162 src/din/window.py:1719
-#: src/din/window.py:2461 src/din/window.py:2471
+#: src/din/widgets/quickadd.py:162 src/din/window.py:1619
+#: src/din/window.py:2278 src/din/window.py:2288
 msgid "There’s no calendar you can add events to"
 msgstr "Aucun agenda ne permet d’ajouter des évènements"
 
@@ -2879,8 +2959,8 @@ msgstr "Déjeuner avec Sam tomorrow 1pm"
 msgid "Added “{title}”"
 msgstr "« {title} » ajouté"
 
-#: src/din/widgets/quickadd.py:299 src/din/window.py:1713
-#: src/din/window.py:2392
+#: src/din/widgets/quickadd.py:299 src/din/window.py:1613
+#: src/din/window.py:2207
 #, python-brace-format
 msgid "Add “{title}”"
 msgstr "Ajouter « {title} »"
@@ -2984,7 +3064,7 @@ msgstr "Annuler (Ctrl+Z)"
 
 #: src/din/widgets/selectionbar.py:25
 msgid "Clear Selection (Esc)"
-msgstr "Effacer la sélection (Échap)"
+msgstr "Tout désélectionner (Échap)"
 
 #: src/din/widgets/selectionbar.py:43
 msgid "Selected events"
@@ -3026,7 +3106,7 @@ msgstr "Ctrl"
 
 #: src/din/widgets/shortcuts.py:19 src/din/widgets/shortcuts.py:80
 msgid "Keyboard Shortcuts"
-msgstr "Afficher les raccourcis clavier"
+msgstr "Raccourcis clavier"
 
 #: src/din/widgets/shortcuts.py:20
 msgid "Help"
@@ -3078,7 +3158,7 @@ msgstr "Vue année, si activée"
 
 #: src/din/widgets/shortcuts.py:37
 msgid "Agenda View"
-msgstr "Vue Liste"
+msgstr "Vue agenda"
 
 #: src/din/widgets/shortcuts.py:38
 msgid "Zoom In or Out"
@@ -3209,7 +3289,7 @@ msgstr "Sélectionner tous les évènements visibles"
 
 #: src/din/widgets/shortcuts.py:72
 msgid "Clear or Stop Dragging"
-msgstr "Effacer ou arrêter le glissement"
+msgstr "Désélectionner ou arrêter le glissement"
 
 #: src/din/widgets/shortcuts.py:72
 msgid "Esc"
@@ -3325,7 +3405,7 @@ msgstr "Étape"
 msgid "Remove Step"
 msgstr "Supprimer l’étape"
 
-#: src/din/widgets/tasks.py:217 src/din/window.py:362
+#: src/din/widgets/tasks.py:217 src/din/window.py:343
 msgid "New Task"
 msgstr "Nouvelle tâche"
 
@@ -3421,7 +3501,7 @@ msgstr "_Supprimer"
 msgid "More Options"
 msgstr "Plus d’options"
 
-#: src/din/widgets/templates.py:267 src/din/window.py:925
+#: src/din/widgets/templates.py:267 src/din/window.py:906
 msgid "New Template"
 msgstr "Nouveau modèle"
 
@@ -3733,575 +3813,503 @@ msgid_plural "{month}, {n} days with events"
 msgstr[0] "{month}, {n} jour avec des évènements"
 msgstr[1] "{month}, {n} jours avec des évènements"
 
-#: src/din/window.py:253
+#: src/din/window.py:235
 msgid "Your password couldn’t be stored, so Din asks for it when it starts again"
 msgstr "Votre mot de passe n’a pas pu être enregistré, Din vous le demandera donc au prochain démarrage"
 
-#: src/din/window.py:328
+#: src/din/window.py:309
 msgid "Drop to Add Events"
 msgstr "Déposez pour ajouter les évènements"
 
-#: src/din/window.py:368
+#: src/din/window.py:349
 msgid "Add Details…"
 msgstr "Ajouter des détails…"
 
-#: src/din/window.py:488
+#: src/din/window.py:469
 #, python-brace-format
 msgid "{n} events start together"
 msgstr "{n} évènements commencent ensemble"
 
-#: src/din/window.py:489
+#: src/din/window.py:470
 #, python-brace-format
 msgid "{n} events made the same length"
 msgstr "{n} évènements ont la même durée"
 
-#: src/din/window.py:490
+#: src/din/window.py:471
 #, python-brace-format
 msgid "{n} events spaced evenly"
 msgstr "{n} évènements espacés régulièrement"
 
-#: src/din/window.py:596
+#: src/din/window.py:577
 #, python-brace-format
 msgid "Times in {zone}"
 msgstr "Heures de {zone}"
 
-#: src/din/window.py:677
+#: src/din/window.py:658
 msgid "Free times copied"
 msgstr "Disponibilités copiées"
 
-#: src/din/window.py:710
+#: src/din/window.py:691
 #, python-brace-format
 msgid "No events on {day}"
 msgstr "Aucun évènement le {day}"
 
-#: src/din/window.py:736
+#: src/din/window.py:717
 #, python-brace-format
 msgid "{day}, {events}"
 msgstr "{day}, {events}"
 
-#: src/din/window.py:847
+#: src/din/window.py:828
 #, python-brace-format
 msgid "“{name}” couldn’t be loaded"
 msgstr "Impossible de charger « {name} »"
 
-#: src/din/window.py:850
+#: src/din/window.py:831
 #, python-brace-format
 msgid "{n} calendar couldn’t be loaded"
 msgid_plural "{n} calendars couldn’t be loaded"
 msgstr[0] "Impossible de charger {n} agenda"
 msgstr[1] "Impossible de charger {n} agendas"
 
-#: src/din/window.py:853 src/din/ui/window.blp:10 src/din/ui/window.blp:79
+#: src/din/window.py:834 src/din/ui/window.blp:10 src/din/ui/window.blp:79
 msgid "_Manage Calendars"
 msgstr "_Gérer les agendas"
 
-#: src/din/window.py:856
+#: src/din/window.py:837
 #, python-brace-format
 msgid "“{name}” needs you to sign in again"
 msgstr "« {name} » vous demande de vous reconnecter"
 
-#: src/din/window.py:857
+#: src/din/window.py:838
 msgid "_Sign In"
 msgstr "_Se connecter"
 
-#: src/din/window.py:861
+#: src/din/window.py:842
 msgid "You’re working offline, so changes sync later"
 msgstr "Vous travaillez hors ligne, les modifications seront synchronisées plus tard"
 
-#: src/din/window.py:861
+#: src/din/window.py:842
 msgid "_Go Online"
 msgstr "_Passer en ligne"
 
-#: src/din/window.py:863
+#: src/din/window.py:844
 msgid "You’re offline, so changes to online calendars sync later"
 msgstr "Vous êtes hors ligne, les modifications des agendas en ligne seront synchronisées plus tard"
 
-#: src/din/window.py:915 src/din/window.py:1572
-msgid "Couldn’t save the change"
-msgstr "Impossible d’enregistrer la modification"
-
-#: src/din/window.py:936
+#: src/din/window.py:917
 #, python-brace-format
 msgid "Show {n} More"
 msgid_plural "Show {n} More"
 msgstr[0] "Afficher {n} de plus"
 msgstr[1] "Afficher {n} de plus"
 
-#: src/din/window.py:936
+#: src/din/window.py:917
 msgid "Show Less"
 msgstr "Afficher moins"
 
-#: src/din/window.py:969
+#: src/din/window.py:950
 msgid "Hide Finished Tasks"
 msgstr "Masquer les tâches terminées"
 
-#: src/din/window.py:971
+#: src/din/window.py:952
 #, python-brace-format
 msgid "Show {n} Finished Task"
 msgid_plural "Show {n} Finished Tasks"
 msgstr[0] "Afficher {n} tâche terminée"
 msgstr[1] "Afficher {n} tâches terminées"
 
-#: src/din/window.py:1055
+#: src/din/window.py:1036
 msgid "_Show All Calendars"
 msgstr "Afficher _tous les agendas"
 
-#: src/din/window.py:1057
+#: src/din/window.py:1038
 msgid "_Show Only This"
 msgstr "Afficher _uniquement celui-ci"
 
-#: src/din/window.py:1058
+#: src/din/window.py:1039
 msgid "_Edit Calendar…"
 msgstr "_Modifier l’agenda…"
 
-#: src/din/window.py:1059
+#: src/din/window.py:1040
 msgid "Sync _Now"
 msgstr "_Synchroniser maintenant"
 
-#: src/din/window.py:1060
+#: src/din/window.py:1041
 msgid "E_xport…"
 msgstr "E_xporter…"
 
-#: src/din/window.py:1066
+#: src/din/window.py:1047
 msgid "_Remove Calendar…"
 msgstr "_Supprimer l’agenda…"
 
-#: src/din/window.py:1190
+#: src/din/window.py:1171
 msgid "No Events"
 msgstr "Aucun évènement"
 
-#: src/din/window.py:1201
+#: src/din/window.py:1182
 #, python-brace-format
 msgid "Until {time}"
 msgstr "Jusqu’à {time}"
 
-#: src/din/window.py:1246
+#: src/din/window.py:1227
 msgid "Close"
 msgstr "Fermer"
 
-#: src/din/window.py:1281
+#: src/din/window.py:1262
 #, python-brace-format
 msgid "{event}. {warning}"
 msgstr "{event}. {warning}"
 
-#: src/din/window.py:1344
+#: src/din/window.py:1325
 msgid "Remove Clock"
 msgstr "Supprimer l’horloge"
 
-#: src/din/window.py:1355
+#: src/din/window.py:1336
 msgid "_Add World Clock…"
 msgstr "_Ajouter une horloge…"
 
-#: src/din/window.py:1364
+#: src/din/window.py:1345
 msgid "_City or Time Zone"
 msgstr "_Ville ou fuseau horaire"
 
-#: src/din/window.py:1376
+#: src/din/window.py:1357
 msgid "Add World Clock"
 msgstr "Ajouter une horloge"
 
-#: src/din/window.py:1377
+#: src/din/window.py:1358
 msgid "Search for a city in the time zone you want."
 msgstr "Recherchez une ville dans le fuseau horaire souhaité."
 
-#: src/din/window.py:1433
+#: src/din/window.py:1414
 #, python-brace-format
 msgid "{n} event selected"
 msgid_plural "{n} events selected"
 msgstr[0] "{n} évènement sélectionné"
 msgstr[1] "{n} évènements sélectionnés"
 
-#: src/din/window.py:1458
+#: src/din/window.py:1439
 msgid "_Join Meeting"
 msgstr "_Rejoindre la réunion"
 
-#: src/din/window.py:1462
+#: src/din/window.py:1443
 msgid "D_uplicate"
 msgstr "D_upliquer"
 
-#: src/din/window.py:1462
+#: src/din/window.py:1443
 msgid "D_uplicate…"
 msgstr "D_upliquer…"
 
-#: src/din/window.py:1469
+#: src/din/window.py:1450
 msgid "Cu_t"
 msgstr "Co_uper"
 
-#: src/din/window.py:1491
+#: src/din/window.py:1472
 msgid "_Move to Calendar"
 msgstr "_Déplacer vers l’agenda"
 
-#: src/din/window.py:1495
+#: src/din/window.py:1476
 msgid "_Delete Event"
 msgstr "_Supprimer l’évènement"
 
-#: src/din/window.py:1497
+#: src/din/window.py:1478
 #, python-brace-format
 msgid "_Delete {n} Event"
 msgid_plural "_Delete {n} Events"
 msgstr[0] "_Supprimer {n} évènement"
 msgstr[1] "_Supprimer {n} évènements"
 
-#: src/din/window.py:1502
+#: src/din/window.py:1483
 msgid "_New Event…"
 msgstr "_Nouvel évènement…"
 
-#: src/din/window.py:1503
+#: src/din/window.py:1484
 msgid "_Paste"
 msgstr "C_oller"
 
-#: src/din/window.py:1569
-msgid "It may be in both calendars now: the server didn’t answer"
-msgstr "Il est peut-être dans les deux agendas : le serveur n’a pas répondu"
-
-#: src/din/window.py:1773
+#: src/din/window.py:1673
 msgid "Couldn’t add the event"
 msgid_plural "Couldn’t add the events"
 msgstr[0] "Impossible d’ajouter l’évènement"
 msgstr[1] "Impossible d’ajouter les évènements"
 
-#: src/din/window.py:1862
+#: src/din/window.py:1762
 msgid "Event Details"
 msgstr "Détails de l’évènement"
 
-#: src/din/window.py:1862
+#: src/din/window.py:1762
 msgid "Edit Event"
 msgstr "Modifier l’évènement"
 
-#: src/din/window.py:1889
+#: src/din/window.py:1789
 #, python-brace-format
 msgid "“{title}” moved"
 msgstr "« {title} » déplacé"
 
-#: src/din/window.py:1889
+#: src/din/window.py:1789
 #, python-brace-format
 msgid "“{title}” changed"
 msgstr "« {title} » modifié"
 
-#: src/din/window.py:1892
+#: src/din/window.py:1792
 #, python-brace-format
 msgid "{n} event moved"
 msgid_plural "{n} events moved"
 msgstr[0] "{n} évènement déplacé"
 msgstr[1] "{n} évènements déplacés"
 
-#: src/din/window.py:1894
+#: src/din/window.py:1794
 #, python-brace-format
 msgid "{n} event changed"
 msgid_plural "{n} events changed"
 msgstr[0] "{n} évènement modifié"
 msgstr[1] "{n} évènements modifiés"
 
-#: src/din/window.py:1933 src/din/window.py:2291
+#: src/din/window.py:1833 src/din/window.py:2106
 #, python-brace-format
 msgid "Duplicate “{title}”"
 msgstr "Dupliquer « {title} »"
 
-#: src/din/window.py:1934
+#: src/din/window.py:1834
 #, python-brace-format
 msgid "“{title}” duplicated"
 msgstr "« {title} » dupliqué"
 
-#: src/din/window.py:1936 src/din/window.py:2299
+#: src/din/window.py:1836 src/din/window.py:2114
 #, python-brace-format
 msgid "Duplicate {n} event"
 msgid_plural "Duplicate {n} events"
 msgstr[0] "Dupliquer {n} évènement"
 msgstr[1] "Dupliquer {n} évènements"
 
-#: src/din/window.py:1937
+#: src/din/window.py:1837
 #, python-brace-format
 msgid "{n} event duplicated"
 msgid_plural "{n} events duplicated"
 msgstr[0] "{n} évènement dupliqué"
 msgstr[1] "{n} évènements dupliqués"
 
-#: src/din/window.py:1944
+#: src/din/window.py:1844
 msgid "Couldn’t save the events"
 msgstr "Impossible d’enregistrer les évènements"
 
-#: src/din/window.py:1961
+#: src/din/window.py:1861
 #, python-brace-format
 msgid "Move {n} event"
 msgid_plural "Move {n} events"
 msgstr[0] "Déplacer {n} évènement"
 msgstr[1] "Déplacer {n} évènements"
 
-#: src/din/window.py:1963
+#: src/din/window.py:1863
 #, python-brace-format
 msgid "Change {n} event"
 msgid_plural "Change {n} events"
 msgstr[0] "Modifier {n} évènement"
 msgstr[1] "Modifier {n} évènements"
 
-#: src/din/window.py:2106
+#: src/din/window.py:1916
 msgid "That calendar isn’t available right now"
 msgstr "Cet agenda n’est pas disponible pour le moment"
 
-#: src/din/window.py:2110 src/din/window.py:2129 src/din/window.py:2413
-#: src/din/window.py:2429 src/din/window.py:2494
+#: src/din/window.py:1920 src/din/window.py:1939 src/din/window.py:2228
+#: src/din/window.py:2246 src/din/window.py:2311
 #, python-brace-format
 msgid "Couldn’t save “{title}”"
 msgstr "Impossible d’enregistrer « {title} »"
 
-#: src/din/window.py:2120 src/din/window.py:2491
+#: src/din/window.py:1930 src/din/window.py:2308
 #, python-brace-format
 msgid "Move “{title}”"
 msgstr "Déplacer « {title} »"
 
-#: src/din/window.py:2120 src/din/window.py:2427
+#: src/din/window.py:1930 src/din/window.py:2244
 #, python-brace-format
 msgid "Change “{title}”"
 msgstr "Modifier « {title} »"
 
-#: src/din/window.py:2157 src/din/ui/editor.blp:38
+#: src/din/window.py:1972 src/din/ui/editor.blp:38
 msgid "This calendar is read-only"
 msgstr "Cet agenda est en lecture seule"
 
-#: src/din/window.py:2189
+#: src/din/window.py:2004
 #, python-brace-format
 msgid "Cut “{title}”"
 msgstr "Couper « {title} »"
 
-#: src/din/window.py:2189 src/din/window.py:2501
+#: src/din/window.py:2004 src/din/window.py:2318
 #, python-brace-format
 msgid "Delete “{title}”"
 msgstr "Supprimer « {title} »"
 
-#: src/din/window.py:2190
+#: src/din/window.py:2005
 #, python-brace-format
 msgid "“{title}” cut"
 msgstr "« {title} » coupé"
 
-#: src/din/window.py:2190 src/din/window.py:2503
+#: src/din/window.py:2005 src/din/window.py:2320
 #, python-brace-format
 msgid "“{title}” deleted"
 msgstr "« {title} » supprimé"
 
-#: src/din/window.py:2191 src/din/window.py:2504
+#: src/din/window.py:2006 src/din/window.py:2321
 #, python-brace-format
 msgid "Couldn’t delete “{title}”"
 msgstr "Impossible de supprimer « {title} »"
 
-#: src/din/window.py:2194
+#: src/din/window.py:2009
 #, python-brace-format
 msgid "Cut {n} event"
 msgid_plural "Cut {n} events"
 msgstr[0] "Couper {n} évènement"
 msgstr[1] "Couper {n} évènements"
 
-#: src/din/window.py:2196
+#: src/din/window.py:2011
 #, python-brace-format
 msgid "Delete {n} event"
 msgid_plural "Delete {n} events"
 msgstr[0] "Supprimer {n} évènement"
 msgstr[1] "Supprimer {n} évènements"
 
-#: src/din/window.py:2199
+#: src/din/window.py:2014
 #, python-brace-format
 msgid "{n} event cut"
 msgid_plural "{n} events cut"
 msgstr[0] "{n} évènement coupé"
 msgstr[1] "{n} évènements coupés"
 
-#: src/din/window.py:2201
+#: src/din/window.py:2016
 #, python-brace-format
 msgid "{n} event deleted"
 msgid_plural "{n} events deleted"
 msgstr[0] "{n} évènement supprimé"
 msgstr[1] "{n} évènements supprimés"
 
-#: src/din/window.py:2203
+#: src/din/window.py:2018
 msgid "Couldn’t delete the events"
 msgstr "Impossible de supprimer les évènements"
 
-#: src/din/window.py:2244
+#: src/din/window.py:2059
 #, python-brace-format
 msgid "“{title}” copied"
 msgstr "« {title} » copié"
 
-#: src/din/window.py:2246
+#: src/din/window.py:2061
 #, python-brace-format
 msgid "{n} event copied"
 msgid_plural "{n} events copied"
 msgstr[0] "{n} évènement copié"
 msgstr[1] "{n} évènements copiés"
 
-#: src/din/window.py:2276
+#: src/din/window.py:2091
 #, python-brace-format
 msgid "Paste “{title}”"
 msgstr "Coller « {title} »"
 
-#: src/din/window.py:2278
+#: src/din/window.py:2093
 #, python-brace-format
 msgid "Paste {n} event"
 msgid_plural "Paste {n} events"
 msgstr[0] "Coller {n} évènement"
 msgstr[1] "Coller {n} évènements"
 
-#: src/din/window.py:2290
+#: src/din/window.py:2105
 msgid "Duplicate Event"
 msgstr "Dupliquer l’évènement"
 
-#: src/din/window.py:2359 src/din/window.py:2381
+#: src/din/window.py:2174 src/din/window.py:2196
 msgid "There’s no task list you can add tasks to"
 msgstr "Aucune liste ne permet d’ajouter des tâches"
 
-#: src/din/window.py:2394
+#: src/din/window.py:2209
 #, python-brace-format
 msgid "Couldn’t add “{title}”"
 msgstr "Impossible d’ajouter « {title} »"
 
-#: src/din/window.py:2402
+#: src/din/window.py:2217
 #, python-brace-format
 msgid "Finish “{title}”"
 msgstr "Terminer « {title} »"
 
-#: src/din/window.py:2402
+#: src/din/window.py:2217
 #, python-brace-format
 msgid "Reopen “{title}”"
 msgstr "Rouvrir « {title} »"
 
-#: src/din/window.py:2403
+#: src/din/window.py:2218
 #, python-brace-format
 msgid "“{title}” done"
 msgstr "« {title} » terminée"
 
-#: src/din/window.py:2405
+#: src/din/window.py:2220
 #, python-brace-format
 msgid "“{title}” done. Due again: {day}"
 msgstr "« {title} » terminée. Prochaine échéance : {day}"
 
-#: src/din/window.py:2463
+#: src/din/window.py:2280
 #, python-brace-format
 msgid "Time set aside for “{title}”"
 msgstr "Temps réservé pour « {title} »"
 
-#: src/din/window.py:2465
+#: src/din/window.py:2282
 #, python-brace-format
 msgid "Set time aside for “{title}”"
 msgstr "Réserver du temps pour « {title} »"
 
-#: src/din/window.py:2488
+#: src/din/window.py:2305
 #, python-brace-format
 msgid "“{title}” is due {day}"
 msgstr "Nouvelle échéance de « {title} » : {day}"
 
-#: src/din/window.py:2534
-#, python-brace-format
-msgid "“{calendar}” can’t be changed right now"
-msgstr "« {calendar} » ne peut pas être modifié pour l’instant"
-
-#: src/din/window.py:2541
-#, python-brace-format
-msgid "“{title}” is in “{calendar}” already"
-msgstr "« {title} » est déjà dans « {calendar} »"
-
-#: src/din/window.py:2544 src/din/window.py:2555
-#, python-brace-format
-msgid "Couldn’t restore “{title}”"
-msgstr "Impossible de restaurer « {title} »"
-
-#: src/din/window.py:2547
-#, python-brace-format
-msgid "“{title}” restored"
-msgstr "« {title} » restauré"
-
-#: src/din/window.py:2549
-#, python-brace-format
-msgid "“{title}” restored to “{calendar}”"
-msgstr "« {title} » restauré dans « {calendar} »"
-
-#: src/din/window.py:2563
-msgid "Delete All for Good?"
-msgstr "Tout supprimer définitivement ?"
-
-#: src/din/window.py:2565
-#, python-brace-format
-msgid "The {n} item in Recently Deleted can’t be restored afterwards."
-msgid_plural "The {n} items in Recently Deleted can’t be restored afterwards."
-msgstr[0] "Le {n} élément de Supprimés récemment ne pourra plus être restauré."
-msgstr[1] "Les {n} éléments de Supprimés récemment ne pourront plus être restaurés."
-
-#: src/din/window.py:2571
-msgid "_Delete for Good"
-msgstr "_Supprimer définitivement"
-
-#: src/din/window.py:2613
-msgid "Not redone: it has changed since then"
-msgstr "Non rétabli : modifié entre-temps"
-
-#: src/din/window.py:2615
-msgid "Not undone: it has changed since then"
-msgstr "Non annulé : modifié entre-temps"
-
-#: src/din/window.py:2617
-msgid "_Redo Anyway"
-msgstr "_Rétablir quand même"
-
-#: src/din/window.py:2617
-msgid "_Undo Anyway"
-msgstr "_Annuler quand même"
-
-#: src/din/window.py:2621
-msgid "Couldn’t redo the change"
-msgstr "Impossible de rétablir la modification"
-
-#: src/din/window.py:2621
-msgid "Couldn’t undo the change"
-msgstr "Impossible d’annuler la modification"
-
-#: src/din/window.py:2665
+#: src/din/window.py:2344
 msgid "There are no online calendars to refresh"
 msgstr "Il n’y a pas d’agenda en ligne à actualiser"
 
-#: src/din/window.py:2695
+#: src/din/window.py:2374
 #, python-brace-format
 msgid "{n} event was changed in two places. Your version is in Recently Deleted"
 msgid_plural "{n} events were changed in two places. Your versions are in Recently Deleted"
 msgstr[0] "{n} évènement a été modifié à deux endroits. Votre version est dans Supprimés récemment"
 msgstr[1] "{n} évènements ont été modifiés à deux endroits. Vos versions sont dans Supprimés récemment"
 
-#: src/din/window.py:2702
+#: src/din/window.py:2381
 #, python-brace-format
 msgid "The server didn’t accept “{title}”, so it’s only on this computer"
 msgstr "Le serveur n’a pas accepté « {title} », il n’est donc que sur cet ordinateur"
 
-#: src/din/window.py:2794
+#: src/din/window.py:2473
 msgid "Only calendar files (.ics) can be added"
 msgstr "Seuls les fichiers d’agenda (.ics) peuvent être ajoutés"
 
-#: src/din/window.py:2832
+#: src/din/window.py:2511
 #, python-brace-format
 msgid "{n} event updated"
 msgid_plural "{n} events updated"
 msgstr[0] "{n} évènement mis à jour"
 msgstr[1] "{n} évènements mis à jour"
 
-#: src/din/window.py:2835
+#: src/din/window.py:2514
 #, python-brace-format
 msgid "{n} event imported, {m} updated"
 msgid_plural "{n} events imported, {m} updated"
 msgstr[0] "{n} évènement importé, {m} mis à jour"
 msgstr[1] "{n} évènements importés, {m} mis à jour"
 
-#: src/din/window.py:2838
+#: src/din/window.py:2517
 #, python-brace-format
 msgid "{n} event imported"
 msgid_plural "{n} events imported"
 msgstr[0] "{n} évènement importé"
 msgstr[1] "{n} évènements importés"
 
-#: src/din/window.py:2850
+#: src/din/window.py:2529
 #, python-brace-format
 msgid "Import “{file}”"
 msgstr "Importer « {file} »"
 
-#: src/din/window.py:2853
+#: src/din/window.py:2532
 msgid "Couldn’t import the events"
 msgstr "Impossible d’importer les évènements"
 
-#: src/din/window.py:2865
+#: src/din/window.py:2544
 #, python-brace-format
 msgid "Importing {n} event from “{file}”"
 msgid_plural "Importing {n} events from “{file}”"
@@ -4774,7 +4782,7 @@ msgstr "_Nom de l’application"
 
 #: src/din/ui/preferences.blp:331
 msgid "Din can call itself Calendar in its window. Your list of apps still says Din."
-msgstr "Din peut s’appeler Agenda dans sa fenêtre. Votre liste d’applications indique toujours Din."
+msgstr "Din peut s’appeler Calendrier dans sa fenêtre. Votre liste d’applications indique toujours Din."
 
 #: src/din/ui/preferences.blp:337
 msgid "Quick Add from Any App"
