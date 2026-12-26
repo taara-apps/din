@@ -182,3 +182,13 @@ def test_the_desktop_looks_again_when_dins_icon_goes(home, monkeypatch):
     assert told and not desktop.ICON_PATH.exists()
     desktop.install()
     assert len(told) == 1  # nothing left to tell
+
+
+def test_an_old_launcher_without_an_icon_is_no_disaster(home, monkeypatch):
+    """Din didn't open: the folder the desktop's icons are in wasn't there."""
+    icon = home / "icons" / "hicolor" / "scalable" / "apps" / "din.svg"
+    monkeypatch.setattr(desktop, "ICON_PATH", icon)
+    desktop.LAUNCHER_PATH.write_text("[Desktop Entry]\nExec=/gone/python -m din\n")
+    monkeypatch.setattr(desktop, "COMMAND", "/usr/bin/taara-din")
+    desktop.install()
+    assert not desktop.LAUNCHER_PATH.exists()

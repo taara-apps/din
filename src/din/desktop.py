@@ -14,6 +14,7 @@ import hashlib
 import os
 import shlex
 import sys
+from contextlib import suppress
 from importlib.resources import files
 from pathlib import Path
 
@@ -182,10 +183,13 @@ def _is_theirs() -> bool:
 def _tell_desktop() -> None:
     """Din's own icon came or went: until it looks again, the desktop shows the old one, or
     nothing in its place."""
-    os.utime(ICON_PATH.parents[2])  # the desktop looks for new icons when this folder changed
-    if not IN_FLATPAK:
-        # GNOME does so within seconds when the launchers' folder changes, otherwise
-        # when it next needs an icon.
+    with suppress(OSError):  # no such folder: then no icon of Din's was there either
+        os.utime(ICON_PATH.parents[2])  # the desktop looks for new icons when this changed
+    if IN_FLATPAK:
+        return
+    # GNOME does so within seconds when the launchers' folder changes, otherwise when it
+    # next needs an icon.
+    with suppress(OSError):
         LAUNCHER_PATH.parent.mkdir(parents=True, exist_ok=True)
         nudge = LAUNCHER_PATH.with_suffix(".new")
         nudge.touch()
