@@ -35,7 +35,7 @@ Download the file for your system from the [latest release](https://github.com/t
 
 The RPM and the deb bring everything they need. Two things may be missing for the others:
 
-- **Flatpak:** Ubuntu and Debian don't come with it. Run `sudo apt install flatpak` first (on Arch, `sudo pacman -S flatpak`).
+- **Flatpak:** Ubuntu and Debian don't come with it. Run `sudo apt install flatpak` first (on Arch, `sudo pacman -S flatpak`), and restart the computer once Din is installed, so it shows among your apps.
 - **AppImage:** it needs FUSE, which nearly every desktop has. If nothing opens, install `fuse3` with `apt`, `dnf` or `pacman`.
 
 The RPM and the deb are called `taara-din`, and so is their command, because Debian and Ubuntu have another package called `din`. If you have the 2.0 deb, remove it first with `sudo apt remove din`, or an update of the system may replace it with that other program. Your calendars stay.
