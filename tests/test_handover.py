@@ -19,16 +19,22 @@ from gi.repository import Gio, GLib
 from din import APP_ID
 
 class App(Gio.Application):
+    times = 0
+
     def do_before_emit(self, data):
         self.token = data.unpack().get("activation-token")
     def do_activate(self):
         self.hold()
         print("open", flush=True)
+        if "old" in sys.argv and self.times:
+            self.quit()
+        self.times += 1
 
 app = App(application_id=APP_ID)
 action = Gio.SimpleAction.new("quick-add", None)
 action.connect("activate", lambda *_a: (print("asked with", app.token, flush=True), app.quit()))
-app.add_action(action)
+if "old" not in sys.argv:
+    app.add_action(action)
 GLib.timeout_add_seconds(20, app.quit)
 app.run([])
 """
@@ -43,6 +49,9 @@ os.environ["XDG_ACTIVATION_TOKEN"] = "front"
 sys.argv = ["din", "--quick-add"]
 print("main", din.main())
 print(other.communicate(timeout=20)[0].split())
+old = subprocess.Popen([sys.executable, "-c", {OPEN!r}, "old"], stdout=subprocess.PIPE, text=True)
+assert old.stdout.readline() == "open\\n"
+print("old", din.handover.quick_add(), old.communicate(timeout=20)[0].split())
 print("toolkit", [m for m in sys.modules if m.split(".")[-1] in ("Gtk", "Gdk", "Adw", "application")])
 """
 
@@ -66,5 +75,6 @@ def test_the_open_din_is_asked_without_loading_gtk(tmp_path):
         "nobody False",
         "main 0",
         "['asked', 'with', 'front']",
+        "old True ['open']",  # from before an update: its window
         "toolkit []",
     ]
