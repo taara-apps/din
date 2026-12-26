@@ -133,6 +133,16 @@ def _toggles(group: Adw.ToggleGroup) -> list[Adw.Toggle]:
     return [group.get_toggle(i) for i in range(group.get_n_toggles())]
 
 
+def _remembered(kept: dict, occ: Occurrence, work_out: Callable[[Occurrence], str | None]) -> str | None:
+    """Only for the very same event: the views may still ask about what they drew
+    before it changed, and its key stays the same."""
+    event, end, text = kept.get(occ.key, (None, None, None))
+    if event is not occ.event or end != occ.end:
+        text = work_out(occ)
+        kept[occ.key] = occ.event, occ.end, text
+    return text
+
+
 def describe_occurrence(occ: Occurrence, calendar_name: str = "") -> str:
     """What's announced when an event is selected: as in the grids, with the full date."""
     return spoken_event(occ, calendar_name, date_format(N_("%A, %B %-d")))
@@ -1257,25 +1267,18 @@ class Window(Adw.ApplicationWindow):
         """ "Closed at 9:00 PM"… if the event's place won't be open then (as far as known).
         Asked for every event in every frame: remembered until the next refresh (which
         also comes when a place's opening hours arrive) or the minute's tick."""
-        try:
-            return self._warnings[occ.key]
-        except KeyError:
-            warning = self._warnings[occ.key] = self.place_checker.warning(occ)
-            return warning
+        return _remembered(self._warnings, occ, self.place_checker.warning)
 
     def spoken_event(self, occ: Occurrence) -> str:
         """How a screen reader reads an event, with the warning about its place
         (remembered like the warnings: the views ask for it in every frame)."""
-        try:
-            return self._spoken[occ.key]
-        except KeyError:
-            pass
+        return _remembered(self._spoken, occ, self._spoken_text)
+
+    def _spoken_text(self, occ: Occurrence) -> str:
         warning = self.place_warning(occ)
         cal = self.backend.calendar(occ.event.calendar)
         spoken = spoken_event(occ, cal.name if cal else "")
-        text = _("{event}. {warning}").format(event=spoken, warning=warning) if warning else spoken
-        self._spoken[occ.key] = text
-        return text
+        return _("{event}. {warning}").format(event=spoken, warning=warning) if warning else spoken
 
     def _forget_event_texts(self) -> None:
         self._warnings, self._spoken = {}, {}
