@@ -350,9 +350,6 @@ class Palette:
         self.off: RGB = theme.color("draw-off")  # time off: evenings, weekends, other months
         self.shade: RGB = theme.color("draw-shade")  # under what floats
 
-    def fg_alpha(self, alpha: float) -> RGB:
-        return (*self.fg[:3], alpha)
-
     def accent_alpha(self, alpha: float) -> RGB:
         return (*self.accent_bg[:3], min(1.0, alpha * (2 if self.high_contrast else 1)))
 

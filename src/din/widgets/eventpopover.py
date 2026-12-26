@@ -51,7 +51,7 @@ def linkify(text: str, address: bool = False) -> str:
 
 
 def first_lines(text: str, n: int = NOTES_LINES) -> str:
-    lines = [line for line in text.strip().splitlines()]
+    lines = list(text.strip().splitlines())
     shown = "\n".join(lines[:n])
     return shown + ("…" if len(lines) > n else "")
 
