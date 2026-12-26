@@ -76,6 +76,16 @@ def test_the_message_stays_until_it_is_closed(din, full_disk):
     assert [(t.get_timeout(), t.get_button_label()) for t in shown] == [(0, "_Try Again")]
 
 
+@pytest.fixture(autouse=True)
+def still(din):
+    """Without animation: libadwaita 1.10 can crash when a message is covered by another
+    one while it slides in, and goes away right after. Only a test is that quick."""
+    settings = Gtk.Settings.get_default()
+    settings.set_property("gtk-enable-animations", False)
+    yield
+    settings.reset_property("gtk-enable-animations")
+
+
 @pytest.fixture
 def failed(din):
     """Lunch, and a change to it that couldn't be saved. There's room again."""
