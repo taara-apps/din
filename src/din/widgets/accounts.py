@@ -18,7 +18,12 @@ from ..i18n import N_, _, ngettext
 from ..model import accounts
 from ..model.accounts import Account, Accounts, Link, Problem, links_of
 from ..model.models import DEFAULT_COLOR
-from .calendars import calendar_group, open_online_accounts
+from .calendars import (
+    calendar_group,
+    open_online_accounts,
+    subscribe_dialog,
+    when_gnome_settings_known,
+)
 from .dialogs import add_row, fit_height, note
 from .draw import fmt_time, fmt_when
 from .editor import open_uri
@@ -503,17 +508,42 @@ class AccountsPage(Adw.PreferencesPage):
         self._syncing.add(add_row(_("_Sync Now"), "view-refresh-symbolic", window.refresh_calendars))
         self.add(self._syncing)
 
-        gnome = Adw.PreferencesGroup(title=_("GNOME’s Online Accounts"))
-        gnome.set_description(
-            _("Google, Microsoft 365 and Exchange accounts are added in GNOME Settings, and show in Din too.")
-        )
-        gnome.add(add_row(_("_Online Accounts"), "adw-external-link-symbolic", open_online_accounts))
-        self.add(gnome)
+        self._others = Adw.PreferencesGroup(visible=False)
+        self.add(self._others)
+        when_gnome_settings_known(self._show_others)
 
         moving = Adw.PreferencesGroup(title=_("Moving From Another App"))
         moving.add(add_row(_("_Bring Calendars Over…"), "din-bring-over-symbolic", window.bring_calendars))
         self.add(moving)
         self._rebuild()
+
+    def _show_others(self, gnome: bool) -> None:
+        """Accounts Din can't sign in to by itself: GNOME can. Elsewhere there's the private
+        address that Google and Microsoft give each calendar."""
+        if gnome:
+            self._others.set_title(_("GNOME’s Online Accounts"))
+            self._others.set_description(
+                _(
+                    "Google, Microsoft 365 and Exchange accounts are added in GNOME Settings, "
+                    "and show in Din too."
+                )
+            )
+            row = add_row(_("_Online Accounts"), "adw-external-link-symbolic", open_online_accounts)
+        else:
+            self._others.set_title(_("Google and Microsoft 365"))
+            self._others.set_description(
+                _(
+                    "To see these events in Din, subscribe to the calendar’s private address. "
+                    "You find it in the calendar’s settings on the web."
+                )
+            )
+            row = add_row(
+                _("_Subscribe to Calendar…"),
+                "list-add-symbolic",
+                lambda: subscribe_dialog(self._backend, self),
+            )
+        self._others.add(row)
+        self._others.set_visible(True)
 
     def _set(self, key: str, value: object) -> None:
         self._config[key] = value

@@ -121,3 +121,14 @@ def test_a_days_events_from_the_month(din):
     row.get_parent().emit("row-activated", row)
     din.settle()
     assert din.window.get_visible_dialog().title_row.get_text() == "Lunch"
+
+
+@pytest.mark.parametrize(("gnome", "row"), [(True, "_Online Accounts"), (False, "_Subscribe to Calendar…")])
+def test_accounts_offer_only_what_the_desktop_has(din, monkeypatch, gnome, row):
+    """GNOME Settings isn't there on KDE or Xfce, and a row to open it would do nothing."""
+    from din.widgets import accounts
+
+    monkeypatch.setattr(accounts, "when_gnome_settings_known", lambda then: then(gnome))
+    page = accounts.AccountsPage(din.window)
+    assert din.find(page._others, Adw.ActionRow).get_title() == row
+    assert page._others.get_visible()

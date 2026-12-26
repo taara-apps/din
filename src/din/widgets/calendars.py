@@ -21,6 +21,22 @@ from .preferences import PreferencesDialog, subpage
 from .style import color_css_class, event_dot
 
 
+def when_gnome_settings_known(then: Callable[[bool], None]) -> None:
+    """Asks the bus whether GNOME Settings is there: it isn't on KDE, Xfce and others."""
+
+    def answered(bus: Gio.DBusConnection, result: Gio.AsyncResult) -> None:
+        try:
+            names = bus.call_finish(result).unpack()[0]
+        except GLib.Error:
+            names = []
+        then("org.gnome.Settings" in names)
+
+    bus = ("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus")
+    Gio.bus_get_sync(Gio.BusType.SESSION).call(
+        *bus, "ListActivatableNames", None, None, Gio.DBusCallFlags.NONE, -1, None, answered
+    )
+
+
 def open_online_accounts() -> None:
     """GNOME Settings → Online Accounts (Google, Microsoft 365, Nextcloud, CalDAV…).
 
