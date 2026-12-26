@@ -272,6 +272,9 @@
     {
       "name": "din",
       "buildsystem": "meson",
+      "post-install": [
+        "python3 -m compileall -q --invalidation-mode unchecked-hash /app/share/din"
+      ],
       "sources": [
         {
           "type": "dir",
