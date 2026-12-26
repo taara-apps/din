@@ -82,12 +82,14 @@ class Din:
             child = child.get_next_sibling()
         return None
 
-    def says(self, text: str) -> None:
-        """Wait for this message at the bottom."""
+    def says(self, text: str, dialog=None) -> None:
+        """Wait for this message at the bottom, or in a dialog that shows its own."""
         from gi.repository import Gtk
 
+        toasts = (dialog or self.window).toasts
+
         def said() -> bool:
-            toast = self.find(self.window.toasts, Gtk.Widget, lambda w: w.get_css_name() == "toast")
+            toast = self.find(toasts, Gtk.Widget, lambda w: w.get_css_name() == "toast")
             return toast is not None and self.find(toast, Gtk.Label).get_label() == text
 
         self.wait(said, 4)
@@ -159,6 +161,8 @@ def din(the_app):
         for uid in {comp.get_uid() for comp in cal.components()}:
             the_app.backend.restore((cal.uid, uid, []))
     the_app.settle()
+    the_app.window.history.undo.clear()
+    the_app.window.history.redo.clear()
 
 
 @pytest.fixture
