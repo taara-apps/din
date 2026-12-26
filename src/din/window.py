@@ -1708,6 +1708,7 @@ class Window(Adw.ApplicationWindow):
         if cal is not None and cal.visible and not cal.readonly and not ev.repeats:
             color = ev.color or cal.color
             shown = Occurrence(replace(ev, readonly=True), ev.start, ev.end, color=color)
+            self.selection = [shown]
             drops = self._drop([(None, shown)])
         self.add_events([ev], _("Add “{title}”").format(title=ev.title), drops)
 
