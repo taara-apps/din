@@ -49,7 +49,7 @@ from .backups import Backups
 from .localstore import HOLIDAYS_PROPERTY, LocalStore, read_calendar, tzids_of
 from .models import DEFAULT_COLOR, Event, Occurrence, Scope, Task, days_covered, overlaps, sort_occurrences
 from .tasks import numbered, with_steps
-from .templates import starts_like
+from .templates import as_starts, as_words
 from .trash import Deleted
 
 MOD_TYPES = {
@@ -91,6 +91,7 @@ class Calendar:
     expansions: dict = field(default_factory=dict)
     index: TimeIndex | None = None  # built when needed, dropped when items change
     tasks: list[Task] | None = None  # a task list's, with their steps: the same
+    titles: dict[str, tuple[str, Event]] | None = None  # by_title()'s: the same
     zones: dict = field(default_factory=dict)
     email: str = ""  # your address in this calendar's account (for invitations), if it has one
     # The Year view's busy days, by year: (the calendar's color, {date: [colors]}). Kept until
@@ -168,8 +169,21 @@ class Calendar:
 
     def items_changed(self) -> None:
         """Forget what was worked out from all the items together."""
-        self.index = self.tasks = None
+        self.index = self.tasks = self.titles = None
         self.busy.clear()
+
+    def by_title(self) -> dict[str, tuple[str, Event]]:
+        """Each title, folded -> (its words, the latest event that has it)."""
+        if self.titles is None:
+            self.titles = {}
+            for group in self.items.values():
+                for _comp, ev in group.values():
+                    known = self.titles.get(title := ev.title.casefold())
+                    if known is None:
+                        self.titles[title] = as_words(ev.title), ev
+                    elif ev.start > known[1].start:
+                        self.titles[title] = known[0], ev
+        return self.titles
 
     def with_steps(self) -> list[Task]:
         """The same objects until something changes: the agenda builds only what's new."""
@@ -1562,15 +1576,14 @@ class Backend(GObject.Object):
     def used_before(self, typed: str, limit: int = 3) -> list[Event]:
         """The latest events, in calendars you can add to, whose title begins like what's
         typed: one for each title, newest first."""
+        starts = as_starts(typed)
         latest: dict[str, Event] = {}
         for cal in self.writable_calendars():
             if not cal.visible:
                 continue
-            for group in cal.items.values():
-                for _comp, ev in group.values():
-                    if not starts_like(ev.title, typed):
-                        continue
-                    known = latest.get(title := ev.title.casefold())
+            for title, (words, ev) in cal.by_title().items():
+                if all(start in words for start in starts):
+                    known = latest.get(title)
                     if known is None or ev.start > known.start:
                         latest[title] = ev
         return sorted(latest.values(), key=lambda ev: ev.start, reverse=True)[:limit]
