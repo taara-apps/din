@@ -23,47 +23,16 @@ import os
 import resource
 import statistics
 import sys
-import tempfile
 import time as clock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
 if not os.environ.get("DIN_BENCHMARK"):
-    tmp = tempfile.mkdtemp(prefix="din-benchmark-")
-    env = dict(
-        os.environ,
-        DIN_BENCHMARK="1",
-        GSETTINGS_BACKEND="memory",
-        GTK_A11Y="none",
-        GDK_DEBUG="no-portals",
-        ADW_DISABLE_PORTAL="1",
-        XDG_CONFIG_HOME=f"{tmp}/config",
-        XDG_DATA_HOME=f"{tmp}/data",
-        XDG_CACHE_HOME=f"{tmp}/cache",
-        XDG_STATE_HOME=f"{tmp}/state",
-        XDG_RUNTIME_DIR=tmp,  # not the real desktop's, where its services listen
-        PYTHONPATH=str(ROOT / "src"),
-    )
-    for name in ("DISPLAY", "WAYLAND_DISPLAY"):
-        env.pop(name, None)
-    os.execvpe(
-        "dbus-run-session",
-        [
-            "dbus-run-session",
-            "--",
-            "mutter",
-            "--headless",
-            "--no-x11",
-            f"--wayland-display=din-benchmark-{os.getpid()}",
-            "--virtual-monitor",
-            "1600x1000",
-            "--",
-            sys.executable,
-            *sys.argv,
-        ],
-        env,
-    )
+    # Start again on a hidden desktop with throwaway folders: nothing shows on your screen.
+    env = dict(os.environ, DIN_BENCHMARK="1", PYTHONPATH=str(ROOT / "src"))
+    desktop = str(ROOT / "tests" / "hidden-desktop.sh")
+    os.execve(desktop, [desktop, sys.executable, *sys.argv], env)
 
 import ctypes
 import random
