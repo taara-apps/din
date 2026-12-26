@@ -1269,6 +1269,11 @@ class Backend(GObject.Object):
         self._commit(source)
         return source.get_uid()
 
+    @property
+    def can_subscribe(self) -> bool:
+        """GNOME's calendar service keeps the calendars from a link. KDE often has none."""
+        return self.registry is not None or not self._registry_settled
+
     def subscribe(self, url: str, name: str, color: str) -> str:
         """Add a read-only calendar from a link (webcal:// or https://…ics)."""
         source = E.Source.new(None, None)

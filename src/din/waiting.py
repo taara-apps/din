@@ -91,7 +91,7 @@ class Waiting(Gio.Application):
     def do_startup(self) -> None:
         Gio.Application.do_startup(self)
         self.config = Config()
-        GLib.set_application_name(self.config.app_name)  # else KDE calls the sender python3
+        GLib.set_application_name("Din")  # else KDE calls the sender python3
         self.made, self.items = notify.read_list()
         self._began = time.monotonic()
         # Where the desktop hands a click to the program that sent the notification.

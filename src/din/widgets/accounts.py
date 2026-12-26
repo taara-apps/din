@@ -529,7 +529,7 @@ class AccountsPage(Adw.PreferencesPage):
                 )
             )
             row = add_row(_("_Online Accounts"), "adw-external-link-symbolic", open_online_accounts)
-        else:
+        elif self._backend.can_subscribe:
             self._others.set_title(_("Google and Microsoft 365"))
             self._others.set_description(
                 _(
@@ -542,6 +542,8 @@ class AccountsPage(Adw.PreferencesPage):
                 "list-add-symbolic",
                 lambda: subscribe_dialog(self._backend, self),
             )
+        else:
+            return
         self._others.add(row)
         self._others.set_visible(True)
 

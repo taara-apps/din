@@ -31,10 +31,13 @@ def when_gnome_settings_known(then: Callable[[bool], None]) -> None:
             names = []
         then("org.gnome.Settings" in names)
 
-    bus = ("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus")
-    Gio.bus_get_sync(Gio.BusType.SESSION).call(
-        *bus, "ListActivatableNames", None, None, Gio.DBusCallFlags.NONE, -1, None, answered
-    )
+    try:
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+    except GLib.Error:
+        then(False)
+        return
+    name, path = "org.freedesktop.DBus", "/org/freedesktop/DBus"
+    bus.call(name, path, name, "ListActivatableNames", None, None, Gio.DBusCallFlags.NONE, -1, None, answered)
 
 
 def open_online_accounts() -> None:
@@ -338,6 +341,17 @@ def new_calendar_dialog(backend: Backend, parent: Gtk.Widget, kind: str = "event
     dialog.present(parent)
 
 
+def _subscribe(backend: Backend, url: str, name: str) -> str | None:
+    """What went wrong, if it did."""
+    if not backend.can_subscribe:
+        return _("Calendars from a link need GNOME’s calendar service, which isn’t on this computer")
+    try:
+        backend.subscribe(url, name, next_color(backend))
+    except GLib.Error as e:
+        return e.message
+    return None
+
+
 def subscribe_dialog(backend: Backend, parent: Gtk.Widget) -> None:
     link = Adw.EntryRow(title=_("_Link"), use_underline=True, input_purpose=Gtk.InputPurpose.URL)
     name = Adw.EntryRow(title=_("_Name"), use_underline=True)
@@ -347,11 +361,7 @@ def subscribe_dialog(backend: Backend, parent: Gtk.Widget) -> None:
         if not url.startswith(("http://", "https://", "webcal://")):
             link.grab_focus()
             return _("Calendar links start with https:// or webcal://")
-        try:
-            backend.subscribe(url, name.get_text().strip(), next_color(backend))
-        except GLib.Error as e:
-            return e.message
-        return None
+        return _subscribe(backend, url, name.get_text().strip())
 
     dialog = FormDialog(
         _("Subscribe to Calendar"),
@@ -400,19 +410,15 @@ def holidays_dialog(backend: Backend, parent: Gtk.Widget) -> None:
     on_country()
 
     def add() -> str | None:
-        n, color = country.get_selected(), next_color(backend)
+        n = country.get_selected()
         if n < len(places):
             place = places[n][0]
             if regions and region.get_selected():
                 place += f"-{regions[region.get_selected() - 1][0]}"
-            backend.add_holidays(place, holidays.calendar_name(place), color)
+            backend.add_holidays(place, holidays.calendar_name(place), next_color(backend))
             return None
         name, calendar_id = holidays.FEEDS[n - len(places)]
-        try:
-            backend.subscribe(holidays.feed_url(calendar_id), _(name), color)
-        except GLib.Error as e:
-            return e.message
-        return None
+        return _subscribe(backend, holidays.feed_url(calendar_id), _(name))
 
     FormDialog(
         _("Add Public Holidays"),

@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Din\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 08:11-0500\n"
+"POT-Creation-Date: 2026-12-26 09:16-0500\n"
 "PO-Revision-Date: 2026-09-26 12:00-0400\n"
 "Last-Translator: Din contributors\n"
 "Language-Team: French\n"
@@ -255,7 +255,7 @@ msgstr "Impossible de rétablir la modification"
 msgid "Couldn’t undo the change"
 msgstr "Impossible d’annuler la modification"
 
-#: src/din/desktop.py:313
+#: src/din/desktop.py:317
 msgid "Din shows reminders while it’s closed"
 msgstr "Din affiche les rappels même quand il est fermé"
 
@@ -1142,27 +1142,27 @@ msgstr "Din se connecte tout seul. Aucune autre application d’agenda n’est n
 msgid "Only calendars and tasks are used. Passwords go into your computer’s password store, never into Din’s files."
 msgstr "Seuls les agendas et les tâches sont utilisés. Les mots de passe vont dans le trousseau de votre ordinateur, jamais dans les fichiers de Din."
 
-#: src/din/widgets/accounts.py:408 src/din/widgets/calendars.py:424
-#: src/din/widgets/calendars.py:562 src/din/widgets/editor.py:151
+#: src/din/widgets/accounts.py:408 src/din/widgets/calendars.py:432
+#: src/din/widgets/calendars.py:570 src/din/widgets/editor.py:151
 #: src/din/widgets/editor.py:350 src/din/widgets/editor.py:787
 #: src/din/widgets/editor.py:874 src/din/widgets/tasks.py:222
 #: src/din/window.py:1360 src/din/ui/quick-add.blp:136
 msgid "_Add"
 msgstr "_Ajouter"
 
-#: src/din/widgets/accounts.py:413 src/din/widgets/accounts.py:628
-#: src/din/widgets/calendars.py:133 src/din/widgets/calendars.py:145
+#: src/din/widgets/accounts.py:413 src/din/widgets/accounts.py:630
+#: src/din/widgets/calendars.py:138 src/din/widgets/calendars.py:150
 #: src/din/widgets/dock.py:26 src/din/widgets/dock.py:95
 #: src/din/ui/window.blp:246
 msgid "Calendars"
 msgstr "Agendas"
 
-#: src/din/widgets/accounts.py:413 src/din/widgets/accounts.py:628
-#: src/din/widgets/calendars.py:150
+#: src/din/widgets/accounts.py:413 src/din/widgets/accounts.py:630
+#: src/din/widgets/calendars.py:155
 msgid "Task Lists"
 msgstr "Listes de tâches"
 
-#: src/din/widgets/accounts.py:427 src/din/widgets/accounts.py:701
+#: src/din/widgets/accounts.py:427 src/din/widgets/accounts.py:703
 msgid "Read-only"
 msgstr "Lecture seule"
 
@@ -1187,7 +1187,7 @@ msgstr "Din s’y connecte tout seul. Les mots de passe sont gardés dans le tro
 msgid "_Add Account…"
 msgstr "_Ajouter un compte…"
 
-#: src/din/widgets/accounts.py:490 src/din/widgets/accounts.py:634
+#: src/din/widgets/accounts.py:490 src/din/widgets/accounts.py:636
 msgid "Syncing"
 msgstr "Synchronisation"
 
@@ -1203,7 +1203,7 @@ msgstr "Synchroniser avec les données _mobiles"
 msgid "Otherwise it waits when the connection is charged by use"
 msgstr "Sinon, Din attend quand la connexion est facturée à l’usage"
 
-#: src/din/widgets/accounts.py:508 src/din/widgets/accounts.py:639
+#: src/din/widgets/accounts.py:508 src/din/widgets/accounts.py:641
 #: src/din/ui/window.blp:67
 msgid "_Sync Now"
 msgstr "_Synchroniser maintenant"
@@ -1236,112 +1236,112 @@ msgstr "Google et Microsoft 365"
 msgid "To see these events in Din, subscribe to the calendar’s private address. You find it in the calendar’s settings on the web."
 msgstr "Pour voir ces événements dans Din, abonnez-vous à l’adresse privée de l’agenda. Vous la trouverez dans les paramètres de l’agenda sur le Web."
 
-#: src/din/widgets/accounts.py:541 src/din/widgets/calendars.py:171
+#: src/din/widgets/accounts.py:541 src/din/widgets/calendars.py:176
 msgid "_Subscribe to Calendar…"
 msgstr "_S’abonner à un agenda…"
 
-#: src/din/widgets/accounts.py:574 src/din/widgets/calendars.py:82
+#: src/din/widgets/accounts.py:576 src/din/widgets/calendars.py:87
 msgid "On This Computer"
 msgstr "Sur cet ordinateur"
 
-#: src/din/widgets/accounts.py:575 src/din/widgets/datapage.py:47
+#: src/din/widgets/accounts.py:577 src/din/widgets/datapage.py:47
 #, python-brace-format
 msgid "{calendars}, {lists}"
 msgstr "{calendars}, {lists}"
 
-#: src/din/widgets/accounts.py:576 src/din/widgets/datapage.py:43
+#: src/din/widgets/accounts.py:578 src/din/widgets/datapage.py:43
 #, python-brace-format
 msgid "{n} calendar"
 msgid_plural "{n} calendars"
 msgstr[0] "{n} agenda"
 msgstr[1] "{n} agendas"
 
-#: src/din/widgets/accounts.py:577 src/din/widgets/datapage.py:46
+#: src/din/widgets/accounts.py:579 src/din/widgets/datapage.py:46
 #, python-brace-format
 msgid "{n} task list"
 msgid_plural "{n} task lists"
 msgstr[0] "{n} liste de tâches"
 msgstr[1] "{n} listes de tâches"
 
-#: src/din/widgets/accounts.py:586 src/din/widgets/calendars.py:230
+#: src/din/widgets/accounts.py:588 src/din/widgets/calendars.py:235
 #, python-brace-format
 msgid "{place} · {status}"
 msgstr "{place} · {status}"
 
-#: src/din/widgets/accounts.py:610
+#: src/din/widgets/accounts.py:612
 msgid "Only when asked"
 msgstr "Seulement sur demande"
 
-#: src/din/widgets/accounts.py:612
+#: src/din/widgets/accounts.py:614
 msgid "Every hour"
 msgstr "Toutes les heures"
 
-#: src/din/widgets/accounts.py:613
+#: src/din/widgets/accounts.py:615
 #, python-brace-format
 msgid "Every {n} minute"
 msgid_plural "Every {n} minutes"
 msgstr[0] "Toutes les {n} minutes"
 msgstr[1] "Toutes les {n} minutes"
 
-#: src/din/widgets/accounts.py:635
+#: src/din/widgets/accounts.py:637
 msgid "Last Synced"
 msgstr "Dernière synchronisation"
 
-#: src/din/widgets/accounts.py:642
+#: src/din/widgets/accounts.py:644
 msgid "Sign-In"
 msgstr "Connexion"
 
-#: src/din/widgets/accounts.py:643
+#: src/din/widgets/accounts.py:645
 msgid "Server Address"
 msgstr "Adresse du serveur"
 
-#: src/din/widgets/accounts.py:647
+#: src/din/widgets/accounts.py:649
 msgid "User Name"
 msgstr "Nom d’utilisateur"
 
-#: src/din/widgets/accounts.py:650
+#: src/din/widgets/accounts.py:652
 msgid "_Sign In Again…"
 msgstr "_Se reconnecter…"
 
-#: src/din/widgets/accounts.py:650
+#: src/din/widgets/accounts.py:652
 msgid "Change _Password…"
 msgstr "Changer le mot de _passe…"
 
-#: src/din/widgets/accounts.py:654
+#: src/din/widgets/accounts.py:656
 msgid "_Remove Account…"
 msgstr "_Supprimer le compte…"
 
-#: src/din/widgets/accounts.py:674
+#: src/din/widgets/accounts.py:676
 msgid "Not yet"
 msgstr "Pas encore"
 
-#: src/din/widgets/accounts.py:676
+#: src/din/widgets/accounts.py:678
 msgid "Syncing…"
 msgstr "Synchronisation…"
 
-#: src/din/widgets/accounts.py:679
+#: src/din/widgets/accounts.py:681
 #, python-brace-format
 msgid "“{calendar}” isn’t on the server any more, or can’t be read. Its copy stays here."
 msgstr "« {calendar} » n’est plus sur le serveur, ou est illisible. Sa copie reste ici."
 
-#: src/din/widgets/accounts.py:721 src/din/window.py:2332
+#: src/din/widgets/accounts.py:723 src/din/window.py:2332
 msgid "You’re working offline"
 msgstr "Vous travaillez hors ligne"
 
-#: src/din/widgets/accounts.py:726 src/din/window.py:2354
+#: src/din/widgets/accounts.py:728 src/din/window.py:2354
 msgid "Signed in"
 msgstr "Connecté"
 
-#: src/din/widgets/accounts.py:730
+#: src/din/widgets/accounts.py:732
 msgid "Remove Account?"
 msgstr "Supprimer le compte ?"
 
-#: src/din/widgets/accounts.py:732
+#: src/din/widgets/accounts.py:734
 #, python-brace-format
 msgid "“{name}” and its calendars will no longer show in Din. Nothing changes on the server."
 msgstr "« {name} » et ses agendas ne s’afficheront plus dans Din. Rien ne change sur le serveur."
 
-#: src/din/widgets/accounts.py:735 src/din/widgets/calendars.py:619
+#: src/din/widgets/accounts.py:737 src/din/widgets/calendars.py:627
 #: src/din/widgets/deleted.py:244 src/din/widgets/dialogs.py:50
 #: src/din/widgets/dialogs.py:75 src/din/widgets/editor.py:211
 #: src/din/widgets/editor.py:1334 src/din/widgets/updates.py:171
@@ -1350,7 +1350,7 @@ msgstr "« {name} » et ses agendas ne s’afficheront plus dans Din. Rien ne 
 msgid "_Cancel"
 msgstr "_Annuler"
 
-#: src/din/widgets/accounts.py:736 src/din/widgets/calendars.py:622
+#: src/din/widgets/accounts.py:738 src/din/widgets/calendars.py:630
 msgid "_Remove"
 msgstr "_Supprimer"
 
@@ -1406,59 +1406,59 @@ msgstr "Tâche"
 msgid "Ended"
 msgstr "Terminé"
 
-#: src/din/widgets/calendars.py:85
+#: src/din/widgets/calendars.py:90
 msgid "Other Calendars"
 msgstr "Autres agendas"
 
-#: src/din/widgets/calendars.py:98
+#: src/din/widgets/calendars.py:103
 msgid "Move to Calendar"
 msgstr "Déplacer vers l’agenda"
 
-#: src/din/widgets/calendars.py:106
+#: src/din/widgets/calendars.py:111
 #, python-brace-format
 msgid "Move to “{calendar}”"
 msgstr "Déplacer vers « {calendar} »"
 
-#: src/din/widgets/calendars.py:147 src/din/ui/window.blp:267
+#: src/din/widgets/calendars.py:152 src/din/ui/window.blp:267
 msgid "_New Calendar…"
 msgstr "_Nouvel agenda…"
 
-#: src/din/widgets/calendars.py:153
+#: src/din/widgets/calendars.py:158
 msgid "New _Task List…"
 msgstr "Nouvelle _liste de tâches…"
 
-#: src/din/widgets/calendars.py:157
+#: src/din/widgets/calendars.py:162
 msgid "Other Sources"
 msgstr "Autres sources"
 
-#: src/din/widgets/calendars.py:158
+#: src/din/widgets/calendars.py:163
 msgid "Exporting all calendars makes a backup you can import later."
 msgstr "Exporter tous les agendas crée une sauvegarde que vous pourrez importer plus tard."
 
-#: src/din/widgets/calendars.py:161
+#: src/din/widgets/calendars.py:166
 msgid "_Import From File…"
 msgstr "_Importer depuis un fichier…"
 
-#: src/din/widgets/calendars.py:166
+#: src/din/widgets/calendars.py:171
 msgid "_Export Events…"
 msgstr "_Exporter des évènements…"
 
-#: src/din/widgets/calendars.py:176
+#: src/din/widgets/calendars.py:181
 msgid "Add Public _Holidays…"
 msgstr "Ajouter les jours _fériés…"
 
-#: src/din/widgets/calendars.py:219
+#: src/din/widgets/calendars.py:224
 msgid "Loading…"
 msgstr "Chargement…"
 
-#: src/din/widgets/calendars.py:223
+#: src/din/widgets/calendars.py:228
 #, python-brace-format
 msgid "{n} task"
 msgid_plural "{n} tasks"
 msgstr[0] "{n} tâche"
 msgstr[1] "{n} tâches"
 
-#: src/din/widgets/calendars.py:225 src/din/widgets/draw.py:700
+#: src/din/widgets/calendars.py:230 src/din/widgets/draw.py:700
 #: src/din/widgets/timegrid.py:1054 src/din/window.py:150
 #, python-brace-format
 msgid "{n} event"
@@ -1466,241 +1466,245 @@ msgid_plural "{n} events"
 msgstr[0] "{n} évènement"
 msgstr[1] "{n} évènements"
 
-#: src/din/widgets/calendars.py:227
+#: src/din/widgets/calendars.py:232
 #, python-brace-format
 msgid "{events}, read-only"
 msgstr "{events}, lecture seule"
 
-#: src/din/widgets/calendars.py:251 src/din/widgets/calendars.py:318
-#: src/din/widgets/calendars.py:343 src/din/widgets/calendars.py:586
+#: src/din/widgets/calendars.py:256 src/din/widgets/calendars.py:323
+#: src/din/widgets/calendars.py:359 src/din/widgets/calendars.py:594
 #: src/din/widgets/templates.py:71
 msgid "_Name"
 msgstr "_Nom"
 
-#: src/din/widgets/calendars.py:264
+#: src/din/widgets/calendars.py:269
 msgid "_Show Tasks"
 msgstr "_Afficher les tâches"
 
-#: src/din/widgets/calendars.py:264
+#: src/din/widgets/calendars.py:269
 msgid "_Show Events"
 msgstr "_Afficher les évènements"
 
-#: src/din/widgets/calendars.py:269 src/din/widgets/colorrow.py:27
+#: src/din/widgets/calendars.py:274 src/din/widgets/colorrow.py:27
 #: src/din/ui/editor.blp:239 src/din/ui/editor.blp:251
 msgid "Color"
 msgstr "Couleur"
 
-#: src/din/widgets/calendars.py:278 src/din/widgets/calendars.py:621
-#: src/din/widgets/calendars.py:678
+#: src/din/widgets/calendars.py:283 src/din/widgets/calendars.py:629
+#: src/din/widgets/calendars.py:686
 msgid "_Export…"
 msgstr "_Exporter…"
 
-#: src/din/widgets/calendars.py:286
+#: src/din/widgets/calendars.py:291
 msgid "_Remove Task List"
 msgstr "_Supprimer la liste de tâches"
 
-#: src/din/widgets/calendars.py:286
+#: src/din/widgets/calendars.py:291
 msgid "_Remove Calendar"
 msgstr "_Supprimer l’agenda"
 
-#: src/din/widgets/calendars.py:300
+#: src/din/widgets/calendars.py:305
 msgid "Something Went Wrong"
 msgstr "Un problème est survenu"
 
-#: src/din/widgets/calendars.py:301 src/din/widgets/updates.py:202
+#: src/din/widgets/calendars.py:306 src/din/widgets/updates.py:202
 msgid "_Close"
 msgstr "_Fermer"
 
-#: src/din/widgets/calendars.py:329
+#: src/din/widgets/calendars.py:334
 msgid "New Task List"
 msgstr "Nouvelle liste de tâches"
 
-#: src/din/widgets/calendars.py:329
+#: src/din/widgets/calendars.py:334
 msgid "New Calendar"
 msgstr "Nouvel agenda"
 
-#: src/din/widgets/calendars.py:330
+#: src/din/widgets/calendars.py:335
 msgid "The list is stored on this computer."
 msgstr "La liste est enregistrée sur cet ordinateur."
 
-#: src/din/widgets/calendars.py:332
+#: src/din/widgets/calendars.py:337
 msgid "The calendar is stored on this computer."
 msgstr "L’agenda est enregistré sur cet ordinateur."
 
-#: src/din/widgets/calendars.py:334
+#: src/din/widgets/calendars.py:339
 msgid "C_reate"
 msgstr "C_réer"
 
-#: src/din/widgets/calendars.py:342 src/din/widgets/editor.py:865
+#: src/din/widgets/calendars.py:349
+msgid "Calendars from a link need GNOME’s calendar service, which isn’t on this computer"
+msgstr "Les agendas à partir d’un lien ont besoin du service d’agenda de GNOME, qui n’est pas sur cet ordinateur"
+
+#: src/din/widgets/calendars.py:358 src/din/widgets/editor.py:865
 msgid "_Link"
 msgstr "_Lien"
 
-#: src/din/widgets/calendars.py:349
+#: src/din/widgets/calendars.py:365
 msgid "Calendar links start with https:// or webcal://"
 msgstr "Les liens d’agenda commencent par https:// ou webcal://"
 
-#: src/din/widgets/calendars.py:357
+#: src/din/widgets/calendars.py:369
 msgid "Subscribe to Calendar"
 msgstr "S’abonner à un agenda"
 
-#: src/din/widgets/calendars.py:359
+#: src/din/widgets/calendars.py:371
 msgid "Add a read-only calendar from a link, such as public holidays or a sports schedule. It’s refreshed once a day."
 msgstr "Ajoutez un agenda en lecture seule à partir d’un lien, comme les jours fériés ou un calendrier sportif. Il est actualisé une fois par jour."
 
-#: src/din/widgets/calendars.py:363
+#: src/din/widgets/calendars.py:375
 msgid "_Subscribe"
 msgstr "_S’abonner"
 
-#: src/din/widgets/calendars.py:386
+#: src/din/widgets/calendars.py:398
 msgid "C_ountry or Religion"
 msgstr "_Pays ou religion"
 
-#: src/din/widgets/calendars.py:388
+#: src/din/widgets/calendars.py:400
 msgid "_Region"
 msgstr "_Région"
 
-#: src/din/widgets/calendars.py:394
+#: src/din/widgets/calendars.py:406
 msgid "Whole Country"
 msgstr "Tout le pays"
 
-#: src/din/widgets/calendars.py:418
+#: src/din/widgets/calendars.py:426
 msgid "Add Public Holidays"
 msgstr "Ajouter les jours fériés"
 
-#: src/din/widgets/calendars.py:420
+#: src/din/widgets/calendars.py:428
 msgid "Holidays are added as a read-only calendar. A country’s are worked out on your computer; religious ones come from Google’s public feed. No account is needed."
 msgstr "Les jours fériés sont ajoutés sous forme d’agenda en lecture seule. Ceux d’un pays sont calculés sur votre ordinateur ; les fêtes religieuses viennent du flux public de Google. Aucun compte n’est nécessaire."
 
-#: src/din/widgets/calendars.py:431 src/din/widgets/templates.py:90
+#: src/din/widgets/calendars.py:439 src/din/widgets/templates.py:90
 #: src/din/ui/editor.blp:207
 msgid "Ca_lendar"
 msgstr "A_genda"
 
-#: src/din/widgets/calendars.py:445
+#: src/din/widgets/calendars.py:453
 msgid "Calendar Files"
 msgstr "Fichiers d’agenda"
 
-#: src/din/widgets/calendars.py:449
+#: src/din/widgets/calendars.py:457
 msgid "Import Events"
 msgstr "Importer des évènements"
 
-#: src/din/widgets/calendars.py:499
+#: src/din/widgets/calendars.py:507
 msgid "Couldn’t Open File"
 msgstr "Impossible d’ouvrir le fichier"
 
-#: src/din/widgets/calendars.py:512
+#: src/din/widgets/calendars.py:520
 #, python-brace-format
 msgid "“{file}” is too big to import."
 msgstr "« {file} » est trop volumineux pour être importé."
 
-#: src/din/widgets/calendars.py:513 src/din/widgets/calendars.py:538
-#: src/din/widgets/calendars.py:575
+#: src/din/widgets/calendars.py:521 src/din/widgets/calendars.py:546
+#: src/din/widgets/calendars.py:583
 msgid "Couldn’t Import Events"
 msgstr "Impossible d’importer les évènements"
 
-#: src/din/widgets/calendars.py:537
+#: src/din/widgets/calendars.py:545
 #, python-brace-format
 msgid "“{file}” has no events in it."
 msgstr "« {file} » ne contient aucun évènement."
 
-#: src/din/widgets/calendars.py:544
+#: src/din/widgets/calendars.py:552
 msgid "There’s no calendar you can add events to. Create one first."
 msgstr "Aucun agenda ne permet d’ajouter des évènements. Créez-en un d’abord."
 
-#: src/din/widgets/calendars.py:560
+#: src/din/widgets/calendars.py:568
 #, python-brace-format
 msgid "Add “{title}”?"
 msgstr "Ajouter « {title} » ?"
 
-#: src/din/widgets/calendars.py:560 src/din/widgets/editor.py:1206
+#: src/din/widgets/calendars.py:568 src/din/widgets/editor.py:1206
 #: src/din/widgets/eventpopover.py:88
 msgid "Untitled Event"
 msgstr "Évènement sans titre"
 
-#: src/din/widgets/calendars.py:561
+#: src/din/widgets/calendars.py:569
 #, python-brace-format
 msgid "{when}. Choose a calendar for it."
 msgstr "{when}. Choisissez un agenda pour l’ajouter."
 
-#: src/din/widgets/calendars.py:564
+#: src/din/widgets/calendars.py:572
 #, python-brace-format
 msgid "Import {n} Event?"
 msgid_plural "Import {n} Events?"
 msgstr[0] "Importer {n} évènement ?"
 msgstr[1] "Importer {n} évènements ?"
 
-#: src/din/widgets/calendars.py:565
+#: src/din/widgets/calendars.py:573
 #, python-brace-format
 msgid "Choose a calendar for the events in “{file}”."
 msgstr "Choisissez un agenda pour les évènements de « {file} »."
 
-#: src/din/widgets/calendars.py:566
+#: src/din/widgets/calendars.py:574
 msgid "_Import"
 msgstr "_Importer"
 
-#: src/din/widgets/calendars.py:574
+#: src/din/widgets/calendars.py:582
 #, python-brace-format
 msgid "“{file}” isn’t a calendar file."
 msgstr "« {file} » n’est pas un fichier d’agenda."
 
-#: src/din/widgets/calendars.py:596
+#: src/din/widgets/calendars.py:604
 msgid "Edit Calendar"
 msgstr "Modifier l’agenda"
 
-#: src/din/widgets/calendars.py:596 src/din/widgets/pickers.py:115
+#: src/din/widgets/calendars.py:604 src/din/widgets/pickers.py:115
 #: src/din/widgets/updates.py:228
 msgid "_Done"
 msgstr "_Terminé"
 
-#: src/din/widgets/calendars.py:609
+#: src/din/widgets/calendars.py:617
 msgid "Remove Task List?"
 msgstr "Supprimer la liste de tâches ?"
 
-#: src/din/widgets/calendars.py:609
+#: src/din/widgets/calendars.py:617
 msgid "Remove Calendar?"
 msgstr "Supprimer l’agenda ?"
 
-#: src/din/widgets/calendars.py:612
+#: src/din/widgets/calendars.py:620
 #, python-brace-format
 msgid "“{name}” and all its tasks will be removed from Din. You can export them first."
 msgstr "« {name} » et toutes ses tâches seront supprimées de Din. Vous pouvez d’abord les exporter."
 
-#: src/din/widgets/calendars.py:614
+#: src/din/widgets/calendars.py:622
 #, python-brace-format
 msgid "“{name}” and all its events will be removed from Din. You can export them first."
 msgstr "« {name} » et tous ses évènements seront supprimés de Din. Vous pouvez d’abord les exporter."
 
-#: src/din/widgets/calendars.py:616
+#: src/din/widgets/calendars.py:624
 #, python-brace-format
 msgid "You will no longer be subscribed to “{name}”."
 msgstr "Vous ne serez plus abonné à « {name} »."
 
-#: src/din/widgets/calendars.py:641
+#: src/din/widgets/calendars.py:649
 msgid "Export Events"
 msgstr "Exporter des évènements"
 
-#: src/din/widgets/calendars.py:654
+#: src/din/widgets/calendars.py:662
 msgid "Couldn’t Save File"
 msgstr "Impossible d’enregistrer le fichier"
 
-#: src/din/widgets/calendars.py:656
+#: src/din/widgets/calendars.py:664
 #, python-brace-format
 msgid "Exported to “{file}”"
 msgstr "Exporté dans « {file} »"
 
-#: src/din/widgets/calendars.py:667
+#: src/din/widgets/calendars.py:675
 msgid "All calendars (backup)"
 msgstr "Tous les agendas (sauvegarde)"
 
-#: src/din/widgets/calendars.py:672
+#: src/din/widgets/calendars.py:680
 msgid "Din Backup"
 msgstr "Sauvegarde Din"
 
-#: src/din/widgets/calendars.py:675
+#: src/din/widgets/calendars.py:683
 msgid "Export Events?"
 msgstr "Exporter des évènements ?"
 
-#: src/din/widgets/calendars.py:676
+#: src/din/widgets/calendars.py:684
 msgid "Events are saved as an .ics file that other calendar apps can open."
 msgstr "Les évènements sont enregistrés dans un fichier .ics que les autres applications d’agenda peuvent ouvrir."
 

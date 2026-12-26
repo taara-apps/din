@@ -12,7 +12,7 @@ from din.model.freetimes import next_days
 from din.model.templates import Template
 from din.widgets.calendars import holidays_dialog
 
-from gi.repository import Adw, Gtk  # isort: skip
+from gi.repository import Adw, GLib, Gtk  # isort: skip
 
 TODAY = date.today()
 TEN = datetime.combine(TODAY + timedelta(days=1), time(10))
@@ -132,3 +132,26 @@ def test_accounts_offer_only_what_the_desktop_has(din, monkeypatch, gnome, row):
     page = accounts.AccountsPage(din.window)
     assert din.find(page._others, Adw.ActionRow).get_title() == row
     assert page._others.get_visible()
+
+
+def test_without_gnomes_calendar_service_nothing_pretends_to_subscribe(din, monkeypatch):
+    """On KDE the dialog closed as if it had worked, and there was no new calendar."""
+    from din.widgets import accounts, calendars
+
+    monkeypatch.setattr(din.backend, "registry", None)
+    monkeypatch.setattr(din.backend, "_registry_settled", True)
+    monkeypatch.setattr(accounts, "when_gnome_settings_known", lambda then: then(False))
+    assert not accounts.AccountsPage(din.window)._others.get_visible()
+    assert "GNOME’s calendar service" in calendars._subscribe(din.backend, "https://example.org/a.ics", "A")
+
+
+def test_preferences_open_without_a_session_bus(monkeypatch):
+    from din.widgets import calendars
+
+    def none(_kind):
+        raise GLib.Error("Could not connect")
+
+    monkeypatch.setattr(calendars.Gio, "bus_get_sync", none)
+    told = []
+    calendars.when_gnome_settings_known(told.append)
+    assert told == [False]
