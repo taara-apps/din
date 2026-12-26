@@ -9,22 +9,7 @@ import pytest
 
 import din.application  # noqa: F401  (loads the UI files)
 
-from gi.repository import Adw, Gtk  # isort: skip
-
-
-def try_again(din) -> None:
-    """The button on the message at the bottom."""
-    button = lambda: din.find(din.window.toasts, Gtk.Button, lambda b: b.get_label() == "_Try Again")  # noqa: E731
-    din.wait(button)
-    button().emit("clicked")
-    din.pause(0.1)
-
-
-@pytest.fixture
-def full_disk(din):
-    din.folder.chmod(0o500)
-    yield lambda: din.folder.chmod(0o700)
-    din.folder.chmod(0o700)
+from gi.repository import Adw  # isort: skip
 
 
 @pytest.mark.parametrize("alone", [False, True])
@@ -38,7 +23,7 @@ def test_quick_add_opens_the_form_with_what_was_typed(din, full_disk, alone):
     quick._add()
     din.settle()
     assert din.titles() == []
-    try_again(din)
+    din.press("_Try Again")
     form = din.window.get_visible_dialog()
     assert form.title_row.get_text() == "Dentist" and form.location_row.get_text() == "Main St"
     full_disk()  # there's room again
@@ -50,7 +35,7 @@ def test_quick_add_opens_the_form_with_what_was_typed(din, full_disk, alone):
 def test_a_task_opens_its_form(din, full_disk):
     din.window.add_task("Buy milk tomorrow")
     din.settle()
-    try_again(din)
+    din.press("_Try Again")
     form = din.window.get_visible_dialog()
     assert isinstance(form, Adw.Dialog)
     full_disk()
@@ -70,7 +55,7 @@ def test_a_changed_event_is_saved_as_it_was_changed(din):
     din.settle()
     assert din.titles() == ["Lunch"]
     din.folder.chmod(0o700)
-    try_again(din)
+    din.press("_Try Again")
     din.settle()
     assert din.titles() == ["Long lunch"]
     din.do("undo")

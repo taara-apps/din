@@ -8,6 +8,7 @@ import subprocess
 import sys
 import time
 from datetime import datetime
+from unittest.mock import Mock
 
 import pytest
 from gi.repository import GLib
@@ -29,6 +30,29 @@ def test_the_list_is_kept_in_order_and_private():
     made, items = notify.read_list()
     assert [i["at"] for i in items] == [10, 20] and time.time() - made < 5
     assert notify.list_path().stat().st_mode & 0o777 == 0o600
+
+
+@pytest.mark.parametrize(
+    ("values", "buttons"),
+    [
+        ({}, ["app.snooze", "app.show-date"]),
+        ({"join": "https://meet.example.org/a"}, ["app.snooze", "app.join"]),
+        ({"task": "l\x1f2", "id": "task-l\x1f2"}, ["app.finish-task", "app.snooze"]),
+        ({"id": "summary-2026-12-24"}, []),
+    ],
+)
+def test_the_buttons_on_a_notification(monkeypatch, values, buttons):
+    """Snooze, then Open, or Join for a meeting; a task's Mark as Done comes first."""
+    note, app = Mock(), Mock()
+    monkeypatch.setattr(notify.Gio.Notification, "new", lambda title: note)
+    notify.send(app, item(**values), 10)
+    calls = [call.args for call in note.add_button_with_target.call_args_list]
+    assert [action for _label, action, _target in calls] == buttons
+    targets = {action: target.get_string() for _label, action, target in calls}
+    assert targets.get("app.join", "") == values.get("join", "")
+    assert targets.get("app.finish-task", "") == values.get("task", "")
+    assert note.set_default_action_and_target.call_args.args[0] == "app.show-date"
+    app.send_notification.assert_called_once_with(values.get("id", "r"), note)
 
 
 @pytest.mark.parametrize("text", ["", "[]", "{}", '{"made": 1, "items": [3]}', "[" * 9999, '{"made":"x"}'])

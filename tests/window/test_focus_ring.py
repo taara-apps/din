@@ -22,6 +22,7 @@ def rings(din, monkeypatch):
     for part in (timegrid._Grid, timegrid._Header):  # a hidden desktop's window is never the active one
         monkeypatch.setattr(part, "has_focus", lambda self: self.is_focus())
     din.window.stack.set_visible_child_name("week")
+    din.window.go_today()
     din.pause(0.5)
     din.window.set_focus_visible(True)
 

@@ -83,6 +83,8 @@ def test_from_an_event_and_back():
     assert new.location == "Elsewhere" and new.reminders == [30, 60] and new.notes == "Bring a towel"
     new.reminders.append(5)
     assert template.reminders == (30, 60)
+    whole_day = Event("x", NOW, NOW, all_day=True)
+    assert new.travel_minutes == 15 and template.fill(whole_day).travel_minutes == 0
 
 
 def test_kept_in_order_and_restored_in_place(tmp_path):

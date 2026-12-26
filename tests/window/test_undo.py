@@ -17,13 +17,6 @@ def message(din) -> str:
     return label.get_label() if label else ""
 
 
-def press(din, text: str) -> None:
-    button = lambda: din.find(din.window.toasts, Gtk.Button, lambda b: b.get_label() == text)  # noqa: E731
-    din.wait(button)
-    button().emit("clicked")
-    din.settle()
-
-
 def change_elsewhere(din, old: str, new: str) -> None:
     """Another program writes to the calendar's file."""
     [file] = [f for f in din.folder.glob("*.ics") if old in f.read_text()]
@@ -60,7 +53,7 @@ def test_a_newer_change_stays_unless_asked(din, lunch):
     din.do("undo")
     din.settle()
     assert din.titles() == ["Lunch with Sam and Kim"] and message(din).startswith("Not undone")
-    press(din, "_Undo Anyway")
+    din.press("_Undo Anyway")
     assert din.titles() == ["Lunch"]
     din.do("redo")  # and it isn't lost
     din.settle()

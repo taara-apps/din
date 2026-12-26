@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 import pytest
 
 from din import places
+from din.model.models import Event, Occurrence
 from din.places import OpeningHours, parse_feature
 from din.widgets import draw
 
@@ -135,6 +136,27 @@ def test_checker_asks_again_only_after_a_while(monkeypatch):
     assert checker._ask_now("W1") and not checker._ask_now("W1")
     now[0] += places.RETRY_S + 1
     assert checker._ask_now("W1")
+
+
+def test_warned_only_about_a_place_that_will_be_closed():
+    class Config(dict):
+        online = True
+
+    checker = places.PlaceChecker(Config(), lambda: None)
+    checker._hours["W1"] = OpeningHours.parse("Mo-Su 09:00-17:00")
+    day = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=2)
+
+    def warning(hour: int, days: int = 0, place: str = "W1", location: str = "Fit Club", all_day=False):
+        start = day + timedelta(days=days, hours=hour)
+        ev = Event("Gym", start, start + timedelta(hours=1), location=location, all_day=all_day)
+        ev.place = place
+        return checker.warning(Occurrence(ev, ev.start, ev.end))
+
+    assert warning(20) and warning(10) is None
+    assert warning(20, days=30) is None and warning(20, days=-5) is None  # too far ahead, or over
+    assert warning(20, location="") is None and warning(0, all_day=True) is None
+    checker.config.online = False
+    assert warning(20) is None
 
 
 def test_what_is_worth_looking_up():

@@ -5,11 +5,14 @@
 together. tests/run-window-tests.sh runs these on a hidden desktop."""
 
 import os
-import time
 from collections.abc import Callable
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
+from time import monotonic, sleep
 
 import pytest
+
+from din.model.models import Event
 
 if not os.environ.get("DIN_WINDOW_TEST"):
     collect_ignore_glob = ["test_*.py"]
@@ -37,15 +40,15 @@ class Din:
     def wait(self, ready: Callable[[], object], seconds: float = 10) -> None:
         from gi.repository import GLib
 
-        end = time.monotonic() + seconds
+        end = monotonic() + seconds
         while not ready():
-            assert time.monotonic() < end, "waited too long"
+            assert monotonic() < end, "waited too long"
             if not GLib.MainContext.default().iteration(False):
-                time.sleep(0.002)
+                sleep(0.002)
 
     def pause(self, seconds: float) -> None:
-        end = time.monotonic() + seconds
-        self.wait(lambda: time.monotonic() > end, seconds + 5)
+        end = monotonic() + seconds
+        self.wait(lambda: monotonic() > end, seconds + 5)
 
     def settle(self) -> None:
         """Everything is written, and shown."""
@@ -72,6 +75,53 @@ class Din:
             child = child.get_next_sibling()
         return None
 
+    def says(self, text: str) -> None:
+        """Wait for this message at the bottom."""
+        from gi.repository import Gtk
+
+        def said() -> bool:
+            toast = self.find(self.window.toasts, Gtk.Widget, lambda w: w.get_css_name() == "toast")
+            return toast is not None and self.find(toast, Gtk.Label).get_label() == text
+
+        self.wait(said, 4)
+
+    def press(self, text: str) -> None:
+        """The button on the message at the bottom."""
+        from gi.repository import Gtk
+
+        button = lambda: self.find(self.window.toasts, Gtk.Button, lambda b: b.get_label() == text)  # noqa: E731
+        self.wait(button)
+        button().emit("clicked")
+        self.settle()
+
+    def answer(self, response: str) -> None:
+        """A question in a dialog."""
+        self.wait(self.window.get_visible_dialog)
+        dialog = self.window.get_visible_dialog()
+        dialog.emit("response", response)
+        dialog.force_close()
+        self.settle()
+
+    def add(self, title: str, start: datetime, minutes: int = 60, **more) -> None:
+        event = Event(title, start, start + timedelta(minutes=minutes), **more)
+        event.calendar = event.calendar or self.window.default_calendar()
+        self.window.add_events([event], "Add")
+        self.settle()
+
+    def shown(self) -> list[tuple[str, datetime]]:
+        """The events of the next weeks: their titles and when they begin."""
+        start = datetime.combine(date.today(), time())
+        occs = self.backend.occurrences(start - timedelta(days=7), start + timedelta(days=40))
+        return [(o.event.title, o.start) for o in occs]
+
+    def pick(self, *titles: str, nth: int = 0) -> list:
+        """Select events by their titles (of a repeating one, the nth), and return them."""
+        start = datetime.combine(date.today(), time())
+        occs = self.backend.occurrences(start - timedelta(days=7), start + timedelta(days=40))
+        picked = [[o for o in occs if o.event.title == title][nth] for title in titles]
+        self.window.select_many(picked)
+        return picked
+
     @property
     def folder(self) -> Path:
         from din.model.files import CALENDARS_DIR, data_dir
@@ -96,8 +146,27 @@ def din(the_app):
         dialog.force_close()
         the_app.pause(0.05)
     the_app.window.toasts.dismiss_all()
+    the_app.window.select_none()
     the_app.settle()
     for cal in [*the_app.backend.calendars.values(), *the_app.backend.task_lists.values()]:
         for uid in {comp.get_uid() for comp in cal.components()}:
             the_app.backend.restore((cal.uid, uid, []))
     the_app.settle()
+
+
+@pytest.fixture
+def full_disk(din):
+    din.folder.chmod(0o500)
+    yield lambda: din.folder.chmod(0o700)
+    din.folder.chmod(0o700)
+
+
+@pytest.fixture
+def other(din):
+    """A second calendar."""
+    uid = din.backend.add_local_calendar("Work", "#e62d42")
+    din.wait(lambda: din.backend.calendar(uid))
+    din.settle()
+    yield uid
+    din.backend.remove_calendar(din.backend.calendar(uid))
+    din.wait(lambda: din.backend.calendar(uid) is None)
