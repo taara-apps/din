@@ -12,4 +12,5 @@ export XDG_CONFIG_HOME=$TMP/config XDG_DATA_HOME=$TMP/data XDG_CACHE_HOME=$TMP/c
 # The desktop's own services listen in this folder: never the real one.
 export XDG_RUNTIME_DIR=$TMP/run && mkdir -m 700 "$XDG_RUNTIME_DIR"
 export DIN_EDS_TEST=1 GDK_DEBUG=no-portals ADW_DISABLE_PORTAL=1 GTK_A11Y=none
-dbus-run-session -- .venv/bin/python -m pytest -q tests/test_eds.py tests/test_accounts.py "$@"
+[[ "$*" == *tests/* ]] || set -- tests/test_eds.py tests/test_accounts.py "$@"
+dbus-run-session -- .venv/bin/python -m pytest -q "$@"

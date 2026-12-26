@@ -6,6 +6,7 @@
 from datetime import date, datetime
 
 from din.model.models import Task
+from din.widgets.draw import set_time_format
 from din.widgets.tasks import due_reminder_text, repeat_text, row_text
 
 
@@ -16,7 +17,9 @@ def test_rules_from_other_apps_are_recognised():
     assert repeat_text("FREQ=MONTHLY;BYDAY=2TU") == "Repeats"
 
 
-def test_reminders_for_a_day_or_a_time():
+def test_reminders_for_a_day_or_a_time(request):
+    set_time_format("12h")
+    request.addfinalizer(lambda: set_time_format("system"))
     assert due_reminder_text(None, True) == "When it’s due"
     assert due_reminder_text(0, True) == "At the time it’s due"
     assert due_reminder_text(-540, False).startswith("On the day, 9")

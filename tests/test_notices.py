@@ -10,8 +10,16 @@ import pytest
 
 from din import reminders
 from din.model.models import Event, Occurrence, Task
+from din.widgets.draw import set_time_format
 
 DAY = datetime(2026, 11, 25)
+
+
+@pytest.fixture(autouse=True)
+def twelve_hours():
+    set_time_format("12h")
+    yield
+    set_time_format("system")
 
 
 class Backend:
