@@ -29,6 +29,11 @@ def _path() -> Path:
     return Path(base) / "din" / "history.json"
 
 
+def name_of(calendar: str, uid: str) -> str:
+    """An event's name in History.left."""
+    return f"{calendar}/{uid}"
+
+
 def _entries(data: list) -> list[Entry]:
     """Older versions of Din saved no list of deleted entries."""
     return [(label, [tuple(s) for s in snaps], *(rest or [[]])) for label, snaps, *rest in data]
@@ -43,9 +48,13 @@ class History:
         # Stack, entry, and how many are under it (-1: it can't go back there).
         self._taken: tuple[list[Entry], Entry, int] | None = None
         self._forgotten: set[tuple[str, str]] = set()  # meanwhile
+        # How Din last left each event (ical.gist): when it's different now, something else
+        # changed it. Written on the worker thread, see Backend.note.
+        self.left: dict[str, str] = {}
         try:
             data = json.loads(self.path.read_text())
             self.undo, self.redo = _entries(data["undo"]), _entries(data["redo"])
+            self.left = {str(k): str(v) for k, v in data.get("left", {}).items()}
         except (OSError, ValueError, KeyError, RecursionError, TypeError):
             pass
 
@@ -76,6 +85,12 @@ class History:
             if before:
                 target.append((label, before, deleted))
         self._taken = None
+
+    def leave(self) -> None:
+        """The entry taken wasn't restored, as what it changed is different by now."""
+        taken, self._taken = self._taken, None
+        if taken and taken[2] >= 0:
+            taken[0].insert(taken[2], taken[1])
 
     def put_back(self) -> None:
         """The entry taken couldn't be restored: it stays, to try again. When it fails again,
@@ -119,7 +134,10 @@ class History:
 
     def save(self) -> None:
         try:
-            text = json.dumps({"undo": self.undo[-LIMIT:], "redo": self.redo[-LIMIT:]})
+            undo, redo = self.undo[-LIMIT:], self.redo[-LIMIT:]
+            named = {name_of(*snap[:2]) for _label, snaps, *_ids in [*undo, *redo] for snap in snaps}
+            left = {k: v for k, v in self.left.copy().items() if k in named}
+            text = json.dumps({"undo": undo, "redo": redo, "left": left})
             atomic_write(self.path, text, sync=False)  # on the main thread: don't wait for the disk
         except OSError:
             pass  # history is a convenience; never fail a change because of it

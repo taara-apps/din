@@ -19,8 +19,8 @@ from .layout import Change, align_starts, same_length, space_evenly
 from .model import accounts, ical, repeat
 from .model.accounts import Account, Accounts, Report
 from .model.dates import as_date, date_format, fmt_day, month_first
-from .model.eds import Backend, Calendar, InBothError, LocalCalendar
-from .model.history import History
+from .model.eds import Backend, Calendar, ChangedError, InBothError, LocalCalendar
+from .model.history import History, name_of
 from .model.meetings import find_meeting
 from .model.models import (
     NO_RULE,
@@ -1546,9 +1546,11 @@ class Window(Adw.ApplicationWindow):
                 for i, op in enumerate(ops):
                     results.append(op())
                     gone.extend(kept[i : i + 1])
-            return results
+            snaps = snapshots(results) if callable(snapshots) else snapshots
+            self.backend.note(snaps, self.history.left)
+            return results, snaps
 
-        def done(results, error):
+        def done(written, error):
             if error is not None:
                 if kept:  # one of Din's own files changes as a whole, or not at all
                     left = [
@@ -1560,7 +1562,10 @@ class Window(Adw.ApplicationWindow):
                     self._save_trash()
                 print(f"Din: {label} failed: {error.message}", file=sys.stderr)
                 if isinstance(error, InBothError):  # undoing puts both calendars back as they were
-                    self.history.record(label, snapshots([]) if callable(snapshots) else snapshots)
+                    snaps = snapshots([]) if callable(snapshots) else snapshots
+                    for snap in snaps:
+                        self.history.left.pop(name_of(*snap[:2]), None)  # not known
+                    self.history.record(label, snaps)
                     self.toast(_("It may be in both calendars now: the server didn’t answer"), undo=True)
                     self._update_actions()
                 else:
@@ -1571,7 +1576,7 @@ class Window(Adw.ApplicationWindow):
                 self.refresh()
                 return
             self._saved_drops(drops)
-            snaps = snapshots(results) if callable(snapshots) else snapshots
+            results, snaps = written
             if toggles:
                 self.trash.toggle(toggles)
                 self._save_trash()
@@ -2581,9 +2586,10 @@ class Window(Adw.ApplicationWindow):
 
     # -- undo / redo --------------------------------------------------------------
 
-    def _swap(self, source: list, target: list) -> None:
+    def _swap(self, source: list, target: list, anyway: bool = False) -> None:
         """Restore the newest entry of source, saving the current state to target. One at a
-        time: which one is next depends on whether this one can be restored."""
+        time: which one is next depends on whether this one can be restored. anyway: also
+        if something else has changed it since."""
         if self._swapping:
             self._swaps.append((source, target))
             return
@@ -2597,10 +2603,20 @@ class Window(Adw.ApplicationWindow):
         _label, snapshots, deleted = entry
 
         def restored(before, error) -> None:
+            redo = source is self.history.redo
             try:
-                if error is not None:
+                if isinstance(error, ChangedError):
+                    self.history.leave()
+                    self._swaps.clear()  # those are older changes
+                    self.toast(
+                        _("Not redone: it has changed since then")
+                        if redo
+                        else _("Not undone: it has changed since then"),
+                        again=lambda: source and source[-1] is entry and self._swap(source, target, True),
+                        button=_("_Redo Anyway") if redo else _("_Undo Anyway"),
+                    )
+                elif error is not None:
                     print(f"Din: undo failed: {error.message}", file=sys.stderr)
-                    redo = source is self.history.redo
                     self.toast(_("Couldn’t redo the change") if redo else _("Couldn’t undo the change"))
                     self.history.put_back()
                 else:
@@ -2616,7 +2632,7 @@ class Window(Adw.ApplicationWindow):
             if self._swaps:
                 self._swap(*self._swaps.pop(0))
 
-        operation = self.backend.plan_restore_all(snapshots)
+        operation = self.backend.plan_restore_all(snapshots, self.history.left, anyway)
         self._swapping = True
         self.backend.run(operation, restored)
         self.selection = []
@@ -2865,8 +2881,14 @@ class Window(Adw.ApplicationWindow):
             self._undo_toast.dismiss()
             self._undo_toast = None
 
-    def toast(self, title: str, undo: bool = False, again: Callable[[], None] | None = None) -> None:
-        """again: something wasn't saved. It stays, with a button to try once more."""
+    def toast(
+        self,
+        title: str,
+        undo: bool = False,
+        again: Callable[[], object] | None = None,
+        button: str | None = None,
+    ) -> None:
+        """again: something wasn't done. It stays, with a button to try once more."""
         if self.quick_only:  # something went wrong with quick add: say it where it's seen
             self.quick_only = False
             self.present()
@@ -2879,7 +2901,7 @@ class Window(Adw.ApplicationWindow):
             toast.set_action_name("win.undo")
         if again:
             toast.set_timeout(0)
-            toast.set_button_label(_("_Try Again"))
+            toast.set_button_label(button or _("_Try Again"))
             toast.connect("button-clicked", lambda _t: again())
         # A dialog covers the window's own toasts.
         (self._deleted_dialog or self).toasts.add_toast(toast)

@@ -9,6 +9,7 @@ parts) are preserved: edits start from a clone of the original component.
 
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import time as clock
@@ -473,6 +474,34 @@ def properties(comp: I.Component, kind) -> list[I.Property]:
         props.append(prop)
         prop = comp.get_next_property(kind)
     return props
+
+
+_SEEN = [
+    getattr(I.PropertyKind, f"{name}_PROPERTY")
+    for name in (
+        "RECURRENCEID SUMMARY DTSTART DTEND DUE DURATION LOCATION DESCRIPTION RRULE RDATE EXDATE STATUS "
+        "PERCENTCOMPLETE COLOR"
+    ).split()
+]
+_USUAL = {"", "CONFIRMED", "NEEDS-ACTION", "0"}  # a server may add these, and nothing has changed
+
+
+def gist(comps: list[I.Component]) -> str:
+    """Short, and the same as long as an event or task looks the same to a person: servers
+    rewrite the rest of it (time stamps, their own properties, the names of time zones)."""
+    seen = []
+    for comp in comps:
+        comp = comp.clone()  # reading properties moves a place in the component
+        for kind in _SEEN:
+            values = (" ".join((prop.get_value_as_string() or "").split()) for prop in properties(comp, kind))
+            seen.append(sorted(value for value in values if value not in _USUAL))
+        seen.append(
+            sorted(
+                f"{(prop.get_attendee() or '').casefold()} {prop.get_parameter_as_string('PARTSTAT')}"
+                for prop in properties(comp, I.PropertyKind.ATTENDEE_PROPERTY)
+            )
+        )
+    return hashlib.sha256(repr(seen).encode()).hexdigest()[:16]
 
 
 def remove_all(comp: I.Component, kind) -> None:

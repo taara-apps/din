@@ -282,3 +282,28 @@ def test_place_roundtrip():
     back.geo, back.place = None, ""
     again = roundtrip(back)
     assert again.geo is None and again.place == ""
+
+
+def test_the_gist_changes_only_with_what_a_person_sees():
+    def event(*lines: str) -> list:
+        text = ["BEGIN:VEVENT", "UID:x", *lines, "END:VEVENT", ""]
+        return [ical.I.Component.new_from_string("\r\n".join(text))]
+
+    mine = [
+        "SUMMARY:Lunch",
+        "DTSTART;TZID=Europe/Paris:20261226T130000",
+        "ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:a@b.c",
+    ]
+    gist = ical.gist(event(*mine))
+    servers = ["DTSTAMP:20261226T120000Z", "SEQUENCE:3", "STATUS:CONFIRMED", "X-SERVER:1", *reversed(mine)]
+    assert ical.gist(event(*servers)) == gist
+    assert ical.gist(event(mine[0], "DTSTART;TZID=/x/Europe/Paris:20261226T130000", mine[2].upper())) == gist
+    for changed in (
+        ["SUMMARY:Long lunch", *mine[1:]],
+        [mine[0], "DTSTART;TZID=Europe/Paris:20261226T140000", mine[2]],
+        [*mine[:2], "ATTENDEE;PARTSTAT=ACCEPTED:mailto:a@b.c"],
+        [*mine, "STATUS:CANCELLED"],
+        [*mine, "DESCRIPTION:Bring cake"],
+    ):
+        assert ical.gist(event(*changed)) != gist
+    assert ical.gist([]) != gist

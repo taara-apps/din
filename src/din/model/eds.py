@@ -46,6 +46,7 @@ from gi.repository import ICalGLib as I
 from . import holidays, ical, trash
 from .accounts import Account, AccountStore, Link
 from .backups import Backups
+from .history import name_of
 from .localstore import HOLIDAYS_PROPERTY, LocalStore, read_calendar, tzids_of
 from .models import DEFAULT_COLOR, Event, Occurrence, Scope, Task, days_covered, overlaps, sort_occurrences
 from .tasks import numbered, with_steps
@@ -2205,9 +2206,23 @@ class Backend(GObject.Object):
         comps = [c.get_icalcomponent() if isinstance(c, ECal.Component) else c for c in comps]
         return sorted(comps, key=lambda comp: not comp.get_recurrenceid().is_null_time())
 
-    def plan_restore_all(self, snaps: list) -> Callable[[], list]:
+    def note(self, snaps: list, left: dict[str, str]) -> None:
+        """On the worker: write down how these events are now that Din has changed them."""
+        for calendar, uid in {snap[:2] for snap in snaps}:
+            cal = self.calendar(calendar)
+            if cal is not None and cal.client is not None:
+                try:
+                    left[name_of(calendar, uid)] = ical.gist(self._stored(cal.client, uid))
+                except (GLib.Error, ValueError, TypeError):  # not known, then
+                    left.pop(name_of(calendar, uid), None)
+
+    def plan_restore_all(
+        self, snaps: list, left: dict[str, str] | None = None, anyway: bool = True
+    ) -> Callable[[], list]:
         """Restore several snapshots; Din's own files are written once per calendar. The
-        operation returns how things were just before, as snapshots: to redo it."""
+        operation returns how things were just before, as snapshots: to redo it. Unless
+        anyway, it raises ChangedError when one isn't as Din left it (see note)."""
+        left = {} if left is None else left
         ops = [self.plan_restore(snap) for snap in snaps]
         batch = self.batch([snap[0] for snap in snaps])
         there = [(cal.client, *snap[:2]) for snap in snaps if (cal := self.calendar(snap[0])) and cal.client]
@@ -2218,8 +2233,14 @@ class Backend(GObject.Object):
                     (calendar, uid, [c.as_ical_string() for c in self._stored(client, uid)])
                     for client, calendar, uid in there
                 ]
+                if not anyway:
+                    for client, calendar, uid in there:
+                        known = left.get(name_of(calendar, uid))
+                        if known and known != ical.gist(self._stored(client, uid)):
+                            raise ChangedError("It has changed since")
                 for restore, (_calendar, uid, _texts) in zip(ops, snaps, strict=True):
                     restore(partial(self._undo_elsewhere, before, uid))
+            self.note(snaps, left)
             return before
 
         return op
@@ -2380,6 +2401,10 @@ def _first_after_move(ev: Event, began: datetime, old: datetime, new: datetime) 
 def _own_time(start: datetime, ev: Event) -> datetime:
     """A (local) start in ev's own time zone, which its repeat rule goes by."""
     return start if ev.all_day else ical.to_zone(start, ev.tzid or ical.local_tzid())
+
+
+class ChangedError(GLib.Error):
+    """What would be undone was changed somewhere else since: on a phone, say."""
 
 
 class InBothError(GLib.Error):

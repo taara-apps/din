@@ -17,7 +17,7 @@ if not os.environ.get("DIN_EDS_TEST"):
     pytest.skip("needs a private EDS session: run tests/run-eds-tests.sh", allow_module_level=True)
 
 from din.model import ical
-from din.model.eds import SHARED_PREFIX, Backend, LocalCalendar
+from din.model.eds import SHARED_PREFIX, Backend, ChangedError, LocalCalendar
 from din.model.models import Event, Freq, Scope, Task, days_covered
 
 from gi.repository import ECal, GLib  # isort: skip  (din.model.eds asks for the right versions)
@@ -375,6 +375,21 @@ def test_undo_right_after_a_change_can_be_redone(backend, cal):
     [after] = backend.plan_restore_all([before])()  # redo
     settle(backend, lambda: not occs(backend, cal))
     assert occs(backend, cal) == [] and after[2]
+
+
+def test_undo_leaves_what_changed_since(backend, cal):
+    [occ, *_rest] = standup(backend, cal)
+    before, left = [backend.snapshot(cal.uid, occ.event.uid)], {}
+    backend.save(occ, occ.event.clone(title="Standup 2", start=occ.start, end=occ.end), Scope.ALL)
+    backend.note(before, left)
+    pump(backend, lambda: {o.event.title for o in occs(backend, cal)} == {"Standup 2"})
+    now = backend.plan_restore_all(before, left, anyway=False)()  # as Din left it
+    pump(backend, lambda: {o.event.title for o in occs(backend, cal)} == {"Standup"})
+    [occ, *_rest] = occs(backend, cal)
+    backend.save(occ, occ.event.clone(title="Standup 3", start=occ.start, end=occ.end), Scope.ALL)
+    with pytest.raises(ChangedError):
+        backend.plan_restore_all(now, left, anyway=False)()
+    pump(backend, lambda: {o.event.title for o in occs(backend, cal)} == {"Standup 3"})
 
 
 def test_restore_a_whole_series_with_its_changed_occurrence(backend, cal):
