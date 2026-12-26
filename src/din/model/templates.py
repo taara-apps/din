@@ -193,5 +193,14 @@ def with_name(text: str, quick: QuickEvent, name: str) -> str:
 
 def starts_like(title: str, typed: str) -> bool:
     """Does each typed word begin a word of the title?"""
-    words = title.casefold().split()
-    return all(any(word.startswith(start) for word in words) for start in typed.casefold().split())
+    words = as_words(title)
+    return all(start in words for start in as_starts(typed))
+
+
+def as_words(title: str) -> str:
+    """A title as as_starts() finds words in it: every word has a space before it."""
+    return " " + " ".join(title.casefold().split())
+
+
+def as_starts(typed: str) -> list[str]:
+    return [f" {start}" for start in typed.casefold().split()]
