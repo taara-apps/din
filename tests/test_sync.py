@@ -4,7 +4,7 @@
 """Calendars on a server: against a real CalDAV server (Radicale, on this computer only)
 that can be told to fail. Whatever happens, no event may be lost or doubled.
 
-Radicale is only needed here: uv run --with radicale pytest tests/test_sync.py"""
+Radicale is among the packages for development (pyproject.toml)."""
 
 import base64
 import random
