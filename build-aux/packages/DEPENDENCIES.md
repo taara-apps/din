@@ -19,11 +19,11 @@ optional, and checks this list by using Din.
 | dconf | keeping settings | settings are forgotten | GNOME runtime | `dconf` | `dconf-gsettings-backend` |
 | librsvg's image loader | reading SVG icons, before GTK 4.20 | thicker icons, some missing | not needed | not needed | `librsvg2-common` |
 | Adwaita and hicolor icons | icons Taara doesn't draw | blank spots | GNOME runtime | `adwaita-icon-theme`, `hicolor-icon-theme` | the same names |
-| caldav, icalendar, requests, holidays, opening-hours-py and the other Python packages of the Flatpak manifest | accounts, holidays, opening hours, other calendars | those parts don't work | in the Flatpak | **in the package** (`/usr/lib/din`) | **in the package** (`/usr/lib/din`) |
+| caldav, icalendar, requests, holidays, opening-hours-py and the other Python packages of the Flatpak manifest | accounts, holidays, opening hours, other calendars | those parts don't work | in the Flatpak | **in the package** (`/usr/lib/taara-din`) | **in the package** (`/usr/lib/taara-din`) |
 
-The Python packages in `/usr/lib/din` are the very files the Flatpak has, checked against the
+The Python packages in `/usr/lib/taara-din` are the very files the Flatpak has, checked against the
 same checksums (`vendor.py`), with their licences next to them (or in
-`/usr/share/din/licenses`, for one that leaves it out). Only Din sees them. lxml and
+`/usr/share/taara-din/licenses`, for one that leaves it out). Only Din sees them. lxml and
 PyYAML come from the system because their builds fit a single Python version.
 
 Asked for politely (installed by default; Din copes without them): a desktop portal and

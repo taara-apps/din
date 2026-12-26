@@ -3,22 +3,23 @@
 
 """Desktop integration: the .desktop entry, app icon and start-at-login.
 
-Run from the source folder, Din registers itself with the desktop. Installed, the
-package provides all that; as a Flatpak, start-at-login goes through the Background
-portal.
+Run from the source folder or its AppImage, Din registers itself with the desktop.
+Installed, the package provides all that; as a Flatpak, start-at-login goes through the
+Background portal.
 """
 
 from __future__ import annotations
 
 import hashlib
 import os
+import shlex
 import sys
 from importlib.resources import files
 from pathlib import Path
 
 from gi.repository import Gio, GLib
 
-from . import APP_ID, COMMAND, PROFILE, waiting
+from . import APP_ID, APPIMAGE, COMMAND, PROFILE, waiting
 
 DEVEL = PROFILE == "development"
 IN_FLATPAK = os.path.exists("/.flatpak-info")
@@ -59,12 +60,27 @@ def quick_add_command() -> str:
     """The command for a shortcut that opens quick add from any app."""
     if IN_FLATPAK:
         return f"flatpak run {APP_ID} --{QUICK_ADD_OPTION}"
+    if APPIMAGE:
+        return f"{shlex.quote(APPIMAGE)} --{QUICK_ADD_OPTION}"
     return f"{COMMAND or f'"{sys.executable}" -m din'} --{QUICK_ADD_OPTION}"
+
+
+FROM_APPIMAGE = "# Written by Din's AppImage"
+
+
+def _in_quotes(path: str) -> str:
+    """A path as D-Bus services and launchers write it in Exec, whatever the person called
+    the folder: quoted for the command, and again for the file it's in."""
+    for sign in '\\"`$':
+        path = path.replace(sign, "\\" + sign)
+    return '"' + path.replace("\\", "\\\\") + '"'
 
 
 def _desktop_entry(background: bool) -> str:
     # The project's own interpreter, so the entry works without `uv run`.
     command = COMMAND or f'"{sys.executable}" -m din'
+    if APPIMAGE:
+        command = _in_quotes(APPIMAGE).replace("%", "%%")
     if background:
         command += f" --{waiting.BACKGROUND_OPTION}"
     else:
@@ -81,6 +97,8 @@ def _desktop_entry(background: bool) -> str:
         "MimeType=text/calendar;",
         "StartupNotify=true",
     ]
+    if APPIMAGE:  # once the file is gone, desktops leave the launcher out
+        lines[1:1] = [FROM_APPIMAGE, "TryExec=" + APPIMAGE.replace("\\", "\\\\")]
     if background:
         lines += ["NoDisplay=true", "X-GNOME-Autostart-enabled=true"]
     return "\n".join(lines) + "\n"
@@ -95,9 +113,19 @@ def _write_if_changed(path: Path, content: str) -> bool:
 
 
 def _from_source(path: Path) -> bool:
-    """Was this entry written by a Din that ran from its source folder?"""
+    """Was this entry written by a Din that ran from its source folder or its AppImage?"""
     try:
-        return " -m din" in path.read_text(errors="replace")
+        text = path.read_text(errors="replace")
+    except OSError:
+        return False
+    return " -m din" in text or f"\n{FROM_APPIMAGE}\n" in text
+
+
+def _from_before(path: Path) -> bool:
+    """Was this entry written by a package of Din up to 2.0.1? Its command was din, which
+    in many distributions is another program."""
+    try:
+        return f"\nExec=/usr/bin/din --{waiting.BACKGROUND_OPTION}\n" in path.read_text(errors="replace")
     except OSError:
         return False
 
@@ -156,7 +184,7 @@ def set_icon(look: str) -> bool:
     if not can_change_icon() or _is_theirs():
         return False
     try:
-        if look == "night" and (IN_FLATPAK or COMMAND or flatpak_installed()):
+        if look == "night" and (IN_FLATPAK or _installed()):
             ICON_PATH.unlink(missing_ok=True)  # the package has it
         else:
             ICON_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -185,16 +213,16 @@ def install(look: str = "night") -> None:
     if IN_FLATPAK:
         _refresh_icon(look)
         return  # the Flatpak brings its own launcher, icons and D-Bus service
-    if COMMAND or flatpak_installed():
-        # The package has its own launcher. One left by running Din from the source
-        # folder would open that copy from the app grid instead. (One the person changed
-        # with a menu editor is theirs.)
+    if _installed():
+        # The package has its own launcher. One left by running Din from the source folder
+        # or its AppImage would open that copy from the app grid instead. (One the person
+        # changed with a menu editor is theirs.)
         if _from_source(LAUNCHER_PATH):
             for path in (LAUNCHER_PATH, SYMBOLIC_ICON_PATH, *([] if _is_theirs() else [ICON_PATH])):
                 path.unlink(missing_ok=True)
         if _from_source(DBUS_SERVICE_PATH):
             DBUS_SERVICE_PATH.unlink()
-        if COMMAND and _from_source(AUTOSTART_PATH):
+        if COMMAND and (_from_source(AUTOSTART_PATH) or _from_before(AUTOSTART_PATH)):
             set_autostart(True)
         _refresh_icon(look)
         return
@@ -212,7 +240,8 @@ def install(look: str = "night") -> None:
     _write_if_changed(SYMBOLIC_ICON_PATH, files("din").joinpath("data/icon-symbolic.svg").read_text())
     _write_if_changed(
         DBUS_SERVICE_PATH,
-        f'[D-BUS Service]\nName={APP_ID}\nExec="{sys.executable}" -m din --gapplication-service\n',
+        f"[D-BUS Service]\n{f'{FROM_APPIMAGE}\n' if APPIMAGE else ''}Name={APP_ID}\n"
+        f"Exec={_in_quotes(APPIMAGE) if APPIMAGE else f'"{sys.executable}" -m din'} --gapplication-service\n",
     )
     if AUTOSTART_PATH.exists():
         set_autostart(True)  # also refreshes the command if the interpreter moved
@@ -244,6 +273,12 @@ def flatpak_installed() -> bool:
     """Is Din installed as a Flatpak (for this user or everyone)?"""
     exported = Path("exports") / "share" / "applications" / f"{APP_ID}.desktop"
     return any((base / exported).exists() for base in (_data_home() / "flatpak", Path("/var/lib/flatpak")))
+
+
+def _installed() -> bool:
+    """Is Din installed on this computer, by a package or as a Flatpak?"""
+    packaged = [Path(d) / "applications" / f"{APP_ID}.desktop" for d in ("/usr/share", "/usr/local/share")]
+    return bool(COMMAND) or flatpak_installed() or bool(APPIMAGE and any(p.exists() for p in packaged))
 
 
 def autostart_enabled(config) -> bool:

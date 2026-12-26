@@ -1,5 +1,5 @@
 #!/bin/sh
 set -e
 if [ "$1" = configure ]; then
-  py3compile -p din /usr/share/din /usr/lib/din
+  py3compile -p taara-din /usr/share/taara-din /usr/lib/taara-din
 fi

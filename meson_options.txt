@@ -7,6 +7,11 @@ option('profile',
   value: 'default',
   description: 'development builds use the app ID io.github.taara_apps.Din.Devel and their own data',
 )
+option('command',
+  type: 'string',
+  value: 'taara-din',
+  description: 'the name of the command and of the folder with Din\'s files: many distributions have another program called din',
+)
 option('vendordir',
   type: 'string',
   value: '',

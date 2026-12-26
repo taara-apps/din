@@ -21,6 +21,7 @@ gi.require_version("GdkPixbuf", "2.0")
 import cairo
 from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango, PangoCairo
 
+from .. import APPIMAGE
 from ..desktop import IN_FLATPAK, PORTAL
 from ..i18n import N_, _, ngettext, pgettext
 from ..model.dates import date_format
@@ -56,7 +57,7 @@ def _set_12h(clock: dict, value: bool) -> None:
 def _clock() -> dict:
     """The clock format setting, kept up to date (reading it each time is slow)."""
     clock = {"12h": False}
-    if IN_FLATPAK:  # the sandbox's own settings are the defaults: ask the desktop
+    if IN_FLATPAK or APPIMAGE:  # their own settings are the defaults: ask the desktop
         _watch_portal_clock(clock)
         return clock
     settings = _interface_settings()

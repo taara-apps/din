@@ -6,7 +6,8 @@
 ids = configuration_data()
 ids.set('APP_ID', app_id)
 ids.set('OBJECT_PATH', object_path)
-ids.set('BINDIR', bindir)
+ids.set('COMMAND', command)
+ids.set('COMMAND_PATH', bindir / command)
 
 desktop_file = i18n.merge_file(
   input: configure_file(input: base_id + '.desktop.in', output: app_id + '.desktop.in', configuration: ids),

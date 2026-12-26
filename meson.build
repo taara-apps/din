@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 project('din',
-  version: '2.0.1',
+  version: '2.1.0',
   license: 'GPL-3.0-or-later',
   meson_version: '>= 1.0.0',
 )
@@ -20,7 +20,8 @@ prefix = get_option('prefix')
 bindir = prefix / get_option('bindir')
 datadir = prefix / get_option('datadir')
 localedir = prefix / get_option('localedir')
-pkgdatadir = datadir / meson.project_name()
+command = get_option('command')
+pkgdatadir = datadir / command
 
 subdir('src')
 subdir('data')

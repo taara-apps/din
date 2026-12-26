@@ -5,9 +5,9 @@
 # the RPM and the deb have the same files. What each requirement is for: DEPENDENCIES.md.
 %global debug_package %{nil}
 %global __brp_python_bytecompile %{nil}
-%global __provides_exclude_from ^/usr/lib/din/.*$
+%global __provides_exclude_from ^/usr/lib/taara-din/.*$
 
-Name:           din
+Name:           taara-din
 Version:        %{din_version}
 Release:        1
 Summary:        Plan your days
@@ -34,6 +34,8 @@ Requires(posttrans): python3
 Requires(preun): findutils
 Recommends:     xdg-desktop-portal-gnome
 Recommends:     gnome-keyring
+# Its name up to 2.0.1. (Debian's din is a synthesizer: hence the new one.)
+Obsoletes:      din < 2.1
 
 %description
 Din is a calendar for the GNOME desktop. Type an event in plain words, drag it when
@@ -45,7 +47,7 @@ online calendars.
 cp -a %{din_tree}/. %{buildroot}/
 
 # Python starts faster from compiled files; made here, for the Python that is installed.
-%global compile find /usr/share/din /usr/lib/din -name __pycache__ -type d -prune -exec rm -rf {} + ; python3 -m compileall -q /usr/share/din /usr/lib/din >/dev/null 2>&1 || :
+%global compile find /usr/share/taara-din /usr/lib/taara-din -name __pycache__ -type d -prune -exec rm -rf {} + ; python3 -m compileall -q /usr/share/taara-din /usr/lib/taara-din >/dev/null 2>&1 || :
 
 # After the older version's files are gone, so nothing of them stays compiled.
 %posttrans
@@ -56,7 +58,7 @@ cp -a %{din_tree}/. %{buildroot}/
 
 %preun
 if [ $1 -eq 0 ]; then
-  find /usr/share/din /usr/lib/din -name __pycache__ -type d -prune -exec rm -rf {} + || :
+  find /usr/share/taara-din /usr/lib/taara-din -name __pycache__ -type d -prune -exec rm -rf {} + || :
 fi
 
 %files -f %{din_files}

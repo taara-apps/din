@@ -20,7 +20,7 @@ from datetime import datetime, timedelta
 
 from gi.repository import Gio, GLib
 
-from . import APP_ID, notify
+from . import APP_ID, APPIMAGE, notify
 from .config import Config
 from .model.files import ACCOUNTS_DIR, CALENDARS_DIR, data_dir
 
@@ -33,18 +33,21 @@ GRACE_S = 5  # the app that became this helper may still be leaving the bus
 
 def command(option: str) -> list[str]:
     """This program as it was started (from a Flatpak or the source folder), with option."""
+    if APPIMAGE:
+        return [APPIMAGE, f"--{option}"]
     start = len(sys.orig_argv) - len(sys.argv) + 1
     return [sys.executable, *sys.orig_argv[1:start], f"--{option}"]
 
 
 def become(option: str) -> None:
     """Turn this process into din --option: its memory is given back. Started from a
-    terminal, a new process does it, so the terminal isn't kept waiting."""
+    terminal, a new process does it, so the terminal isn't kept waiting. From an AppImage
+    too: its files stay unpacked for as long as the process lasts."""
     args = command(option)
     sys.stdout.flush()
     sys.stderr.flush()
     try:
-        if os.isatty(0):
+        if APPIMAGE or os.isatty(0):
             subprocess.Popen(  # noqa: S603 (Din itself, as it was started)
                 args, stdin=subprocess.DEVNULL, start_new_session=True
             )

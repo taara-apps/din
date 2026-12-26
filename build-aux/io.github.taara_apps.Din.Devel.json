@@ -293,7 +293,8 @@
         }
       ],
       "config-opts": [
-        "-Dprofile=development"
+        "-Dprofile=development",
+        "-Dcommand=din"
       ]
     }
   ]

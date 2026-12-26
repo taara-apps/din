@@ -16,7 +16,8 @@ import gi
 gi.require_version("Soup", "3.0")
 from gi.repository import Gio, GLib, Soup
 
-from . import VERSION
+from . import APPIMAGE, VERSION
+from .model.certificates import trusted_certificates
 
 # The services ask apps to name themselves.
 USER_AGENT = f"Din/{VERSION} (GNOME calendar app)"
@@ -31,6 +32,10 @@ def session() -> Soup.Session:
     global _session
     if _session is None:
         _session = Soup.Session(user_agent=USER_AGENT, timeout=TIMEOUT_S)
+        if APPIMAGE:  # its library would look where Ubuntu keeps them
+            trusted = trusted_certificates()
+            if isinstance(trusted, str):
+                _session.props.tls_database = Gio.TlsFileDatabase.new(trusted)
     return _session
 
 

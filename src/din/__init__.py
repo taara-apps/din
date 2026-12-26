@@ -3,11 +3,12 @@
 
 """Din: plan your days. A Taara app for GNOME."""
 
-VERSION = "2.0.1"
+VERSION = "2.1.0"
 # Set by the installed launcher (src/bin/din.in); these are the values when run from source.
 APP_ID = "io.github.taara_apps.Din"
 PROFILE = "default"  # or "development"
-COMMAND = ""  # the installed `din`, as in /usr/bin/din
+COMMAND = ""  # the installed command, as in /usr/bin/taara-din
+APPIMAGE = ""  # the file, if Din runs from its AppImage (build-aux/packages/appimage_start.py)
 WEBSITE = "https://taara-apps.github.io/din/"
 HELP_URL = WEBSITE + "guide.html"
 ISSUE_URL = "https://github.com/taara-apps/din/issues"
@@ -18,7 +19,10 @@ def main() -> int:
     import locale
     import sys
 
-    locale.setlocale(locale.LC_ALL, "")
+    try:
+        locale.setlocale(locale.LC_ALL, "")
+    except locale.Error:  # the system doesn't have the language it's set to
+        locale.setlocale(locale.LC_ALL, "C.UTF-8")
     if sys.argv[1:] == ["--reminders"]:  # waiting while the app is closed: no GTK
         from .waiting import main as wait
 
@@ -34,6 +38,7 @@ def main() -> int:
 
 
 __all__ = [
+    "APPIMAGE",
     "APP_ID",
     "COMMAND",
     "DONATE_URL",

@@ -16,7 +16,7 @@ import din  # noqa: E402
 
 din.APP_ID = "@APP_ID@"  # io.github.taara_apps.Din, or ….Devel for development builds
 din.PROFILE = "@PROFILE@"
-din.COMMAND = "@BINDIR@/din"
+din.COMMAND = "@COMMAND@"
 
 from din import main  # noqa: E402
 

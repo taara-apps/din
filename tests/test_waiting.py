@@ -100,3 +100,13 @@ def test_the_helper_stays_small():
     )
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout
     assert out.strip() == "[]"
+
+
+def test_an_appimage_starts_its_helper_from_the_file(monkeypatch):
+    """Not from the folder its files are in while it runs, which goes when it ends."""
+    started = Mock()
+    monkeypatch.setattr(waiting, "APPIMAGE", "/home/me/din.AppImage")
+    monkeypatch.setattr(waiting.subprocess, "Popen", started)
+    monkeypatch.setattr(waiting.os, "execv", Mock(side_effect=AssertionError))
+    waiting.become("reminders")
+    assert started.call_args.args[0] == ["/home/me/din.AppImage", "--reminders"]

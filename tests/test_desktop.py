@@ -28,14 +28,23 @@ def test_from_source_registers_itself(home):
 def test_installed_leaves_the_launcher_to_the_package(home, monkeypatch):
     desktop.install()
     desktop.set_autostart(True)
-    monkeypatch.setattr(desktop, "COMMAND", "/usr/bin/din")
+    monkeypatch.setattr(desktop, "COMMAND", "/usr/bin/taara-din")
     desktop.install()
     assert [p.name for p in home.iterdir()] == ["AUTOSTART_PATH"]
-    assert "\nExec=/usr/bin/din --background\n" in desktop.AUTOSTART_PATH.read_text()
+    assert "\nExec=/usr/bin/taara-din --background\n" in desktop.AUTOSTART_PATH.read_text()
+
+
+def test_start_at_login_follows_the_new_command(home, monkeypatch):
+    """Up to 2.0.1 it was din: now nothing, or somebody else's synthesizer."""
+    monkeypatch.setattr(desktop, "COMMAND", "/usr/bin/din")
+    desktop.set_autostart(True)
+    monkeypatch.setattr(desktop, "COMMAND", "/usr/bin/taara-din")
+    desktop.install()
+    assert "\nExec=/usr/bin/taara-din --background\n" in desktop.AUTOSTART_PATH.read_text()
 
 
 def test_installed_does_not_start_at_login_unasked(home, monkeypatch):
-    monkeypatch.setattr(desktop, "COMMAND", "/usr/bin/din")
+    monkeypatch.setattr(desktop, "COMMAND", "/usr/bin/taara-din")
     desktop.install()
     assert not list(home.iterdir())
 
@@ -44,7 +53,7 @@ def test_installed_keeps_entries_the_person_changed(home, monkeypatch):
     theirs = "[Desktop Entry]\nName=My calendar\nExec=env GTK_THEME=x din %U\n"
     for path in (desktop.LAUNCHER_PATH, desktop.AUTOSTART_PATH, desktop.ICON_PATH):
         path.write_text(theirs)
-    monkeypatch.setattr(desktop, "COMMAND", "/usr/bin/din")
+    monkeypatch.setattr(desktop, "COMMAND", "/usr/bin/taara-din")
     desktop.install()
     assert all(p.read_text() == theirs for p in home.iterdir()) and len(list(home.iterdir())) == 3
 
@@ -53,14 +62,14 @@ def test_the_chosen_icon_stays_when_din_starts_again(home, monkeypatch):
     desktop.install("glow")
     assert "Glow set" in desktop.ICON_PATH.read_text()
     assert desktop.set_icon("night") and "Night set" in desktop.ICON_PATH.read_text()  # there's no other
-    monkeypatch.setattr(desktop, "COMMAND", "/usr/bin/din")
+    monkeypatch.setattr(desktop, "COMMAND", "/usr/bin/taara-din")
     desktop.install("print")  # also takes away what the source copy left
     assert [p.name for p in home.iterdir()] == ["ICON_PATH"]
     assert "Print set" in desktop.ICON_PATH.read_text()
     assert desktop.set_icon("night") and not list(home.iterdir())  # the package has it
 
 
-@pytest.mark.parametrize("command", ["", "/usr/bin/din"])
+@pytest.mark.parametrize("command", ["", "/usr/bin/taara-din"])
 @pytest.mark.parametrize(
     "icon",
     [
@@ -86,7 +95,7 @@ def test_an_icon_older_versions_wrote_is_replaced(home):
 
 
 def test_an_icon_that_cant_be_written_is_no_disaster(home, monkeypatch):
-    monkeypatch.setattr(desktop, "COMMAND", "/usr/bin/din")
+    monkeypatch.setattr(desktop, "COMMAND", "/usr/bin/taara-din")
     (home / "file").touch()
     monkeypatch.setattr(desktop, "ICON_PATH", home / "file" / "apps" / "icon.svg")
     assert not desktop.set_icon("kde")
@@ -122,5 +131,40 @@ def test_the_command_for_a_quick_add_shortcut(monkeypatch):
     monkeypatch.setattr(desktop, "IN_FLATPAK", True)
     assert desktop.quick_add_command() == f"flatpak run {desktop.APP_ID} --quick-add"
     monkeypatch.setattr(desktop, "IN_FLATPAK", False)
-    monkeypatch.setattr(desktop, "COMMAND", "/usr/bin/din")
-    assert desktop.quick_add_command() == "/usr/bin/din --quick-add"
+    monkeypatch.setattr(desktop, "COMMAND", "/usr/bin/taara-din")
+    assert desktop.quick_add_command() == "/usr/bin/taara-din --quick-add"
+
+
+def test_from_an_appimage_it_registers_itself(home, monkeypatch):
+    """Whatever the folder is called, the desktop and D-Bus have to find the file in it."""
+    file = home / 'My "apps" 100% $HOME \\o' / "din.AppImage"
+    file.parent.mkdir()
+    file.write_text("#!/bin/sh\n")
+    file.chmod(0o755)
+    monkeypatch.setattr(desktop, "APPIMAGE", str(file))
+    desktop.install()
+    desktop.set_autostart(True)
+    for path in (desktop.LAUNCHER_PATH, desktop.AUTOSTART_PATH):
+        entry = desktop.GLib.KeyFile()
+        entry.load_from_file(str(path), 0)
+        assert entry.get_string("Desktop Entry", "TryExec") == str(file)
+        started = entry.get_string("Desktop Entry", "Exec").replace("%%", "%")
+        assert desktop.GLib.shell_parse_argv(started)[1][0] == str(file)
+    assert started.endswith(" --background")
+    service = desktop.GLib.KeyFile()
+    service.load_from_file(str(desktop.DBUS_SERVICE_PATH), 0)
+    command = desktop.GLib.shell_parse_argv(service.get_string("D-BUS Service", "Exec"))[1]
+    assert command == [str(file), "--gapplication-service"]
+    assert desktop.GLib.shell_parse_argv(desktop.quick_add_command())[1] == [str(file), "--quick-add"]
+
+
+def test_a_package_replaces_the_appimage(home, monkeypatch):
+    monkeypatch.setattr(desktop, "APPIMAGE", "/home/me/din.AppImage")
+    desktop.install()
+    desktop.set_autostart(True)
+    monkeypatch.setattr(desktop, "APPIMAGE", "")
+    monkeypatch.setattr(desktop, "COMMAND", "/usr/bin/taara-din")
+    desktop.install()
+    assert [p.name for p in home.iterdir()] == ["AUTOSTART_PATH"]
+    assert "\nExec=/usr/bin/taara-din --background\n" in desktop.AUTOSTART_PATH.read_text()
+    assert "AppImage" not in desktop.AUTOSTART_PATH.read_text()
