@@ -85,7 +85,7 @@ class DataPage(Adw.PreferencesPage):
             activatable=True,
         )
         deleted.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
-        deleted.connect("activated", lambda _r: window.show_deleted())
+        deleted.connect("activated", lambda _r: window.deleted.show())
         tidying.add(deleted)
         self.add(tidying)
 

@@ -37,7 +37,7 @@ from .model.models import (
 from .model.quickadd import parse as quick_parse
 from .model.tasks import finish
 from .model.templates import Template, Templates
-from .model.trash import TASK, Deleted, Trash
+from .model.trash import Trash
 from .online import USER_AGENT
 from .resources import RESOURCE_BASE
 from .weather import WeatherService
@@ -56,7 +56,7 @@ from .widgets.calendars import (
     open_online_accounts,
 )
 from .widgets.countdowns import Countdowns, CountdownsDialog, sidebar_row
-from .widgets.deleted import DeletedDialog
+from .widgets.deleted import RecentlyDeleted
 from .widgets.dialogs import FormDialog, add_row, menu_item, menu_style, popup_at, popup_menu, rectangle
 from .widgets.dock import Dock
 from .widgets.draw import (
@@ -238,14 +238,13 @@ class Window(Adw.ApplicationWindow):
         self.accounts.connect("synced", lambda _a, report: self._on_synced(report))
         self.templates = Templates(backend.local.root)
         self.quick_only = False  # made for quick add's own window, and not shown itself
-        self._deleted_dialog: DeletedDialog | None = None
         self._cut: tuple[str, ...] = ()  # what the clipboard took out, as entries of the trash
         self._visible_range = None
         self._select_after_refresh: set | None = None
         self._undo_toast: Adw.Toast | None = None  # the one about the last change
         self.drops = Drops(backend, self.refresh)  # dragged events waiting for their calendars
         self.changes = Changes(self, backend, self.history, self.trash, self.drops)
-        self.changes.trash_changed = self._show_trash
+        self.deleted = RecentlyDeleted(self, backend, self.changes)
 
         self.set_default_size(config["width"], config["height"])
         if desktop.DEVEL:  # libadwaita's striped header bar, so it's never mistaken for the release
@@ -475,7 +474,7 @@ class Window(Adw.ApplicationWindow):
             "free-times": self.show_free_times,
             "countdowns": self.show_countdowns,
             "templates": self.show_templates,
-            "recently-deleted": self.show_deleted,
+            "recently-deleted": self.deleted.show,
             "close": self.close,
             "refresh": self.refresh_calendars,
             "show-all-calendars": lambda: self._show_calendars(lambda _cal: True),
@@ -2315,79 +2314,6 @@ class Window(Adw.ApplicationWindow):
             keeps=[self.backend.plan_keep_task(task)],
         )
 
-    # -- recently deleted ---------------------------------------------------------
-
-    def show_deleted(self) -> None:
-        self._deleted_dialog = DeletedDialog(self.trash.shown, self.restore_deleted, self._ask_empty_trash)
-        self._deleted_dialog.connect("closed", lambda _d: setattr(self, "_deleted_dialog", None))
-        self._deleted_dialog.present(self)
-
-    def _show_trash(self) -> None:
-        if self._deleted_dialog:
-            self._deleted_dialog.refresh()
-
-    def restore_deleted(self, entry: Deleted, title: str) -> None:
-        """Back where it was, or in the default calendar if that one was removed."""
-        cal, target = self.backend.calendar(entry.calendar), entry.calendar
-        if cal is None and not self.backend.starting:
-            target = self.default_task_list() if entry.kind == TASK else self.default_calendar()
-            cal = self.backend.calendar(target)
-        if cal is None or cal.readonly:
-            name = cal.name if cal else entry.calendar_name
-            self.toast(_("“{calendar}” can’t be changed right now").format(calendar=name))
-            return
-        try:
-            op, snapshots = self.backend.plan_undelete(entry, target)
-        except FileExistsError:  # an import or another program brought it back
-            self.trash.drop({entry.id})
-            self.changes.save_trash()
-            self.toast(_("“{title}” is in “{calendar}” already").format(title=title, calendar=cal.name))
-            return
-        except ValueError:
-            self.toast(_("Couldn’t restore “{title}”").format(title=title))
-            return
-        if target == entry.calendar:
-            done = _("“{title}” restored").format(title=title)
-        else:
-            done = _("“{title}” restored to “{calendar}”").format(title=title, calendar=cal.name)
-        self.changes.write(
-            [op],
-            _("Restore “{title}”").format(title=title),
-            snapshots,
-            lambda _r: self.toast(done, undo=True),
-            failure=_("Couldn’t restore “{title}”").format(title=title),
-            toggles=[entry.id],
-        )
-
-    def _ask_empty_trash(self) -> None:
-        entries = self.trash.shown()
-        n = len(entries)
-        dialog = Adw.AlertDialog(
-            heading=_("Delete All for Good?"),
-            body=ngettext(
-                "The {n} item in Recently Deleted can’t be restored afterwards.",
-                "The {n} items in Recently Deleted can’t be restored afterwards.",
-                n,
-            ).format(n=n),
-        )
-        dialog.add_response("cancel", _("_Cancel"))
-        dialog.add_response("delete", _("_Delete for Good"))
-        dialog.set_response_appearance("delete", Adw.ResponseAppearance.DESTRUCTIVE)
-        dialog.set_close_response("cancel")
-
-        def answered(_dialog, response: str) -> None:
-            if response == "delete":
-                ids = {e.id for e in entries}
-                self.trash.drop(ids)
-                # Undo would still bring them back.
-                self.history.forget({(e.calendar, e.uid) for e in entries if not e.one}, ids)
-                self.dismiss_undo()
-                self.changes.save_trash()
-                self.update_actions()
-
-        dialog.connect("response", answered)
-        dialog.present(self)
-
     # -- online ---------------------------------------------------------------------
 
     def refresh_calendars(self) -> None:
@@ -2650,7 +2576,7 @@ class Window(Adw.ApplicationWindow):
             toast.set_button_label(button or _("_Try Again"))
             toast.connect("button-clicked", lambda _t: again())
         # A dialog covers the window's own toasts.
-        (self._deleted_dialog or self).toasts.add_toast(toast)
+        (self.deleted.dialog or self).toasts.add_toast(toast)
 
     # -- printing -------------------------------------------------------------------
 

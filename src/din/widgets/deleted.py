@@ -7,16 +7,22 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import date, datetime, timedelta
+from typing import TYPE_CHECKING
 
 from gi.repository import Adw, Gtk
 
-from ..i18n import N_, _
+from ..i18n import N_, _, ngettext
 from ..model import ical, repeat
 from ..model.dates import date_format
 from ..model.trash import TASK, Deleted
 from .draw import fmt_time, week_start
 from .emptypage import EmptyPage
 from .style import event_dot
+
+if TYPE_CHECKING:
+    from ..changes import Changes
+    from ..model.eds import Backend
+    from ..window import Window
 
 PAGE = 100  # rows made at once: a big selection can be deleted in one go
 
@@ -172,3 +178,83 @@ class DeletedDialog(Adw.Dialog):
         row.add_suffix(button)
         self._buttons.append(button)
         return row
+
+
+class RecentlyDeleted:
+    """Shows the dialog, and does what its buttons ask."""
+
+    def __init__(self, host: Window, backend: Backend, changes: Changes):
+        self.host, self.backend, self.changes = host, backend, changes
+        self.dialog: DeletedDialog | None = None  # while it's open
+        changes.trash_changed = self._refresh
+
+    def show(self) -> None:
+        self.dialog = DeletedDialog(self.changes.trash.shown, self.restore, self._ask_delete_all)
+        self.dialog.connect("closed", lambda _d: setattr(self, "dialog", None))
+        self.dialog.present(self.host)
+
+    def _refresh(self) -> None:
+        if self.dialog:
+            self.dialog.refresh()
+
+    def restore(self, entry: Deleted, title: str) -> None:
+        """Back where it was, or in the default calendar if that one was removed."""
+        cal, target = self.backend.calendar(entry.calendar), entry.calendar
+        if cal is None and not self.backend.starting:
+            target = self.host.default_task_list() if entry.kind == TASK else self.host.default_calendar()
+            cal = self.backend.calendar(target)
+        if cal is None or cal.readonly:
+            name = cal.name if cal else entry.calendar_name
+            self.host.toast(_("“{calendar}” can’t be changed right now").format(calendar=name))
+            return
+        try:
+            op, snapshots = self.backend.plan_undelete(entry, target)
+        except FileExistsError:  # an import or another program brought it back
+            self.changes.trash.drop({entry.id})
+            self.changes.save_trash()
+            self.host.toast(_("“{title}” is in “{calendar}” already").format(title=title, calendar=cal.name))
+            return
+        except ValueError:
+            self.host.toast(_("Couldn’t restore “{title}”").format(title=title))
+            return
+        if target == entry.calendar:
+            done = _("“{title}” restored").format(title=title)
+        else:
+            done = _("“{title}” restored to “{calendar}”").format(title=title, calendar=cal.name)
+        self.changes.write(
+            [op],
+            _("Restore “{title}”").format(title=title),
+            snapshots,
+            lambda _r: self.host.toast(done, undo=True),
+            failure=_("Couldn’t restore “{title}”").format(title=title),
+            toggles=[entry.id],
+        )
+
+    def _ask_delete_all(self) -> None:
+        entries = self.changes.trash.shown()
+        n = len(entries)
+        dialog = Adw.AlertDialog(
+            heading=_("Delete All for Good?"),
+            body=ngettext(
+                "The {n} item in Recently Deleted can’t be restored afterwards.",
+                "The {n} items in Recently Deleted can’t be restored afterwards.",
+                n,
+            ).format(n=n),
+        )
+        dialog.add_response("cancel", _("_Cancel"))
+        dialog.add_response("delete", _("_Delete for Good"))
+        dialog.set_response_appearance("delete", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.set_close_response("cancel")
+
+        def answered(_dialog, response: str) -> None:
+            if response == "delete":
+                ids = {e.id for e in entries}
+                self.changes.trash.drop(ids)
+                # Undo would still bring them back.
+                self.changes.history.forget({(e.calendar, e.uid) for e in entries if not e.one}, ids)
+                self.host.dismiss_undo()
+                self.changes.save_trash()
+                self.host.update_actions()
+
+        dialog.connect("response", answered)
+        dialog.present(self.host)
