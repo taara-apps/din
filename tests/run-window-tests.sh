@@ -3,5 +3,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Runs the tests that use Din's real window, on a hidden desktop (see hidden-desktop.sh).
 cd "$(dirname "$0")/.."
-export DIN_WINDOW_TEST=1 TZ=Europe/Paris
+export DIN_WINDOW_TEST=1
 exec tests/hidden-desktop.sh .venv/bin/python -m pytest -q tests/window "$@"
