@@ -86,6 +86,7 @@ TWO = f"""
 import subprocess, sys
 import din.frozen as frozen, din.handover as handover
 handover.ANSWER_MS = handover.AGAIN_MS = frozen.LOOK_MS = 300
+handover.STARTS_S = 0  # else it would wait, and not ask
 first = subprocess.Popen([sys.executable, "-c", {APP!r}, "starting"], stdout=subprocess.PIPE, text=True)
 assert first.stdout.readline() == "starting\\n"
 print("way is free", handover.replace_older())

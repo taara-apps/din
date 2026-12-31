@@ -173,7 +173,7 @@ app.run([])
 END = f"""
 import signal, subprocess, sys, time
 import din, din.handover as handover
-handover.ANSWER_MS, handover.AGAIN_MS = 300, 300
+handover.ANSWER_MS, handover.AGAIN_MS, handover.STARTS_S, handover.QUITS_MS = 300, 300, 0, 300
 
 def start(seconds):
     code = [sys.executable, "-c", {FROZEN!r}, str(seconds)]
@@ -192,6 +192,11 @@ busy = start(1)
 handover.AGAIN_MS = 5000
 print("only busy", handover.replace_older(), handover.quick_add())
 busy.kill()
+busy.wait()
+handover.AGAIN_MS, handover.STARTS_S = 300, 30
+slow = start(3)
+print("still starting", handover.replace_older(), handover.quick_add())
+slow.kill()
 print("toolkit", [m for m in sys.modules if m.split(".")[-1] in ("Gtk", "Gdk", "Adw", "frozen")])
 """
 
@@ -218,5 +223,6 @@ def test_one_that_hangs_can_be_ended(tmp_path):
         "container False False",
         "ended True True True",
         "only busy True True",
+        "still starting True True",
         "toolkit []",
     ]

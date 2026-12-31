@@ -18,6 +18,7 @@ import subprocess, sys
 import din, din.frozen as frozen, din.handover as handover
 from gi.repository import GLib
 handover.ANSWER_MS = handover.AGAIN_MS = frozen.LOOK_MS = 300
+handover.STARTS_S = 0  # not one that only just began
 what, seconds = sys.argv[1], sys.argv[2]
 other = subprocess.Popen([sys.executable, "-c", {FROZEN!r}, seconds], stdout=subprocess.PIPE, text=True)
 assert other.stdout.readline() == "open\\n"

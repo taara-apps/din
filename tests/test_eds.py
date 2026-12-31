@@ -676,6 +676,20 @@ def test_calendars_shown_again_at_once_stay_shown(backend):
     assert [(cal.visible, cal.color) for cal in cals] == [(True, "#e01b24")] * 15
 
 
+def test_a_second_change_is_written_at_once(backend, monkeypatch):
+    """Din may quit right after it."""
+    cal, written = new_calendar(backend, "eds", "Twice", "#3584e4"), []
+    real = type(cal.source).write
+    monkeypatch.setattr(
+        type(cal.source), "write", lambda source, *args: (written.append(cal.color), real(source, *args))
+    )
+    backend.set_visible(cal, False)
+    backend.set_color(cal, "#e01b24")
+    assert written == ["#3584e4", "#e01b24"]
+    pump(backend, lambda: not backend._source_changes)
+    assert not cal.visible and cal.color == "#e01b24"
+
+
 def test_hidden_calendar_is_skipped(backend, cal):
     backend.create(cal.uid, Event("Secret", datetime(2026, 9, 24, 12), datetime(2026, 9, 24, 13)))
     pump(backend, lambda: occs(backend, cal))

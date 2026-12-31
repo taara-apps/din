@@ -22,7 +22,9 @@ from . import APP_ID, VERSION
 
 ANSWER_MS = 3000
 AGAIN_MS = 5000  # it may only be busy, as while it starts
+STARTS_S = 60  # so long after it began it may still be starting (stuck.py ends one that hangs then)
 LEAVE_S = 10  # for an older Din to save everything and quit
+QUITS_MS = 45000  # more, for one that doesn't answer any more because it's quitting
 END_S = 3  # for one that's told to end
 
 
@@ -63,6 +65,24 @@ def _program(pid: int) -> str:
         if Path(f"/proc/{pid}").stat().st_uid == os.getuid():
             return Path(f"/proc/{pid}/comm").read_text().strip()
     return ""
+
+
+def _starting() -> bool:
+    """Did the Din that has the name only just begin?"""
+    try:
+        # After the name, which may have spaces: the 22nd is when it began, in ticks since the computer did.
+        began = int(Path(f"/proc/{_owner() or 0}/stat").read_text().rpartition(")")[2].split()[19])
+    except (OSError, ValueError, IndexError):
+        return False
+    return time.clock_gettime(time.CLOCK_BOOTTIME) - began / os.sysconf("SC_CLK_TCK") < STARTS_S
+
+
+def hangs() -> bool:
+    """frozen(), but one that may only be starting gets more time."""
+    while frozen():
+        if not _starting():
+            return True
+    return False
 
 
 def can_end() -> bool:
@@ -123,8 +143,8 @@ def replace_older() -> bool:
             _call("org.freedesktop.DBus.Peer", "Ping", None)
             time.sleep(0.05)
     except GLib.Error as e:
-        return not (_late(e) and frozen())  # else none is open, or it has quit
-    return not frozen()  # it was asked to quit, and hasn't
+        return not (_late(e) and hangs())  # else none is open, or it has quit
+    return not frozen(QUITS_MS)  # it was asked to quit, and hasn't
 
 
 def quick_add() -> bool | None:
@@ -140,7 +160,7 @@ def quick_add() -> bool | None:
         _call("org.freedesktop.Application", "ActivateAction", args)
     except GLib.Error as e:
         if _late(e):  # if it's only busy, it shows the window when it can
-            return None if frozen() else True
+            return None if hangs() else True
         known = not e.matches(Gio.dbus_error_quark(), Gio.DBusError.INVALID_ARGS)
         if known:
             return False

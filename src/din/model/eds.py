@@ -1283,6 +1283,7 @@ class Backend(GObject.Object):
         if wanted is not None:
             wanted.update(settings)
             self._put_settings(cal, settings)
+            cal.source.write(None, _report_source("update", "write_finish"))  # Din may quit now
             return
         self._source_changes[cal.uid] = wanted = dict(settings)
         self._put_settings(cal, wanted)
