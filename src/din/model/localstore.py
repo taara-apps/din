@@ -46,6 +46,7 @@ from .files import CALENDARS_DIR, atomic_write, data_dir, fsync_dir
 PRODID = ical.PRODID
 NAME_PROPERTY = "X-WR-CALNAME"  # the name most calendar apps read and write
 COLOR_PROPERTY = "X-APPLE-CALENDAR-COLOR"  # a hex color, understood widely
+MIRROR_PROPERTY = "X-DIN-MIRROR"  # which state file belongs to a server's copy (sync.py)
 KIND_PROPERTY = "X-DIN-KIND"  # TASKS for a task list; not there for a calendar
 HOLIDAYS_PROPERTY = "X-DIN-HOLIDAYS"  # the place they are of, and when they were made (holidays.py)
 BACKUPS_DIR = "backups"
@@ -204,6 +205,9 @@ def read_calendar(path: Path) -> I.Component:
     if root is None or root.isa() != I.ComponentKind.VCALENDAR_COMPONENT:
         raise ValueError(f"{path.name} is not an iCalendar file")
     ical.unique_uids(root)
+    # A server's copy stays as it was read, or all its events would look changed here.
+    if ical.x_property(root, MIRROR_PROPERTY) is None:
+        ical.drop_empty_errors(root)
     return root
 
 

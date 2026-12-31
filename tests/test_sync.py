@@ -390,6 +390,30 @@ def test_nothing_changed_sends_nothing(world, din):
     assert mine in din.titles()
 
 
+EMPTY = "X-LIC-ERROR;X-LIC-ERRORTYPE=VALUE-PARSE-ERROR:No value for LOCATION property. Removing:\r\n"
+
+
+def test_libicals_errors_about_empty_fields_arent_sent(world, din, monkeypatch):
+    """Copies from before Din dropped them have them still. They don't count as a change."""
+    with monkeypatch.context() as before:
+        before.setattr(ical, "drop_empty_errors", lambda _comp: None)
+        world.put("old", ics("old", "Lunch", EMPTY))
+        din.sync()
+    assert "X-LIC-ERROR" in din.path.read_text()
+    din.start()
+    world.log.clear()
+    assert din.sync().sent == 0 and world.writes() == []
+    (din.folder / "work.json").write_text("{nonsense")
+    assert din.sync().conflicts == 0 and world.writes() == []
+    world.put("new", ics("new", "Dinner", EMPTY + "LOCATION:\r\n"))
+    din.rename("old", "Brunch")
+    din.sync()
+    [(_href, _etag, text)] = world.other.texts(world.url(), [f"{world.url()}old.ics"])
+    assert "Brunch" in text and "X-LIC-ERROR" not in text
+    [new] = din.client.get_objects_for_uid_sync("new")[1]
+    assert "X-LIC-ERROR" not in new.as_ical_string()
+
+
 def test_state_lost_sends_and_doubles_nothing(world, din):
     world.put("rich", RICH)
     mine = din.add("Mine")

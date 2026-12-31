@@ -487,3 +487,14 @@ def test_finding_events_by_uid_matches_the_file(store):
     path.write_text(path.read_text().replace("SUMMARY:S", "SUMMARY:Changed elsewhere"))
     client.sync_from_disk()
     check()
+
+
+def test_empty_fields_leave_no_errors_in_the_file(tmp_path):
+    path = tmp_path / "a.ics"
+    path.write_text(
+        "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:1\r\nDTSTART:20261224T090000Z\r\n"
+        "SUMMARY:Lunch\r\nLOCATION:\r\nDESCRIPTION:\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+    )
+    file = CalendarFile.load(path, None)
+    file.save()
+    assert "X-LIC-ERROR" not in path.read_text() and "SUMMARY:Lunch" in path.read_text()

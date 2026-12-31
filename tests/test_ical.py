@@ -357,3 +357,19 @@ def test_the_gist_changes_only_with_what_a_person_sees():
 def test_a_reminders_minutes_before_the_start(trigger, minutes):
     alarm = I.Component.new_from_string(f"BEGIN:VALARM\r\n{trigger}\r\nEND:VALARM\r\n")
     assert ical._alarm_minutes(alarm) == minutes
+
+
+def test_libicals_errors_about_empty_fields_are_dropped():
+    """Debian's and Ubuntu's libical makes them; what couldn't be read is kept."""
+    error = "X-LIC-ERROR;X-LIC-ERRORTYPE=VALUE-PARSE-ERROR:"
+    lost = f"{error}Can't parse as DATE-TIME value in EXDATE property. Removing entire property: lol"
+    text = "\r\n".join(
+        ["BEGIN:VCALENDAR", "BEGIN:VEVENT", "UID:1", "DTSTART:20261224T090000Z", "SUMMARY:Lunch"]
+        + [f"{error}No value for LOCATION property. Removing entire property:", "DESCRIPTION:", lost]
+        + ["BEGIN:VALARM", "ACTION:DISPLAY", "TRIGGER:-PT5M", "DESCRIPTION:", "END:VALARM"]
+        + ["END:VEVENT", "END:VCALENDAR", ""]
+    )
+    [comp], _zones = ical.parse_calendar(text)
+    written = comp.as_ical_string().replace("\r\n ", "")
+    assert "No value for" not in written and written.count("X-LIC-ERROR;") == 1 and "lol" in written
+    assert "SUMMARY:Lunch" in written and "TRIGGER:-PT5M" in written

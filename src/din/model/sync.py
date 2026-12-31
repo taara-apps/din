@@ -36,9 +36,8 @@ from gi.repository import ICalGLib as I
 from . import caldav, ical
 from .caldav import DavError, Server
 from .files import atomic_write
-from .localstore import FileClient, plain_tzids, tzids_of
+from .localstore import MIRROR_PROPERTY, FileClient, plain_tzids, tzids_of
 
-MIRROR_PROPERTY = "X-DIN-MIRROR"  # which state file belongs to the copy
 ROUNDS = 3  # someone else may be changing the calendar at this moment
 MANY = 10  # the server took away this many events and more than half: keep a copy
 
@@ -136,6 +135,7 @@ def parse_object(text: str, kind: str) -> tuple[str, list[I.Component], list[I.C
     if len(set(rids)) != len(rids):
         raise ValueError("The same occurrence twice")
     for comp in comps:
+        ical.drop_empty_errors(comp)
         plain_tzids(comp)
     return uids.pop(), comps, [z.clone() for z in ical.children(root, I.ComponentKind.VTIMEZONE_COMPONENT)]
 
@@ -187,6 +187,7 @@ class Mirror:
             zones = [self.client.zone(tzid) for comp in comps for tzid in sorted(tzids_of(comp))]
             comps.sort(key=lambda comp: not comp.get_recurrenceid().is_null_time())
             root = I.Component.new_from_string(ical.calendar_text(comps, [z for z in zones if z]))
+            ical.drop_empty_errors(root)
             plain_tzids(root)
             return root.as_ical_string(), fingerprints(comps)[0]
 
@@ -442,7 +443,10 @@ _THEIRS = re.compile(
 
 
 def _meaning(comps: list[I.Component]) -> list[list[str]]:
-    lines = [_again(c.as_ical_string()).replace("\r\n", "\n").replace("\n ", "").split("\n") for c in comps]
+    again = [I.Component.new_from_string(c.as_ical_string()) for c in comps]
+    for comp in again:
+        ical.drop_empty_errors(comp)
+    lines = [c.as_ical_string().replace("\r\n", "\n").replace("\n ", "").split("\n") for c in again]
     return sorted(sorted(line for line in part if line and not _THEIRS.match(line)) for part in lines)
 
 

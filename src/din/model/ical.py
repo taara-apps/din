@@ -31,6 +31,7 @@ from .models import WEEKDAY_CODES, Attendee, Event, Freq, Reply, Task
 MAX_STEPS = 600_000  # instances stepped through (hourly since 1970)
 MAX_INSTANCES = 40_000  # instances returned at once (every 15 minutes for a year)
 MAX_LINE = 4_000_000  # libical takes much longer the longer a line is
+EMPTY_ERROR = "No value for "  # how libical's errors about an empty field begin
 PRODID = "-//Taara//Din//EN"  # says which program wrote a calendar
 
 Resolver = Callable[[str], "I.Timezone | None"]
@@ -490,6 +491,19 @@ def properties(comp: I.Component, kind) -> list[I.Property]:
     return props
 
 
+def drop_empty_errors(comp: I.Component) -> None:
+    """The libical of Debian and Ubuntu puts an error line in place of every empty field
+    ("LOCATION:"). Nothing was in those, so nothing is lost. Its errors about a field it
+    couldn't read have what that said, and stay."""
+    if not comp.count_errors():
+        return
+    for error in properties(comp, I.PropertyKind.XLICERROR_PROPERTY):
+        if (error.get_value_as_string() or "").startswith(EMPTY_ERROR):
+            comp.remove_property(error)
+    for child in children(comp):
+        drop_empty_errors(child)
+
+
 _SEEN = [
     getattr(I.PropertyKind, f"{name}_PROPERTY")
     for name in (
@@ -600,6 +614,7 @@ def component_from_event(ev: Event, base: I.Component | None = None, me: str | N
     """Build a VEVENT for ev, starting from base (the original) if given.
     me: your email in this calendar's account, the organizer when you invite people."""
     comp = base.clone() if base is not None else I.Component.new_vevent()
+    drop_empty_errors(comp)
     if not comp.get_uid():
         comp.set_uid(ev.uid or str(uuid.uuid4()))
     comp.set_summary(ev.title)
@@ -1066,6 +1081,7 @@ def calendar_text(components: list[I.Component], zones: list[I.Timezone]) -> str
                 cal.add_component(vtz.clone())
     for comp in components:
         cal.add_component(comp.clone())
+    drop_empty_errors(cal)
     return cal.as_ical_string()
 
 
@@ -1100,8 +1116,10 @@ def parse_calendar(text: str) -> tuple[list[I.Component], list[I.Component]]:
     if root.isa() == I.ComponentKind.VEVENT_COMPONENT:
         if not root.get_uid():
             root.set_uid(str(uuid.uuid5(uuid.NAMESPACE_OID, text)))
+        drop_empty_errors(root)
         return [root], []
     unique_uids(root)
+    drop_empty_errors(root)
     events = [c.clone() for c in children(root, I.ComponentKind.VEVENT_COMPONENT)]
     zones = [c.clone() for c in children(root, I.ComponentKind.VTIMEZONE_COMPONENT)]
     return events, zones
@@ -1153,8 +1171,7 @@ def busy_times(comp: I.Component) -> tuple[str, list[tuple[datetime, datetime]]]
     spans = []
     for wrong in properties(comp, I.PropertyKind.XLICERROR_PROPERTY):  # libical left it out
         said = wrong.get_value_as_string() or ""
-        # "FREEBUSY:", never busy: an error only to the libical of Debian and Ubuntu.
-        if "FREEBUSY" in said and not said.startswith("No value for "):
+        if "FREEBUSY" in said and not said.startswith(EMPTY_ERROR):  # "FREEBUSY:": never busy
             raise ValueError("Busy times that can't be read")
     for prop in properties(comp, I.PropertyKind.FREEBUSY_PROPERTY):
         kind = prop.get_first_parameter(I.ParameterKind.FBTYPE_PARAMETER)
@@ -1290,6 +1307,7 @@ def _set_repeat(comp: I.Component, task: Task, before: Task | None) -> None:
 
 def component_from_task(task: Task, base: I.Component | None = None) -> I.Component:
     comp = base.clone() if base is not None else I.Component.new_vtodo()
+    drop_empty_errors(comp)
     if not comp.get_uid():
         comp.set_uid(task.uid or str(uuid.uuid4()))
     comp.set_summary(task.title)
