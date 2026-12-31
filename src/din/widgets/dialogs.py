@@ -7,9 +7,11 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from gi.repository import Adw, Gdk, Gio, GLib, Gtk
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
 
 from ..i18n import _
+
+VALUE_CHARS = 15  # how much of a choice's value always shows, if it's that long
 
 
 def fit_height(dialog: Adw.Dialog, *parts: Gtk.Widget) -> None:
@@ -29,6 +31,38 @@ def fit_height(dialog: Adw.Dialog, *parts: Gtk.Widget) -> None:
     # Again once shown, when the fonts are known. Later, not at once: a dialog that's
     # being laid out doesn't take a new height.
     parts[0].connect("map", lambda _w: GLib.idle_add(fit))
+
+
+def values_first(root: Gtk.Widget) -> None:
+    """In a narrow window a choice's value ("15 minutes") keeps its room, and the row's
+    explanation wraps instead: libadwaita would leave "1…". root: what has the rows."""
+    if isinstance(root, Adw.ComboRow):
+        if not getattr(root, "value_first", False):
+            root.value_first = True
+            # Later, not at once: its label has the value only then.
+            root.connect("notify::selected-item", lambda row, _p: GLib.idle_add(_make_room, row))
+            root.connect("map", lambda row: GLib.idle_add(_make_room, row))
+            GLib.idle_add(_make_room, root)
+        return
+    child = root.get_first_child()
+    while child is not None:
+        values_first(child)
+        child = child.get_next_sibling()
+
+
+def _make_room(row: Adw.ComboRow) -> bool:
+    waiting = [row]
+    while waiting:
+        widget = waiting.pop()
+        if isinstance(widget, Gtk.Label) and widget.get_ellipsize() != Pango.EllipsizeMode.NONE:
+            layout = widget.create_pango_layout(widget.get_text()[:VALUE_CHARS])
+            widget.set_size_request(layout.get_pixel_size().width, -1)
+        child = widget.get_first_child()
+        while child is not None:
+            if not isinstance(child, Gtk.Popover):  # the choices
+                waiting.append(child)
+            child = child.get_next_sibling()
+    return GLib.SOURCE_REMOVE
 
 
 def ask_dialog(

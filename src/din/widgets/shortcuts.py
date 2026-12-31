@@ -79,7 +79,7 @@ class ShortcutsDialog(Adw.Dialog):
     def __init__(self):
         super().__init__(title=_("Keyboard Shortcuts"), content_width=860, content_height=900)
         self._entry = Gtk.SearchEntry(
-            placeholder_text=_("Search shortcuts"), halign=Gtk.Align.CENTER, width_request=320
+            placeholder_text=_("Search shortcuts"), halign=Gtk.Align.CENTER, width_request=280
         )
         self._entry.connect("search-changed", lambda _e: self._filter())
         self._entry.connect("stop-search", lambda _e: self._stop())

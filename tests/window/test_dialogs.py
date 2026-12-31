@@ -9,6 +9,7 @@ import pytest
 
 import din.application  # noqa: F401  (loads the UI files)
 from din.model.freetimes import next_days
+from din.model.models import Event
 from din.model.templates import Template
 from din.widgets.calendars import holidays_dialog
 
@@ -119,6 +120,72 @@ def test_the_print_window_fits(din, dialog, width, request):
     din.pause(0.4)
     room = width if width == 360 else width - 110  # beside it, the window shows
     assert content.measure(Gtk.Orientation.HORIZONTAL, -1).minimum <= room
+
+
+@pytest.fixture
+def phone(din, request):
+    before = din.window.get_default_size()
+    request.addfinalizer(lambda: (din.window.set_default_size(*before), din.pause(0.4)))
+    din.window.set_default_size(360, 740)
+    din.wait(lambda: din.window.get_width() == 360)
+    din.pause(0.3)
+
+
+PHONE_DIALOGS = "jump free-times countdowns templates recently-deleted print shortcuts check-updates about"
+
+
+@pytest.mark.parametrize("action", [*PHONE_DIALOGS.split(), "preferences"])
+def test_dialogs_fit_a_phone(din, dialog, phone, action):
+    content = dialog(action).get_child()
+    din.pause(0.3)
+    assert content.measure(Gtk.Orientation.HORIZONTAL, -1).minimum <= 360
+
+
+def cut_values(din, root) -> list[str]:
+    """What the choices in root show of their value, where it's cut although it's short."""
+    cut = []
+
+    def look(widget):
+        if isinstance(widget, Gtk.Popover):  # the choices themselves
+            return
+        if isinstance(widget, Gtk.Label) and widget.get_mapped() and widget.get_layout().is_ellipsized():
+            if len(widget.get_text()) <= 15:
+                cut.append(widget.get_text())
+        child = widget.get_first_child()
+        while child is not None:
+            look(child)
+            child = child.get_next_sibling()
+
+    look(root)
+    return cut
+
+
+def test_a_choices_value_is_at_its_arrow(din, dialog, phone):
+    """The room kept for it is as wide as it is, and no wider."""
+    prefs = dialog("preferences")
+    prefs._show_page(next(p for p in prefs._pages if p.get_name() == "general"))
+    din.pause(0.5)
+    row = din.find(prefs, Adw.ComboRow, lambda r: r.get_title().replace("_", "") == "Snap To")
+    value = din.find(row, Gtk.Label, lambda w: w.get_text() == "15 minutes")
+    assert value.get_width() - value.get_layout().get_pixel_size().width <= 2
+
+
+def test_choices_show_their_value_on_a_phone(din, dialog, phone):
+    din.window.edit_new(Event("Lunch", TEN, TEN + timedelta(hours=1)))
+    din.wait(din.window.get_visible_dialog)
+    form = din.window.get_visible_dialog()
+    din.pause(0.5)
+    assert cut_values(din, form) == []
+    form.travel_row.set_selected(2)  # another value has room, too
+    din.pause(0.3)
+    assert cut_values(din, form) == []
+    form.force_close()
+    din.wait(lambda: din.window.get_visible_dialog() is None)
+    prefs = dialog("preferences")
+    for page in ("general", "views", "notifications", "data"):
+        prefs._show_page(next(p for p in prefs._pages if p.get_name() == page))
+        din.pause(0.5)
+        assert cut_values(din, prefs) == [], page
 
 
 def test_a_days_events_from_the_month(din):

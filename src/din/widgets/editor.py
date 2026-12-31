@@ -22,7 +22,7 @@ from ..model.meetings import find_meeting
 from ..model.models import EVENT_COLORS, NO_RULE, Attendee, Event, Freq, Reply, Scope
 from ..places import OpeningHours, Place
 from ..resources import RESOURCE_BASE
-from .dialogs import FormDialog, add_row
+from .dialogs import FormDialog, add_row, values_first
 from .draw import first_weekday, fmt_time
 from .ink import Ink
 from .pickers import DateButton, TimeButton
@@ -595,6 +595,7 @@ class EventEditor(Adw.Dialog):
         self.reminders_group.add(row)
         self.reminders_group.add(self.add_reminder_row)
         self._reminder_rows.append(row)
+        values_first(row)
 
     def _fill_reminder(self, row: Adw.ComboRow, minutes: int) -> None:
         """The usual times, this one if it's another, and Custom…"""

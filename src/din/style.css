@@ -67,6 +67,7 @@ toolbarview.content-pane > .bottom-bar .collapse-spacing { padding-top: 0; paddi
 toggle-group > toggle { font-weight: 400; }
 toggle-group > toggle:checked { font-weight: 600; }
 toggle-group > separator { opacity: 0; }
+toggle-group.tight > toggle { padding-left: 10px; padding-right: 10px; }  /* fits a phone in every language */
 /* The views at the bottom of narrow windows: the chosen one's icon sits in a pill. */
 viewswitcherbar button, viewswitcherbar button:hover, viewswitcherbar button:checked { padding: 0; background: none; }
 viewswitcherbar button.toggle > stack > box.narrow { font-size: 8.25pt; border-spacing: 4px; padding: 6px 0; }
@@ -249,7 +250,7 @@ button.weekday:checked:not(.flat):not(.suggested-action):not(.destructive-action
 }
 /* Pickers for a date and a time. */
 calendar { border: none; background: none; }
-calendar.wide > grid > label.day-number { min-width: 34px; margin: 1px 4px; }
+calendar.wide > grid > label.day-number { min-width: 32px; margin: 1px 2px; }
 calendar > header { border: none; }
 calendar > header > button:not(.flat):not(.suggested-action):not(.destructive-action):not(.opaque):not(.raised) {
   min-width: 28px;

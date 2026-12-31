@@ -183,7 +183,10 @@ class UpdatesDialog(Adw.Dialog):
                 _("If there’s a new version, Din tells you what’s new. Nothing downloads by itself."),
             ),
         )
-        always = Gtk.CheckButton(label=_("Check _automatically once a day"), use_underline=True)
+        always = Gtk.CheckButton()
+        words = Gtk.Label(label=_("Check _automatically once a day"), use_underline=True, wrap=True, xalign=0)
+        always.set_child(words)
+        always.update_relation([Gtk.AccessibleRelation.LABELLED_BY], [words])
 
         def go() -> None:
             if always.get_active():

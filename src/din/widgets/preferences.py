@@ -11,6 +11,7 @@ from collections.abc import Iterator
 from gi.repository import Adw, GLib, Gtk, Pango
 
 from ..i18n import _
+from .dialogs import values_first
 from .ink import Ink
 from .letgo import let_go
 
@@ -133,6 +134,7 @@ class PreferencesDialog(Adw.Dialog):
         self.pop_subpage()
         if row.page.get_parent() is None:
             self._stack.add_named(row.page, row.page.get_name())
+            values_first(row.page)
         self._stack.set_visible_child(row.page)
         self._title.set_label(row.page.get_title())
         self._page.set_title(row.page.get_title())

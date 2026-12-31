@@ -59,7 +59,16 @@ from .widgets.calendars import (
 )
 from .widgets.countdowns import Countdowns, CountdownsDialog, sidebar_row
 from .widgets.deleted import RecentlyDeleted
-from .widgets.dialogs import FormDialog, add_row, menu_item, menu_style, popup_at, popup_menu, rectangle
+from .widgets.dialogs import (
+    FormDialog,
+    add_row,
+    menu_item,
+    menu_style,
+    popup_at,
+    popup_menu,
+    rectangle,
+    values_first,
+)
 from .widgets.dock import Dock
 from .widgets.draw import (
     Theme,
@@ -405,6 +414,9 @@ class Window(Adw.ApplicationWindow):
         self.split_view.add_controller(shortcuts)
         self._install_actions()
         watch_dialogs(self, self.trimmer.soon)  # frees them once they're closed
+        self.connect(
+            "notify::visible-dialog", lambda w, _p: (d := w.get_visible_dialog()) and values_first(d)
+        )
         self._apply_compact()
         self._fill_view_toggles()  # now that the actions exist: Ctrl+4 only with the Year view
 
