@@ -142,6 +142,28 @@ def test_a_change_keeps_what_was_scrolled_to(agenda):
     assert titles(agenda)[0] == "5/0" and len(titles(agenda)) <= max(300, reached)
 
 
+def test_an_earlier_day_leaves_none_out(agenda):
+    """The days that were there stay below only once the ones before them are built."""
+    occs = events(30)
+    everything = [o.event.title for o in occs]
+    agenda.set_anchor(FIRST + timedelta(days=10))
+    agenda.set_occurrences(occs[300:390])
+    settle()
+    agenda.set_anchor(FIRST)
+    agenda.set_occurrences(occs)
+    settle()
+    shown = titles(agenda)
+    assert shown == everything[: len(shown)] and len(shown) < 300
+    at = agenda.get_vadjustment()
+
+    def scrolled_down():
+        at.set_value(at.get_upper())
+        return len(titles(agenda)) == len(everything)
+
+    wait(scrolled_down, 20)
+    assert titles(agenda) == everything == [r.occurrence.event.title for r in agenda._rows]
+
+
 def test_an_older_list_stops_being_built(agenda, monkeypatch):
     monkeypatch.setattr(module, "BUILD_SECONDS", 0)
     agenda.set_occurrences(events(40))

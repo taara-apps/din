@@ -183,3 +183,18 @@ def test_trying_out_looks_changes_the_icon_once(din, monkeypatch):
     config["app-icon"] = "night"
     din.wait(lambda: len(chosen) > 1)
     assert chosen == ["print", "night"]
+
+
+def test_clearing_the_search_in_preferences_shows_its_pages_again(din, dialog):
+    preferences = dialog("preferences")
+    preferences._search.set_text("time")
+    din.wait(lambda: preferences._results.get_mapped())
+    preferences._search.set_text("")
+    din.wait(lambda: preferences._list.get_mapped())
+
+
+def test_a_reminder_for_a_task_without_a_day_stays_in_its_title(din):
+    task = din.window.parse_task("Call mom remind me 10 min before")
+    assert (task.title, task.due, task.reminder) == ("Call mom remind me 10 min before", None, None)
+    task = din.window.parse_task("Call mom tomorrow 5pm remind me 10 min before")
+    assert (task.title, task.due, task.reminder) == ("Call mom", TEN.replace(hour=17), 10)

@@ -4470,6 +4470,11 @@ msgid "Din is working offline. Turn that off in Preferences to ask."
 msgstr ""
 "Din travaille hors ligne. Désactivez cela dans les préférences pour demander."
 
+#: src/din/window.py:1567
+msgid ""
+"If a guest has something else exactly when this event is now, Din can’t tell."
+msgstr "Si un invité a autre chose exactement à l’heure actuelle de cet évènement, Din ne peut pas le savoir."
+
 #: src/din/window.py:1723
 msgid "Couldn’t add the event"
 msgid_plural "Couldn’t add the events"

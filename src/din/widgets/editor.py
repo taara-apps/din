@@ -770,6 +770,7 @@ class EventEditor(Adw.Dialog):
                 self._calendar_choices[self.calendar_row.get_selected()].uid,
                 self._event.uid,
                 (self._event.start, self._event.end),
+                {a.email.casefold() for a in self._event.attendees if a.reply != Reply.NO},
                 self._others(),
                 start.date(),
                 max(end - start, timedelta(0)),

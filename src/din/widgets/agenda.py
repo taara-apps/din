@@ -256,6 +256,10 @@ class AgendaView(Gtk.ScrolledWindow):
                     previous = self._place(section, previous)
                 ready, count = [], 0
             if enough:
+                # Kept days after this wait too, or the ones between would seem to be missing.
+                for _d, later, _occs, _tasks in todo[n:]:
+                    if later is not None and later[1].get_parent() is self._box:
+                        self._box.remove(later[1])
                 yield True
 
     def _place(self, section: Gtk.Widget, previous: Gtk.Widget | None) -> Gtk.Widget:

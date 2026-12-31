@@ -49,7 +49,8 @@ class PreferencesDialog(Adw.Dialog):
         )
         self._results.connect("row-activated", lambda _l, row: self._show_setting(row.page, row.setting))
         self._lists = Gtk.Stack()
-        self._lists.add_child(Ink(self._list))
+        self._pages_list = Ink(self._list)
+        self._lists.add_child(self._pages_list)
         self._lists.add_child(self._results)
 
         self._search = Gtk.SearchEntry(
@@ -152,7 +153,7 @@ class PreferencesDialog(Adw.Dialog):
 
     def _update_search(self) -> None:
         words = self._search.get_text().casefold().split()
-        self._lists.set_visible_child(self._results if words else self._list)
+        self._lists.set_visible_child(self._results if words else self._pages_list)
         self._results.remove_all()
         if not words:
             return

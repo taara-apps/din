@@ -646,14 +646,16 @@ class Window(Adw.ApplicationWindow):
         """Ctrl+G: a date, typed the way you'd say it or picked."""
         go_to_date_dialog(self.current, self._jump).present(self)
 
-    def busy_between(self, start: datetime, end: datetime, but: str | None = None) -> list[Span]:
-        """The times that are taken; but: an event (its uid) that doesn't count."""
+    def busy_between(
+        self, start: datetime, end: datetime, but: tuple[str, datetime] | None = None
+    ) -> list[Span]:
+        """The times that are taken; but: an occurrence (its uid and start) that doesn't count."""
         # Your own calendars count even while they're hidden: that time is still taken.
         cals = [c for c in self.backend.calendars.values() if c.visible or not c.readonly]
         return [
             (o.start - timedelta(minutes=o.event.travel_minutes), o.end)
             for o in self.backend.occurrences(start, end, cals)
-            if not o.event.all_day and self.takes_time(o.event) and (but is None or o.event.uid != but)
+            if not o.event.all_day and self.takes_time(o.event) and (o.event.uid, o.start) != but
         ]
 
     def show_free_times(self) -> None:
@@ -1537,6 +1539,7 @@ class Window(Adw.ApplicationWindow):
         calendar_uid: str,
         uid: str | None,
         was: Span,
+        invited: set[str],
         guests: dict[str, str],
         first: date,
         length: timedelta,
@@ -1544,7 +1547,8 @@ class Window(Adw.ApplicationWindow):
         notes: list[str],
     ) -> FindTimePage:
         """The editor's page with times that suit the guests of an event. was: when a saved
-        one is now, which most servers count as taken: by the event itself."""
+        one is now, which most servers count as taken: by the event itself, for those invited
+        to it already (and who didn't decline)."""
         cal = self.backend.calendar(calendar_uid)
 
         def ask(start: datetime, end: datetime, done):
@@ -1557,8 +1561,16 @@ class Window(Adw.ApplicationWindow):
                     print(f"Din: couldn't ask when guests are free: {problem.detail}", file=sys.stderr)
                     done(None, explain(problem))
                     return
-                if uid:
-                    busy = {who: [span for span in spans if span != was] for who, spans in busy.items()}
+                if uid and any(was in busy.get(who, ()) for who in invited):
+                    busy = {
+                        who: [span for span in spans if who not in invited or span != was]
+                        for who, spans in busy.items()
+                    }
+                    unsure = _(
+                        "If a guest has something else exactly when this event is now, Din can’t tell."
+                    )
+                    if unsure not in notes:
+                        notes.append(unsure)
                 done(busy, "")
 
             return self.accounts.busy_times(cal, list(guests), start, end, uid, came)
@@ -1568,7 +1580,7 @@ class Window(Adw.ApplicationWindow):
             length,
             guests,
             workhours.of(self.config),
-            lambda start, end: self.busy_between(start, end, uid),
+            lambda start, end: self.busy_between(start, end, (uid, was[0]) if uid else None),
             ask,
             on_pick,
             notes,
@@ -2177,8 +2189,10 @@ class Window(Adw.ApplicationWindow):
         """The task typed in the "New task" field: "Buy milk tomorrow", "Call Sam 5pm"."""
         q = quick_parse(text, datetime.now(), month_first=month_first())
         due = q.start if q.time_given else (q.start.date() if q.date_given else None)
+        # A reminder needs a day: without one, what was typed about it stays in the title.
+        kept = due is None and q.reminder is not None
         return Task(
-            title=q.title or text.strip(),
+            title=text.strip() if kept else q.title or text.strip(),
             due=due,
             list=self.default_task_list(),
             reminder=q.reminder if due else None,

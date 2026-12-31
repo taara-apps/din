@@ -11,7 +11,7 @@ import pytest
 import din.application  # noqa: F401  (loads the UI files)
 from din.model.accounts import Problem
 from din.model.freetimes import next_days
-from din.model.models import Attendee, Event
+from din.model.models import Attendee, Event, Freq, Reply
 
 from gi.repository import Adw, Gio, Gtk  # isort: skip
 
@@ -109,6 +109,31 @@ def test_the_event_itself_doesnt_count(din, asked):
     din.reply({KIM.casefold(): [(NINE, NINE + HOUR)], SAM: []})
     shown = times(din, form(din, uid="saved").nav.get_visible_page())
     assert asked[0][3] == "saved" and shown[0] in ("09:00", "9:00", "9 AM", "9:00 AM")
+    page = din.window.get_visible_dialog().nav.get_visible_page()
+    assert din.find(page, Gtk.Label, lambda w: "Din can’t tell" in w.get_label())
+
+
+def test_the_same_time_counts_for_who_wasnt_invited(din, asked):
+    """A guest just added, or one who declined, has something else then."""
+    din.reply({KIM.casefold(): [], SAM: [(NINE, NINE + HOUR)]})
+    event = Event("Plan", NINE, NINE + HOUR, calendar=din.window.default_calendar(), uid="saved")
+    event.organizer = Attendee("ana@example.org")
+    event.attendees = [Attendee(KIM), Attendee(SAM, reply=Reply.NO)]
+    din.window._editor(event, "Event", lambda *_a: None)
+    din.wait(din.window.get_visible_dialog)
+    din.settle()
+    editor = din.window.get_visible_dialog()
+    editor._find_row.emit("activated")
+    din.pause(0.5)
+    assert times(din, editor.nav.get_visible_page())[0] in ("10:00", "10 AM", "10:00 AM")
+
+
+def test_the_rest_of_a_series_counts(din, asked):
+    din.add("Standup", NINE, freq=Freq.DAILY, count=10)
+    [first, second, *_] = din.backend.occurrences(NINE, NINE + timedelta(days=5))
+    assert din.window.busy_between(NINE, second.end) == [(first.start, first.end), (second.start, second.end)]
+    but = first.event.uid, first.start
+    assert din.window.busy_between(NINE, second.end, but) == [(second.start, second.end)]
 
 
 def test_when_nobody_is_ever_free(din, asked):

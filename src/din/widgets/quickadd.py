@@ -261,7 +261,9 @@ class QuickAdd(Gtk.Popover):
     def _show_task(self) -> None:
         text = self.entry.get_text().strip()
         q = parse(self.entry.get_text(), datetime.now(), month_first=month_first())
-        self.entry.set_parts(q.parts)
+        # Without a day there's no reminder, and its words stay in the title (Window.parse_task).
+        only_title = q.reminder is not None and not (q.date_given or q.time_given)
+        self.entry.set_parts([] if only_title else q.parts)
         self._show_weekday(q)
         self.add_button.set_sensitive(bool(text))
         self.stack.set_visible_child(self.result if text else self.hint)

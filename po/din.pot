@@ -4343,6 +4343,11 @@ msgstr ""
 msgid "Din is working offline. Turn that off in Preferences to ask."
 msgstr ""
 
+#: src/din/window.py:1567
+msgid ""
+"If a guest has something else exactly when this event is now, Din can’t tell."
+msgstr ""
+
 #: src/din/window.py:1723
 msgid "Couldn’t add the event"
 msgid_plural "Couldn’t add the events"
