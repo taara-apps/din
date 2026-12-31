@@ -25,6 +25,7 @@ import hashlib
 import json
 import os
 import re
+import time
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -39,6 +40,7 @@ from .files import atomic_write
 from .localstore import MIRROR_PROPERTY, FileClient, plain_tzids, tzids_of
 
 ROUNDS = 3  # someone else may be changing the calendar at this moment
+SAVE_S = 2  # while sending many events, how often it's written down which ones were sent
 MANY = 10  # the server took away this many events and more than half: keep a copy
 
 KINDS = {"events": I.ComponentKind.VEVENT_COMPONENT, "tasks": I.ComponentKind.VTODO_COMPONENT}
@@ -61,11 +63,14 @@ class State:
     items: dict[str, Known] = field(default_factory=dict)  # by UID
     unusable: dict[str, str] = field(default_factory=dict)  # key -> version: Din can't read it
     refused: dict[str, str] = field(default_factory=dict)  # UID -> the fingerprint not accepted
+    _written: str | None = field(default=None, repr=False)  # the file's text
+    _saved_at: float = field(default=0.0, repr=False)
 
     @classmethod
     def load(cls, path: Path) -> State:
         try:
-            data = json.loads(path.read_text("utf-8"))
+            text = path.read_text("utf-8")
+            data = json.loads(text)
             return cls(
                 path,
                 str(data["mirror"]),
@@ -73,6 +78,7 @@ class State:
                 {str(uid): Known(*map(str, known)) for uid, known in data["items"].items()},
                 {str(k): str(v) for k, v in data["unusable"].items()},
                 {str(k): str(v) for k, v in data["refused"].items()},
+                text,
             )
         except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
             return cls(path)  # both sides are compared from scratch: slower, nothing is lost
@@ -85,7 +91,18 @@ class State:
             "unusable": self.unusable,
             "refused": self.refused,
         }
-        atomic_write(self.path, json.dumps(data, ensure_ascii=False), sync=False)
+        text = json.dumps(data, ensure_ascii=False)
+        if text != self._written or not self.path.exists():  # most syncs find nothing new
+            atomic_write(self.path, text, sync=False)
+            self._written = text
+        self._saved_at = time.monotonic()
+
+    def save_soon(self) -> None:
+        """After each event that was sent: the whole state is written, so not hundreds of
+        times when hundreds are sent. run() saves at the end. What the last seconds before a
+        crash sent is found by comparing, and is the same on both sides."""
+        if time.monotonic() - self._saved_at >= SAVE_S:
+            self.save()
 
 
 @dataclass
@@ -399,7 +416,7 @@ class Sync:
             raise DavError(caldav.SERVER, f"DELETE answered {answer.status}")
         del self.state.items[uid]
         self.result.sent += 1
-        self.state.save()
+        self.state.save_soon()
         return False
 
     def _send(self, uid: str, new: bool) -> bool:
@@ -427,7 +444,7 @@ class Sync:
         etag = answer.etag if answer.etag and not answer.etag.startswith("W/") else ""
         self.state.items[uid] = Known(answer.url, etag, now)
         self.result.sent += 1
-        self.state.save()  # at once: if Din stops here, it knows this was sent
+        self.state.save_soon()
         return not etag
 
 

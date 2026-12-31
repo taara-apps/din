@@ -60,8 +60,15 @@ MOD_TYPES = {
 }
 FLAGS = ECal.OperationFlags.NONE
 NOT_FOUND = ("e-cal-client-error-quark", int(ECal.ClientError.OBJECT_NOT_FOUND))
+TIMES = (
+    I.PropertyKind.DTSTART_PROPERTY,
+    I.PropertyKind.DTEND_PROPERTY,
+    I.PropertyKind.DUE_PROPERTY,
+    I.PropertyKind.RECURRENCEID_PROPERTY,
+)
 CONNECT_TRIES = 4  # more tries for a calendar that was only just added
 CONNECT_AGAIN_MS = 250  # before the first of them; twice as long before each next one
+CONNECT_WAIT_S = 3  # for an online calendar's server; then the copy on this computer is shown
 GATHER_MS = 50  # changes reported this close together are shown at once
 SOURCE_CHECK_MS = 100  # how often a changed Evolution calendar is looked at, to see if it stays so
 SOURCE_CHECKS = 20  # so many times
@@ -101,6 +108,9 @@ class Calendar:
     titles: dict[str, tuple[str, Event]] | None = None  # by_title()'s: the same
     texts: list[tuple[str, str]] | None = None  # searchable()'s: the same
     zones: dict = field(default_factory=dict)
+    # Events in a time zone of their own that Evolution was asked about: (UID, recurrence id) -> it
+    held: dict[tuple[str, str | None], I.Component] = field(default_factory=dict)
+    asked: set[str] = field(default_factory=set)  # these time zones
     email: str = ""  # your address in this calendar's account (for invitations), if it has one
     # The Year view's busy days, by year: (the calendar's color, {date: [colors]}). Kept until
     # the calendar changes, or its color (another program can change that).
@@ -259,6 +269,21 @@ class Calendar:
                 zone = None
         self.zones[tzid] = zone
         return zone
+
+
+def _read_tzids(comp: I.Component) -> set[str]:
+    """The time zones needed to show an event. Quick, as every event is asked at startup."""
+    if comp.get_first_property(I.PropertyKind.RRULE_PROPERTY) or comp.get_first_property(
+        I.PropertyKind.RDATE_PROPERTY
+    ):
+        return tzids_of(comp)  # its skipped and extra dates have some too
+    out = set()
+    for kind in TIMES:
+        if (prop := comp.get_first_property(kind)) is not None:
+            param = prop.get_first_parameter(I.ParameterKind.TZID_PARAMETER)
+            if param is not None and (tzid := param.get_tzid()):
+                out.add(tzid)
+    return out
 
 
 @dataclass
@@ -1094,7 +1119,7 @@ class Backend(GObject.Object):
         ECal.Client.connect(
             cal.source,
             SOURCE_TYPES[cal.kind],
-            30,
+            CONNECT_WAIT_S,
             None,
             lambda _source, result: self._on_connected(result, cal, tries),
         )
@@ -1114,7 +1139,21 @@ class Backend(GObject.Object):
             self.notify("busy")
             self.emit("calendars-changed")
             return
+        # Its own connect() is another one.
+        GObject.Object.connect(cal.client, "notify::readonly", lambda *_args: self._on_server_known(cal))
         cal.client.get_view("#t", None, self._on_view, cal)
+        self._ask_email(cal)
+
+    def _on_server_known(self, cal: Calendar) -> None:
+        """Its server answered only now, for the first time: whether the calendar can be
+        changed, which its events say too, and your address in it."""
+        comps = cal.components()
+        cal.clear()
+        self._store(cal, comps, clone=False)
+        self._ask_email(cal)
+        self.emit("calendars-changed")
+
+    def _ask_email(self, cal: Calendar) -> None:
         if cal.kind == "events":
             cal.client.get_backend_property(
                 ECal.BACKEND_PROPERTY_CAL_EMAIL_ADDRESS, None, self._on_email, cal
@@ -1136,8 +1175,8 @@ class Backend(GObject.Object):
             self.emit("calendars-changed")
             return
         cal.view = view
-        view.connect("objects-added", lambda _v, comps: self._store(cal, comps))
-        view.connect("objects-modified", lambda _v, comps: self._store(cal, comps))
+        view.connect("objects-added", lambda _v, comps: self._came(cal, comps))
+        view.connect("objects-modified", lambda _v, comps: self._came(cal, comps))
         view.connect("objects-removed", lambda _v, ids: self._forget(cal, ids))
         view.connect("complete", lambda *_args: self._on_complete(cal))
         view.start()
@@ -1147,6 +1186,39 @@ class Backend(GObject.Object):
         self.notify("busy")
         self.emit("calendars-changed")
         self._queue_changed()
+
+    def _came(self, cal: Calendar, comps) -> None:
+        """Events of an Evolution calendar. The ones in a time zone only that calendar knows
+        are held until it's known: Evolution may not answer before it gave up on a server
+        that doesn't, and Din would stand still for so long."""
+        ready = []
+        for comp in comps:
+            key = comp.get_uid(), ical.rid_string(comp.get_recurrenceid())
+            cal.held.pop(key, None)
+            unknown = {
+                tzid for tzid in _read_tzids(comp) - cal.zones.keys() if ical.builtin_zone(tzid) is None
+            }
+            if not unknown:
+                ready.append(comp)
+                continue
+            cal.held[key] = comp.clone()
+            for tzid in unknown - cal.asked:
+                cal.asked.add(tzid)
+                cal.client.get_timezone(tzid, None, self._on_zone, cal, tzid)
+        if ready:
+            self._store(cal, ready)
+
+    def _on_zone(self, client, result, cal: Calendar, tzid: str) -> None:
+        try:
+            cal.zones[tzid] = client.get_timezone_finish(result)[1]
+        except GLib.Error:
+            cal.zones[tzid] = None
+        cal.asked.discard(tzid)
+        ready = {key: comp for key, comp in cal.held.items() if not _read_tzids(comp) & cal.asked}
+        for key in ready:
+            del cal.held[key]
+        if ready:
+            self._store(cal, list(ready.values()), clone=False)
 
     def _store(self, cal: Calendar, comps, clone: bool = True) -> None:
         self._merge(cal, self._parse(cal, [c.clone() for c in comps] if clone else comps))
@@ -1184,6 +1256,8 @@ class Backend(GObject.Object):
     def _forget(self, cal: Calendar, ids) -> None:
         for cid in ids:
             uid, rid = cid.get_uid(), cid.get_rid()
+            for key in [k for k in cal.held if k[0] == uid and (not rid or k[1] == rid)]:
+                del cal.held[key]
             for key in [k for k in cal.unread if k[0] == uid and (not rid or k[1] == rid)]:
                 del cal.unread[key]
             with cal.changing({uid}):
@@ -1601,10 +1675,10 @@ class Backend(GObject.Object):
             repeating events one by one, then (for the Year view) its busy days."""
             for year in years:
                 for cal in list(self.calendars.values()):
-                    for uid, group in list(cal.items.items()):
+                    for group in list(cal.time_index().groups):  # not the thousands of one-off ones
                         master = group.get(None)
                         if master and master[1].repeats:
-                            yield cal, uid, master[0], year
+                            yield cal, master[1].uid, master[0], year
                 if busy_days:
                     yield None, None, None, year
 

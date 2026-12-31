@@ -79,12 +79,25 @@ class World:
         self.after = None  # (method, status, body) -> body
         self.httpd = make_server("127.0.0.1", 0, self.answer, Threaded, Quiet)
         self.address = f"http://127.0.0.1:{self.httpd.server_port}/"
-        threading.Thread(target=self.httpd.serve_forever, args=(0.02,), daemon=True).start()
+        self.serve()
         self.other = Server(self.address, USER, PASSWORD, "Other")  # another device
         for name, comps in (("work", ["VEVENT"]), ("todo", ["VTODO"])):
             body = MKCOL.format(name=name.title(), comps="".join(f'<C:comp name="{c}"/>' for c in comps))
             assert self.other._write("MKCOL", self.url(name), body, {}).status == 201
         self.log.clear()
+
+    def serve(self):
+        threading.Thread(target=self.httpd.serve_forever, args=(0.02,), daemon=True).start()
+
+    def unplug(self):
+        """No internet: nothing answers at this address."""
+        self.httpd.shutdown()
+        self.httpd.server_close()
+
+    def plug_in(self):
+        port = int(self.address.rstrip("/").rpartition(":")[2])
+        self.httpd = make_server("127.0.0.1", port, self.answer, Threaded, Quiet)
+        self.serve()
 
     def url(self, name="work"):
         return f"{self.address}{USER}/{name}/"
@@ -867,3 +880,36 @@ def test_what_isnt_one_event_is_refused(text):
     """A server's answer can be anything: it's a ValueError, that sync knows how to handle."""
     with pytest.raises(ValueError):
         sync.parse_object(text, "events")
+
+
+def test_sending_many_writes_the_state_only_now_and_then(world, din, monkeypatch):
+    written = []
+    write = sync.atomic_write
+    monkeypatch.setattr(sync, "atomic_write", lambda *args, **more: written.append(1) or write(*args, **more))
+    monkeypatch.setattr(sync, "SAVE_S", 1000)
+    mine = {din.add(f"Event {n}") for n in range(12)}
+    assert din.sync().sent == 12
+    assert mine <= din.titles().keys() and len(written) <= 5
+    din.sync()
+    written.clear()
+    din.sync()  # nothing new
+    assert not written
+
+
+def test_killed_before_the_state_was_written(world, din, monkeypatch):
+    """What was sent just before is found by comparing: nothing twice, nothing lost."""
+    for n in range(3):
+        world.put(f"e{n}", ics(f"e{n}", f"Event {n}"))
+    din.sync()
+    a, b = din.add("A"), din.add("B", freq=Freq.WEEKLY)
+    din.rename("e0", "Changed")
+    din.remove("e1")
+    with monkeypatch.context() as killed:
+        killed.setattr(sync.State, "save", lambda _self: None)
+        assert din.sync().sent == 4
+    din.start()
+    world.log.clear()
+    result = din.sync()
+    want = {"e0": ["Changed"], "e2": ["Event 2"], a: ["A"], b: ["B"]}
+    assert din.titles() == titles(world.stored()) == want
+    assert result.conflicts == 0 and din.trash == [] and world.writes() == []

@@ -12,6 +12,7 @@ from dataclasses import replace
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from time import sleep
+from types import SimpleNamespace
 
 import pytest
 
@@ -750,6 +751,73 @@ def test_subscribe_keeps_encoded_link(backend):
     source = backend.registry.ref_source(uid)
     webdav = source.get_extension(E.SOURCE_EXTENSION_WEBDAV_BACKEND)
     assert webdav.dup_uri().to_string() == url  # no "#", no ":80"
+
+
+@pytest.mark.parametrize("kind", ["eds"], indirect=True)
+def test_no_long_wait_for_a_server(backend, cal, monkeypatch):
+    """Without internet, a subscription's stored events are shown soon, not after half a minute."""
+    waits = []
+    monkeypatch.setattr(ECal.Client, "connect", lambda _source, _type, seconds, *_more: waits.append(seconds))
+    backend._connect(cal)
+    assert len(waits) == 1 and 0 < waits[0] <= 5
+
+
+@pytest.mark.parametrize("kind", ["eds"], indirect=True)
+def test_events_can_be_changed_once_the_server_said_so(backend, cal, monkeypatch):
+    with monkeypatch.context() as before:
+        before.setattr(type(cal.client), "is_readonly", lambda _client: True)
+        backend.create(cal.uid, Event("Lunch", datetime(2026, 9, 24, 12), datetime(2026, 9, 24, 13)))
+        pump(backend, lambda: occs(backend, cal))
+        assert occs(backend, cal)[0].event.readonly
+    cal.client.notify("readonly")
+    settle(backend, lambda: not occs(backend, cal)[0].event.readonly)
+    [lunch] = occs(backend, cal)
+    assert lunch.event.title == "Lunch" and not lunch.event.readonly
+
+
+OFFICE = """BEGIN:VTIMEZONE
+TZID:Office Time
+BEGIN:STANDARD
+DTSTART:19701101T020000
+TZOFFSETFROM:+0300
+TZOFFSETTO:+0300
+END:STANDARD
+END:VTIMEZONE"""
+
+
+@pytest.mark.parametrize("kind", ["eds"], indirect=True)
+def test_events_wait_for_their_own_time_zone_and_din_doesnt(backend, cal, monkeypatch):
+    """Evolution can take half a minute to tell it, while it waits for a server."""
+    zone, asked = I.Timezone.new(), []
+    assert zone.set_component(I.Component.new_from_string(OFFICE))
+    client = SimpleNamespace(
+        is_readonly=lambda: False,
+        get_timezone=lambda tzid, _stop, then, *data: asked.append((tzid, then, data)),
+        get_timezone_finish=lambda _result: (True, zone),
+    )
+    monkeypatch.setattr(cal, "client", client)
+
+    def comp(uid, tzid, title):
+        return I.Component.new_from_string(
+            f"BEGIN:VEVENT\nUID:{uid}\nSUMMARY:{title}\nDTSTART;TZID={tzid}:20260924T120000\n"
+            f"DTEND;TZID={tzid}:20260924T130000\nEND:VEVENT"
+        )
+
+    known, theirs, gone = comp("a", "Europe/Berlin", "Known"), comp("b", "Office Time", "Old"), "c"
+    backend._came(cal, [known, theirs, comp(gone, "Office Time", "Gone")])
+    assert [o.event.title for o in occs(backend, cal)] == ["Known"] and [a[0] for a in asked] == [
+        "Office Time"
+    ]
+    backend._came(cal, [comp("b", "Office Time", "New")])  # changed, and another deleted, meanwhile
+    backend._forget(cal, [SimpleNamespace(get_uid=lambda: gone, get_rid=lambda: None)])
+    assert len(asked) == 1
+    [(_tzid, then, data)] = asked
+    then(client, None, *data)
+    assert sorted(o.event.title for o in occs(backend, cal)) == ["Known", "New"] and not cal.held
+    [new] = occs(backend, cal, "New")
+    assert new.start == ical.from_zone(datetime(2026, 9, 24, 9), "UTC")  # three hours ahead of it
+    backend._came(cal, [comp("d", "Office Time", "Later")])
+    assert occs(backend, cal, "Later") and len(asked) == 1  # it's known now
 
 
 def test_tasks(backend):

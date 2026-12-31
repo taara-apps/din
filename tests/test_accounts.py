@@ -26,7 +26,7 @@ from test_eds import pump
 from test_findtime import ANSWER, ONE, freebusy
 from test_oauth import Service as SignInService
 from test_oauth import identity
-from test_sync import MKCOL, PASSWORD, USER, World, ics, titles
+from test_sync import MKCOL, PASSWORD, RICH, USER, World, ics, titles
 
 from din.model import accounts, oauth
 from din.model.accounts import Accounts, links_of
@@ -645,3 +645,65 @@ def test_a_new_name_on_the_server_is_shown(world, make):
     link.name = f"{old} and home"
     din.backend.update_account(account)
     pump(din.backend, lambda: cal.name == f"{old} and home")
+
+
+DECEMBER = datetime(2026, 12, 1), datetime(2027, 1, 1)
+
+
+def month(din):
+    """What a month shows, and everything in its events."""
+    occs = din.backend.occurrences(*DECEMBER)
+    return sorted((o.start, o.end, o.event.title, o.event.location, o.event.notes, o.color) for o in occs)
+
+
+@pytest.mark.parametrize("service", ["caldav", "google"])
+def test_connected_once_then_never_online_again(world, make, google, service):
+    """Synced once, then no internet: Din is started, used and closed as ever. Weeks later
+    it all goes out."""
+    world.put("rich", RICH)
+    world.put("e", ics("e", "Theirs"))
+    world.put("f", ics("f", "Not for long"))
+    world.put("t", ics("t", "Water the plants", kind="VTODO"), "todo")
+    din = make()
+    add_google(din, google) if service == "google" else din.add(world)
+    online = month(din)
+    assert len(online) > 15 and din.titles("todo") == ["Water the plants"]
+    world.unplug()
+    google.httpd.shutdown()  # a new pass can't be had either, and Din keeps none
+    google.httpd.server_close()
+
+    for _day in range(2):
+        din = make()  # started again
+        pump(din.backend, lambda din=din: din.accounts.problems)
+        din.settled()
+        [problem] = din.accounts.problems.values()
+        assert problem.kind == "offline"  # not a wrong password: nobody has to sign in again
+        assert month(din) == online and din.titles("todo") == ["Water the plants"]
+        copy = din.backend.calendar("copy-of-work")
+        assert not copy.error and not copy.readonly
+
+    work = din.backend.calendar("copy-of-work")
+    din.backend.create(work.uid, Event("Mine", NINE, TEN))
+    occ = lambda title: next(o for o in din.backend.occurrences(*DECEMBER) if o.event.title == title)  # noqa: E731
+    pump(din.backend, lambda: "Mine" in din.titles())
+    din.edit(occ("Theirs"), title="Changed", location="Café")
+    pump(din.backend, lambda: "Changed" in din.titles())
+    din.backend.on_worker(din.backend.plan_remove(occ("Not for long"), Scope.ALL))
+    pump(din.backend, lambda: "Not for long" not in din.titles())
+    din.settled()
+    changed, names = month(din), din.titles()
+    assert {"Mine", "Changed"} <= set(names)
+    din = make()
+    pump(din.backend, lambda: din.accounts.problems)
+    din.settled()
+    assert month(din) == changed and din.titles() == names  # kept, though nobody else has it
+
+    world.plug_in()
+    if service == "google":
+        google.httpd = type(google.httpd)(google.httpd.server_address, google.httpd.RequestHandlerClass)
+        threading.Thread(target=google.httpd.serve_forever, args=(0.02,), daemon=True).start()
+    din.sync()
+    assert not din.accounts.problems and month(din) == changed
+    there = titles(world.stored())
+    assert there["e"] == ["Changed"] and "f" not in there and ["Mine"] in there.values()
+    assert not any(report.conflicts for report in din.reports)
