@@ -85,6 +85,9 @@ class QuickAddWindow(Adw.ApplicationWindow):
 
     def give_back(self) -> Gtk.Widget:
         """The form, for the popover to have again."""
+        # GTK asks the desktop about typing when the first text field shows. If that field is
+        # gone before the answer comes, GTK 4.20 and 4.22 crash on it (gtkimcontextwayland.c).
+        self.get_display().sync()
         form = self._place.get_child()
         self._place.set_child(None)
         self.set_default_widget(None)
