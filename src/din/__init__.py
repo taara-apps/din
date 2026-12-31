@@ -3,7 +3,7 @@
 
 """Din: plan your days. A Taara app for GNOME."""
 
-VERSION = "2.2.0"
+VERSION = "2.2.1"
 # Set by the installed launcher (src/bin/din.in); these are the values when run from source.
 APP_ID = "io.github.taara_apps.Din"
 PROFILE = "default"  # or "development"

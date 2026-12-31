@@ -117,7 +117,7 @@
   <main id="main">
     <header class="page-head">
       <div class="wrap narrow">
-        <span class="eyebrow">Version 2.2.0</span>
+        <span class="eyebrow">Version 2.2.1</span>
         <h1>Download Din</h1>
         <p>For Fedora, Ubuntu, Debian and any other Linux. Din is free, and always will be.</p>
         <div class="actions left" hidden data-repo-only>
@@ -140,34 +140,34 @@
           <li>
             <div>
               <h3>Fedora 43 or later</h3>
-              <p>Get <a href="https://github.com/taara-apps/din/releases/download/v2.2.0/taara-din-2.2.0-x86_64.rpm"><code>taara-din-2.2.0-x86_64.rpm</code></a>, then run this in your Downloads folder:</p>
-              <pre><code>sudo dnf install ./taara-din-2.2.0-x86_64.rpm</code></pre>
+              <p>Get <a href="https://github.com/taara-apps/din/releases/download/v2.2.1/taara-din-2.2.1-x86_64.rpm"><code>taara-din-2.2.1-x86_64.rpm</code></a>, then run this in your Downloads folder:</p>
+              <pre><code>sudo dnf install ./taara-din-2.2.1-x86_64.rpm</code></pre>
             </div>
           </li>
           <li>
             <div>
               <h3>Ubuntu 26.04, Debian 13, or later</h3>
-              <p>Get <a href="https://github.com/taara-apps/din/releases/download/v2.2.0/taara-din-2.2.0-x86_64.deb"><code>taara-din-2.2.0-x86_64.deb</code></a>, then run this in your Downloads folder:</p>
-              <pre><code>sudo apt install ./taara-din-2.2.0-x86_64.deb</code></pre>
+              <p>Get <a href="https://github.com/taara-apps/din/releases/download/v2.2.1/taara-din-2.2.1-x86_64.deb"><code>taara-din-2.2.1-x86_64.deb</code></a>, then run this in your Downloads folder:</p>
+              <pre><code>sudo apt install ./taara-din-2.2.1-x86_64.deb</code></pre>
             </div>
           </li>
           <li>
             <div>
               <h3>Any other Linux, or an older one</h3>
-              <p>Get <a href="https://github.com/taara-apps/din/releases/download/v2.2.0/din-2.2.0.flatpak"><code>din-2.2.0.flatpak</code></a>, then run this in your Downloads folder:</p>
-              <pre><code>flatpak install --user ./din-2.2.0.flatpak</code></pre>
+              <p>Get <a href="https://github.com/taara-apps/din/releases/download/v2.2.1/din-2.2.1.flatpak"><code>din-2.2.1.flatpak</code></a>, then run this in your Downloads folder:</p>
+              <pre><code>flatpak install --user ./din-2.2.1.flatpak</code></pre>
               <p>Ubuntu and Debian don’t come with Flatpak. Run <code>sudo apt install flatpak</code> first (on Arch, <code>sudo pacman -S flatpak</code>), and restart the computer once Din is installed, so it shows among your apps.</p>
             </div>
           </li>
           <li>
             <div>
               <h3>Nothing to install: the AppImage</h3>
-              <p>Get <a href="https://github.com/taara-apps/din/releases/download/v2.2.0/din-2.2.0-x86_64.AppImage"><code>din-2.2.0-x86_64.AppImage</code></a>. In Files, right-click it, choose <b>Properties</b>, and turn on <b>Executable as Program</b>. Then double-click it. Keep the file where it is: it is Din.</p>
+              <p>Get <a href="https://github.com/taara-apps/din/releases/download/v2.2.1/din-2.2.1-x86_64.AppImage"><code>din-2.2.1-x86_64.AppImage</code></a>. In Files, right-click it, choose <b>Properties</b>, and turn on <b>Executable as Program</b>. Then double-click it. Keep the file where it is: it is Din.</p>
               <p>Nothing opens? Then your system lacks FUSE, which most have. Install it with <code>sudo apt install fuse3</code>, <code>sudo dnf install fuse3</code> or <code>sudo pacman -S fuse3</code>.</p>
             </div>
           </li>
         </ul>
-        <p>Then find Din among your apps. New here? The <a href="guide.html#getting-started">User Guide</a> shows you around. The <a href="https://github.com/taara-apps/din/releases/tag/v2.2.0">release page</a> has the checksums.</p>
+        <p>Then find Din among your apps. New here? The <a href="guide.html#getting-started">User Guide</a> shows you around. The <a href="https://github.com/taara-apps/din/releases/tag/v2.2.1">release page</a> has the checksums.</p>
         <p>The first time, Flatpak also downloads GNOME’s runtime, which other GNOME apps share. If it asks to add Flathub for that, say yes.</p>
         <div class="callout">
           <svg class="icon" aria-hidden="true"><use href="#info"/></svg>
@@ -254,6 +254,24 @@ meson install -C build</code></pre>
 
       <section class="dl-section" id="release-notes" aria-labelledby="notes-title">
         <h2 id="notes-title">What’s New</h2>
+        <article class="release">
+          <header>
+            <h3>Din 2.2.1</h3>
+            <time datetime="2026-12-31">December 31, 2026</time>
+          </header>
+          <p>Din works better without internet, asks less of your computer, and no longer crashes after closing an event.</p>
+          <ul>
+            <li>Closing an event could make Din crash later. It can’t anymore.</li>
+            <li><b>Without internet,</b> calendars from a link show soon after Din opens, not after half a minute, and Din no longer freezes on Wi‑Fi that has no working internet.</li>
+            <li><b>Quick add</b> puts “december 25th at 5pm” in December, and understands years, names and “every morning 7am” better.</li>
+            <li>Once the Year view was turned on, Din could keep drawing while nothing happened. Dragging events takes less work too.</li>
+            <li>Memory is given back after you close a window, and Din takes less space on your disk.</li>
+            <li>Clearing the search in Preferences brings the pages back, and the agenda leaves out no days when you go to an earlier one.</li>
+            <li>Find a Time sees the other times of a repeating event, and guests who are always free.</li>
+            <li>A calendar from Evolution or GNOME keeps the name and color you chose last.</li>
+            <li>A Din that’s still starting or closing gets more time before you’re asked to close it.</li>
+          </ul>
+        </article>
         <article class="release">
           <header>
             <h3>Din 2.2</h3>

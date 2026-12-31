@@ -115,6 +115,23 @@
   </supports>
   <translation type="gettext">din</translation>
   <releases>
+    <release version="2.2.1" date="2026-12-31">
+      <url type="details">https://github.com/taara-apps/din/releases/tag/v2.2.1</url>
+      <description>
+        <p>Din works better without internet, asks less of your computer, and no longer crashes after closing an event.</p>
+        <ul>
+          <li>Closing an event could make Din crash later. It can’t anymore.</li>
+          <li>Without internet, calendars from a link show soon after Din opens, not after half a minute, and Din no longer freezes on Wi‑Fi that has no working internet.</li>
+          <li>Quick add puts “december 25th at 5pm” in December, and understands years, names and “every morning 7am” better.</li>
+          <li>Once the Year view was turned on, Din could keep drawing while nothing happened. Dragging events takes less work too.</li>
+          <li>Memory is given back after you close a window, and Din takes less space on your disk.</li>
+          <li>Clearing the search in Preferences brings the pages back, and the agenda leaves out no days when you go to an earlier one.</li>
+          <li>Find a Time sees the other times of a repeating event, and guests who are always free.</li>
+          <li>A calendar from Evolution or GNOME keeps the name and color you chose last.</li>
+          <li>A Din that’s still starting or closing gets more time before you’re asked to close it.</li>
+        </ul>
+      </description>
+    </release>
     <release version="2.2.0" date="2026-12-31">
       <url type="details">https://github.com/taara-apps/din/releases/tag/v2.2.0</url>
       <description>
