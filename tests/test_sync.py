@@ -833,6 +833,7 @@ def test_a_false_certificate_gets_no_password(tmp_path):
     httpd = make_server("127.0.0.1", 0, answer, Threaded, Quiet)
     httpd.handle_error = lambda *_args: None
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
     context.load_cert_chain(cert, key)
     httpd.socket = context.wrap_socket(httpd.socket, server_side=True)
     threading.Thread(target=httpd.serve_forever, args=(0.02,), daemon=True).start()

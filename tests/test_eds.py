@@ -699,8 +699,10 @@ def test_hidden_calendar_is_skipped(backend, cal):
         o for o in backend.occurrences(*RANGE) if o.event.title == "Secret" and o.event.calendar == cal.uid
     ]
     backend.set_visible(cal, True)
-    # Evolution's word that it was hidden can come after it's shown again, for a moment.
-    pump(backend, lambda: [o for o in backend.occurrences(*RANGE) if o.event.calendar == cal.uid])
+    # Evolution's word that it was hidden can come after it's shown again, for a moment:
+    # what counts is how it is once Din has stopped looking after it.
+    pump(backend, lambda: cal.uid not in backend._source_changes)
+    assert [o for o in backend.occurrences(*RANGE) if o.event.calendar == cal.uid]
 
 
 class FakeApp:
