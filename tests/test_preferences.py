@@ -6,6 +6,7 @@
 import gc
 import re
 from importlib.resources import files
+from time import monotonic
 from unittest.mock import MagicMock
 from weakref import ref
 
@@ -154,7 +155,14 @@ def test_looking_at_the_time_zones_changes_nothing(monkeypatch, zones):
     dialog, app = opened(monkeypatch)
     rows = {row.get_buildable_id(): row for row in _rows_in(page_of(dialog, "views"))}
     dialog._select("views")
-    page_of(dialog, "views").emit("map")
+    page = page_of(dialog, "views")
+    window = Adw.Window(default_width=1200, default_height=900)
+    window.present()
+    Adw.Dialog.present(dialog, window)  # the zones are filled in once the page really shows
+    end = monotonic() + 5
+    while not page.get_mapped():
+        assert monotonic() < end
+        GLib.MainContext.default().iteration(False)
     zones = [rows[name].get_selected_item().get_string() for name in ("time_zone", "second_timezone")]
     assert zones == ["Europe/Paris", "Asia/Tokyo"]
     assert (app.config["time-zone"], app.config["second-timezone"]) == ("Europe/Paris", "Asia/Tokyo")
@@ -162,6 +170,7 @@ def test_looking_at_the_time_zones_changes_nothing(monkeypatch, zones):
     rows["second_timezone"].set_selected(0)  # and choosing one still does
     assert app.config["second-timezone"] == ""
     app.window.apply_settings.assert_called_once()
+    window.destroy()
 
 
 @pytest.mark.parametrize("gnome", [True, False])
