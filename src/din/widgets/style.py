@@ -10,10 +10,9 @@ colors have no style class, so each one gets a generated class here.
 
 from __future__ import annotations
 
-from importlib.resources import files
-
 from gi.repository import Adw, Gdk, Gtk
 
+from ..i18n import FOLDER
 from ..model.models import DEFAULT_COLOR, EVENT_COLORS
 
 _provider = Gtk.CssProvider()
@@ -90,7 +89,7 @@ def set_style(choice: str) -> None:
 def _use_taara_icons() -> None:
     """The Taara icons, with Adwaita for the rest, whatever the desktop's icon theme is:
     those often miss some, or draw them so differently that a button isn't recognised."""
-    folder = files("din").joinpath("data/icons")
+    folder = FOLDER.joinpath("data/icons")
     settings = Gtk.Settings.get_default()
     if settings is None or not folder.joinpath(ICON_THEME, "index.theme").is_file():
         return

@@ -56,7 +56,7 @@ def test_nothing_is_worked_out_while_drawing(canvas):
     ]
 
 
-def test_only_a_change_makes_new_lists(canvas):
+def test_only_what_changed_is_set_again(canvas):
     canvas.set_accessible_items(lambda: [day("Monday", "Gym")])
     settle()
     [before] = lists(canvas)
@@ -65,7 +65,13 @@ def test_only_a_change_makes_new_lists(canvas):
     assert lists(canvas) == [before]  # a screen reader may be reading it
     canvas.set_accessible_items(lambda: [day("Monday", "Gym. Closed at 9:00")])  # in the same place
     settle()
-    assert lists(canvas) != [before] and canvas._a11y_items[0][2] == ("Gym. Closed at 9:00",)
+    assert lists(canvas) == [before] and canvas._a11y_items[0][2] == ("Gym. Closed at 9:00",)
+    canvas.set_accessible_items(lambda: [day("Tuesday", "Lunch", "Gym"), day("Friday")])
+    settle()
+    assert [len(list(each.observe_children())) for each in lists(canvas)] == [2, 0]
+    canvas.set_accessible_items(lambda: [day("Tuesday", "Gym")])
+    settle()
+    assert [len(list(each.observe_children())) for each in lists(canvas)] == [1]
 
 
 def test_what_was_drawn_before_a_change_leaves_nothing_old_behind():

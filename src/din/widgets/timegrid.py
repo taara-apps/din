@@ -123,8 +123,9 @@ class TimeGridView(Gtk.Box):
         self._restoring = True
         adj = self.scroller.get_vadjustment()
         adj.connect("value-changed", self._remember_scroll)
-        self.scroller.connect("unmap", lambda *_args: setattr(self, "_restoring", True))
-        self.scroller.connect("map", lambda *_args: self.scroller.add_tick_callback(self._restore_scroll))
+        self._restore_tick = 0  # runs in each frame until the position is back
+        self.scroller.connect("map", lambda *_args: self._begin_restoring())
+        self.scroller.connect("unmap", lambda *_args: self._stop_restoring())
 
     # -- interface shared with MonthView ------------------------------------
 
@@ -371,6 +372,18 @@ class TimeGridView(Gtk.Box):
         if not self._restoring:
             self._scroll_hours = adj.get_value() / self.metrics().hour_h
 
+    def _begin_restoring(self) -> None:
+        self._stop_restoring()
+        self._restore_tick = self.scroller.add_tick_callback(self._restore_scroll)
+
+    def _stop_restoring(self) -> None:
+        """Hidden, maybe before it was laid out: that wouldn't come, and the callback
+        would go on in every frame for as long as the view stays hidden."""
+        self._restoring, self._settled = True, 0
+        if self._restore_tick:
+            self.scroller.remove_tick_callback(self._restore_tick)
+            self._restore_tick = 0
+
     def _restore_scroll(self, _widget, _clock) -> bool:
         """Runs each frame after the view is shown, until the layout has settled.
 
@@ -382,10 +395,10 @@ class TimeGridView(Gtk.Box):
         if adj.get_upper() < 24 * hour_h:
             return GLib.SOURCE_CONTINUE  # not laid out yet
         adj.set_value(self._scroll_hours * hour_h)
-        self._settled = getattr(self, "_settled", 0) + 1
+        self._settled += 1
         if self._settled < 3:
             return GLib.SOURCE_CONTINUE
-        self._settled = 0
+        self._settled = self._restore_tick = 0
         self._restoring = False
         return GLib.SOURCE_REMOVE
 
@@ -768,7 +781,7 @@ class _Header(Canvas):
                     duration = min(m.occ.end - m.occ.start, timedelta(hours=23))
                 m.crossed = (slot, slot + duration)
             self.set_cursor_from_name(self.drag_cursor())
-        self.show_drag()
+        self.drag_moved()
 
     def on_drag_end(self, x, y):
         self.drop()
@@ -1256,7 +1269,7 @@ class _Grid(Canvas):
     def on_drag_update(self, x, y, dx, dy):
         if self._create:
             self._create[1] = self._slot_at(x, y, self._create[0].date())
-            self.queue_draw()
+            self.drag_moved(self._create[1], self.view.scroller.get_vadjustment().get_value())
             return
         m = self._move
         if not m:
@@ -1283,7 +1296,7 @@ class _Grid(Canvas):
                     day = datetime.combine(slot, time())
                     m.crossed = (day, day + timedelta(days=1))
             self.set_cursor_from_name(self.drag_cursor())
-        self.show_drag()
+        self.drag_moved(self.view.scroller.get_vadjustment().get_value())  # its times stay in sight
 
     def on_drag_end(self, x, y):
         create, self._create = self._create, None

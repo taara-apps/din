@@ -17,13 +17,13 @@ import shlex
 import sys
 from collections.abc import Callable
 from contextlib import suppress
-from importlib.resources import files
 from pathlib import Path
 from shutil import which
 
 from gi.repository import Gio, GLib
 
 from . import APP_ID, APPIMAGE, COMMAND, PROFILE, VERSION, waiting
+from .i18n import FOLDER
 
 DEVEL = PROFILE == "development"
 IN_FLATPAK = os.path.exists("/.flatpak-info")
@@ -198,7 +198,7 @@ def _from_before(path: Path) -> bool:
 
 def _icon(look: str) -> str:
     """Din's icon in one of its looks (the app-icon setting)."""
-    return files("din").joinpath("data/icon.svg" if look == "night" else f"data/looks/{look}.svg").read_text()
+    return FOLDER.joinpath("data/icon.svg" if look == "night" else f"data/looks/{look}.svg").read_text()
 
 
 def icon_name(look: str) -> str:
@@ -313,7 +313,7 @@ def install(look: str = "night") -> None:
             pass  # not installed: GNOME catches up on its own later
     if not _is_theirs():
         _write_if_changed(ICON_PATH, _sealed(look))
-    _write_if_changed(SYMBOLIC_ICON_PATH, files("din").joinpath("data/icon-symbolic.svg").read_text())
+    _write_if_changed(SYMBOLIC_ICON_PATH, FOLDER.joinpath("data/icon-symbolic.svg").read_text())
     _write_if_changed(
         DBUS_SERVICE_PATH,
         f"[D-BUS Service]\n{f'{FROM_APPIMAGE}\n' if APPIMAGE else ''}Name={APP_ID}\n"

@@ -5,11 +5,11 @@
 
 from __future__ import annotations
 
+import gc
 import sys
 import time
 from collections.abc import Callable
 from datetime import date
-from importlib.resources import files
 
 import gi
 
@@ -19,7 +19,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk
 
 from . import DONATE_URL, HELP_URL, VERSION, desktop, places, stuck, updating, waiting
 from .config import Config
-from .i18n import _, ngettext
+from .i18n import FOLDER, _, ngettext
 from .model import ical, otherdates
 from .model.eds import Backend
 from .model.models import Task
@@ -80,6 +80,7 @@ def _add_donate_row(about: Adw.AboutDialog, parent: Gtk.Window) -> bool:
     return False
 
 
+GC_AFTER_S = 5  # once the window is there and the calendars are read
 SEND_S = 4  # how long quitting waits for the calendar servers
 ICON_WAIT_MS = 700  # for another look to be chosen
 
@@ -438,7 +439,7 @@ class Application(Adw.Application):
         about.set_developers(["Nave Kuhar"])
         about.set_copyright("© 2026 Nave Kuhar")
         about.set_translator_credits(_("translator-credits"))
-        icons = files("din").joinpath("data/icons", style.ICON_THEME, "LICENSE-lucide.txt")
+        icons = FOLDER.joinpath("data/icons", style.ICON_THEME, "LICENSE-lucide.txt")
         if icons.is_file():
             text = GLib.markup_escape_text(icons.read_text("utf-8"))
             about.add_legal_section(_("Icons"), "© Lucide Icons and Contributors", Gtk.License.CUSTOM, text)
@@ -703,7 +704,13 @@ def _started(shown: list) -> bool:
     return GLib.SOURCE_CONTINUE
 
 
+def _collect_again() -> bool:
+    gc.enable()
+    return GLib.SOURCE_REMOVE
+
+
 def main() -> int:
+    GLib.timeout_add_seconds(GC_AFTER_S, _collect_again)  # turned off while Din loads (__init__.py)
     app = Application()
     Gio.Application.set_default(app)  # frozen.py's question may have been it before
     stuck.watch()

@@ -149,3 +149,19 @@ def test_a_click_shows_the_event(din, week):
     din.wait(lambda: din.window._event_popover is None)
     week.canvas.on_double(x + w / 2, y + h / 2)
     assert din.window.get_visible_dialog().title_row.get_text() == "Lunch"
+
+
+def test_a_drag_is_drawn_only_where_it_would_land_somewhere_new(din, week, monkeypatch):
+    drawn = []
+    monkeypatch.setattr(week.canvas, "show_drag", lambda: drawn.append(1))
+    x, y, w, h = box_of(week.canvas, "Lunch")
+    _day, hour = sizes(din)
+    week.canvas._on_drag_begin(None, x + w / 2, y + h / 2)
+    week.canvas._drag_to(0, hour)
+    before = len(drawn)
+    for more in range(1, 4):
+        week.canvas._drag_to(0, hour + more / 10)
+    assert before and len(drawn) == before
+    week.canvas._drag_to(0, 2 * hour)
+    assert len(drawn) == before + 1
+    week.canvas.cancel_drag()

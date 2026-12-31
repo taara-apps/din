@@ -16,6 +16,7 @@ from .. import printing
 from ..i18n import N_, _
 from ..printing import PrintOptions, Printout
 from ..resources import RESOURCE_BASE
+from .letgo import weakly
 
 SHOW = [("both", N_("Both")), ("calendar", N_("Calendar")), ("agenda", N_("Agenda"))]
 POSITIONS = [
@@ -76,7 +77,7 @@ class PrintDialog(Adw.Dialog):
         for row in (self.checkboxes_row, self.colors_row):
             row.connect("notify::active", lambda *_args: self._update())
 
-        self.preview.set_draw_func(self._draw_preview)
+        self.preview.set_draw_func(weakly(self._draw_preview))
         self.previous_page.connect("clicked", lambda _b: self._turn(-1))
         self.next_page.connect("clicked", lambda _b: self._turn(1))
         self.cancel_button.connect("clicked", lambda _b: self.close())

@@ -14,11 +14,12 @@ from __future__ import annotations
 import gettext
 import locale
 import os
-from importlib.resources import files
+from pathlib import Path
 
 DOMAIN = "din"
+FOLDER = Path(__file__).parent  # importlib.resources takes long to load, and Din is never in a zip
 # Installed builds set this (the launcher does); from the source folder, the package's own.
-LOCALE_DIR = os.environ.get("DIN_LOCALEDIR") or str(files("din").joinpath("locale"))
+LOCALE_DIR = os.environ.get("DIN_LOCALEDIR") or str(FOLDER / "locale")
 
 try:
     locale.setlocale(locale.LC_ALL, "")

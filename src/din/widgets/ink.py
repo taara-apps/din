@@ -157,7 +157,8 @@ class Ink(Gtk.Overlay):
         now = clock.get_frame_time() / 1e6
         self.queue_draw()
         there = self._from is None and all(step.is_over(now) for step in self._steps)
-        if there or not self._flowing:
+        # Hidden meanwhile: it isn't drawn any more, so it would never get there.
+        if there or not self._flowing or not self.get_mapped():
             self._rest()
             return GLib.SOURCE_REMOVE
         return GLib.SOURCE_CONTINUE

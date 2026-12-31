@@ -404,7 +404,7 @@ class Window(Adw.ApplicationWindow):
             )
         self.split_view.add_controller(shortcuts)
         self._install_actions()
-        watch_dialogs(self)  # frees them once they're closed
+        watch_dialogs(self, self.trimmer.soon)  # frees them once they're closed
         self._apply_compact()
         self._fill_view_toggles()  # now that the actions exist: Ctrl+4 only with the Year view
 
@@ -422,6 +422,7 @@ class Window(Adw.ApplicationWindow):
         self.stack.connect("notify::visible-child-name", self._on_view_changed)
         self._show_bottom_bar()
         self._calendar_list_state: list[tuple] = []  # what the sidebar's calendars show
+        self._clock_rows: list[tuple] | None = None  # the sidebar's world clocks
         self._lists_until = datetime.max  # when the sidebar lists go out of date
         self.dock = Dock(self, self.dock_box)
         self.refresh()
@@ -1319,14 +1320,29 @@ class Window(Adw.ApplicationWindow):
     # -- world clocks -----------------------------------------------------------
 
     def _refresh_clocks(self) -> None:
-        self.clocks_list.remove_all()
-        for tzid in self.config["world-clocks"]:
+        """Every minute: the same rows, unless there are other clocks now."""
+        zones = self.config["world-clocks"]
+        if self._clock_rows is None or [zone for zone, *_rest in self._clock_rows] != zones:
+            self._make_clock_rows(zones)
+        for tzid, row, time_label, ahead_label in self._clock_rows:
             time_text, detail = worldclock.describe(tzid)
+            time_label.set_label(time_text)
+            ahead_label.set_label(worldclock.ahead(tzid))
+            row.set_tooltip_text(detail)
+            name = f"{worldclock.city_name(tzid)}, {time_text}, {detail}"
+            row.update_property([Gtk.AccessibleProperty.LABEL], [name])
+
+    def _make_clock_rows(self, zones: list[str]) -> None:
+        self._clock_rows = []
+        self.clocks_list.remove_all()
+        for tzid in zones:
             city = worldclock.city_name(tzid)
             line = Gtk.Box(spacing=12)
             line.append(Gtk.Label(label=city, xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END))
-            line.append(Gtk.Label(label=time_text, css_classes=["numeric"]))
-            line.append(Gtk.Label(label=worldclock.ahead(tzid), css_classes=["caption", "dimmed"]))
+            time_label = Gtk.Label(css_classes=["numeric"])
+            ahead_label = Gtk.Label(css_classes=["caption", "dimmed"])
+            line.append(time_label)
+            line.append(ahead_label)
             remove = Gtk.Button(
                 icon_name="list-remove-symbolic",
                 halign=Gtk.Align.END,
@@ -1339,9 +1355,8 @@ class Window(Adw.ApplicationWindow):
             overlay = Gtk.Overlay(child=line)
             overlay.add_overlay(remove)
             row = Gtk.ListBoxRow(child=overlay, activatable=False, css_classes=["clock-row"])
-            row.set_tooltip_text(detail)
-            row.update_property([Gtk.AccessibleProperty.LABEL], [f"{city}, {time_text}, {detail}"])
             self.clocks_list.append(row)
+            self._clock_rows.append((tzid, row, time_label, ahead_label))
         self.clocks_list.append(add_row(_("_Add World Clock…"), "list-add-symbolic", self._ask_clock))
 
     def _remove_clock(self, tzid: str) -> None:

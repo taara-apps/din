@@ -84,6 +84,7 @@ class Canvas(Gtk.Overlay):
         self.add_overlay(self._a11y_layer)
         self.set_measure_overlay(self._a11y_layer, False)
         self._a11y_items = None
+        self._a11y_lists: list[Gtk.Box] = []  # the widgets for them
         self._a11y_describe: Callable[[], Groups] | None = None
         self._a11y_waiting = 0  # the idle callback that will ask it
         self.set_focusable(True)
@@ -98,6 +99,7 @@ class Canvas(Gtk.Overlay):
         self._move: DragState | None = None  # events being moved, copied or resized
         self._drag_offset: tuple[float, float] | None = None  # while dragging
         self._held = Gdk.ModifierType(0)  # the modifier keys held while dragging
+        self._drag_shown: tuple | None = None  # what drag_moved() drew last
         self._stopped = False  # this drag was stopped with Escape
         self._box: tuple[float, float, float, float] | None = None  # selecting in a box
         self._box_from: list[Occurrence] | None = None  # and what was selected before it
@@ -172,23 +174,41 @@ class Canvas(Gtk.Overlay):
         groups = [(label, tuple(int(v) for v in box), tuple(items)) for label, box, items in describe()]
         if groups == self._a11y_items:
             return GLib.SOURCE_REMOVE
-        self._a11y_items = groups
+        known, self._a11y_items = self._a11y_items or [], groups
         layer = self._a11y_layer
-        while child := layer.get_first_child():
-            layer.remove(child)
-        for label, (x, y, w, h), items in groups:
-            group = Gtk.Box(
-                orientation=Gtk.Orientation.VERTICAL,
-                can_target=False,
-                accessible_role=Gtk.AccessibleRole.LIST,
-            )
-            group.update_property([Gtk.AccessibleProperty.LABEL], [label])
-            group.set_size_request(max(w, 1), max(h, 1))
-            for text in items:
-                item = Gtk.Box(can_target=False, accessible_role=Gtk.AccessibleRole.LIST_ITEM)
-                item.update_property([Gtk.AccessibleProperty.LABEL], [text])
-                group.append(item)
-            layer.put(group, x, y)
+        # Making widgets is slow: the ones there are say something else now, where it changed.
+        for n, (label, (x, y, w, h), items) in enumerate(groups):
+            was_label, was_box, was_items = known[n] if n < len(known) else (None, None, ())
+            if n < len(self._a11y_lists):
+                group = self._a11y_lists[n]
+            else:
+                group = Gtk.Box(
+                    orientation=Gtk.Orientation.VERTICAL,
+                    can_target=False,
+                    accessible_role=Gtk.AccessibleRole.LIST,
+                )
+                layer.put(group, x, y)
+                self._a11y_lists.append(group)
+            if label != was_label:
+                group.update_property([Gtk.AccessibleProperty.LABEL], [label])
+            if (x, y, w, h) != was_box:
+                group.set_size_request(max(w, 1), max(h, 1))
+                layer.move(group, x, y)
+            if items == was_items:
+                continue
+            item = group.get_first_child()
+            for i, text in enumerate(items):
+                if item is None:
+                    item = Gtk.Box(can_target=False, accessible_role=Gtk.AccessibleRole.LIST_ITEM)
+                    group.append(item)
+                if i >= len(was_items) or text != was_items[i]:
+                    item.update_property([Gtk.AccessibleProperty.LABEL], [text])
+                item = item.get_next_sibling()
+            while item is not None:
+                item, extra = item.get_next_sibling(), item
+                group.remove(extra)
+        while len(self._a11y_lists) > len(groups):
+            layer.remove(self._a11y_lists.pop())
         return GLib.SOURCE_REMOVE
 
     @property
@@ -298,6 +318,7 @@ class Canvas(Gtk.Overlay):
     def _on_drag_begin(self, gesture, x, y):
         self._origin = (x, y)
         self._stopped = False
+        self._drag_shown = None
         self._read_modifiers(gesture)
         self._touch = gesture is not None and gesture.get_current_sequence() is not None
         if self._touch:
@@ -350,6 +371,7 @@ class Canvas(Gtk.Overlay):
 
     def _pick_up(self, m: DragState) -> None:
         """The whole selection comes along, if what was grabbed is part of it."""
+        self._drag_shown = None
         if not any(o.key == m.occ.key for o in self.host.selection):
             self.host.select(m.occ, None)
         m.group = list(self.host.selection)
@@ -397,6 +419,7 @@ class Canvas(Gtk.Overlay):
             self.host.select_many(self._box_from)
         self._stopped = self._drag_offset is not None
         self._drag_offset = self._move = self._box = self._box_from = None
+        self._drag_shown = None
         self.set_cursor_from_name(None)
         self.on_drag_stopped()
         self.show_drag()
@@ -460,6 +483,7 @@ class Canvas(Gtk.Overlay):
         return Gdk.DragAction.COPY
 
     def _end_task_drag(self, drop) -> DragState | None:
+        self._drag_shown = None
         m, self._move = self._move, None
         self._drag_offset, self._dragged, self._held = None, False, Gdk.ModifierType(0)
         self.set_cursor_from_name(None)
@@ -611,6 +635,15 @@ class Canvas(Gtk.Overlay):
     def show_drag(self) -> None:
         """What's being dragged changed: draw it."""
         self.queue_draw()
+
+    def drag_moved(self, *where) -> None:
+        """The pointer moved. Draw only if that changed where the events would land: the
+        pointer moves many times within the same quarter of an hour, or the same day."""
+        m = self._move
+        now = (m.days, m.shift, m.crossed, m.copy, m.both, *where) if m else where
+        if now != self._drag_shown:
+            self._drag_shown = now
+            self.show_drag()
 
     def nudge_step(self, direction: str, resize: bool, more: bool) -> tuple[int, timedelta] | None:
         """The days and time an arrow key moves the selected events by. resize: moves

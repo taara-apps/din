@@ -436,7 +436,7 @@ class MonthView(Canvas):
             m.days = (day - m.anchor).days
             self._drop_day = day
         self.set_cursor_from_name(self.drag_cursor())
-        self.queue_draw()
+        self.drag_moved(self._drop_day)
 
     def on_drag_end(self, x, y):
         self._drop_day = None

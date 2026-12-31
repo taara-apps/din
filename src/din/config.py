@@ -12,19 +12,17 @@ tools/build-resources.sh compiles into din/data/.
 from __future__ import annotations
 
 import copy
-from importlib.resources import files
-from pathlib import Path
 
 from gi.repository import Gio, GLib
 
-from .i18n import _
+from .i18n import FOLDER, _
 
 SCHEMA_ID = "io.github.taara_apps.Din"
 
 
 def _schema() -> Gio.SettingsSchema:
     default = Gio.SettingsSchemaSource.get_default()
-    local = Path(str(files("din").joinpath("data")))
+    local = FOLDER / "data"
     if (local / "gschemas.compiled").exists():  # run from the source folder
         source = Gio.SettingsSchemaSource.new_from_directory(str(local), default, False)
     else:

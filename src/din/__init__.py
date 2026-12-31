@@ -45,6 +45,9 @@ def main() -> int:
 
             if make_way() == "cancelled":
                 return 1
+    import gc
+
+    gc.disable()  # loading makes hardly any garbage, but looking for it takes time (application.py)
     from .application import main as run
 
     return run()

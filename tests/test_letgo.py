@@ -14,6 +14,7 @@ import pytest
 import din.application  # noqa: F401  (loads the UI files)
 from din import places
 from din.model.models import Event, Occurrence, Task
+from din.printing import PrintOptions
 
 from gi.repository import Adw, GLib, GObject, Gtk  # isort: skip
 
@@ -28,6 +29,7 @@ from din.widgets.editor import CalendarChoice, EventEditor
 from din.widgets.letgo import let_go, watch_dialogs, weakly
 from din.widgets.pickers import DateButton, TimeButton
 from din.widgets.place_search import PlaceSearch
+from din.widgets.print_dialog import PrintDialog
 from din.widgets.shortcuts import ShortcutsDialog
 from din.widgets.tasks import TaskDialog
 from din.widgets.templates import TemplatesDialog
@@ -47,6 +49,11 @@ def task_dialog() -> TaskDialog:
 def templates() -> TemplatesDialog:
     none = SimpleNamespace(all=[])
     return TemplatesDialog(none, CALENDARS, on_change=lambda: None, on_use=lambda _t: None)
+
+
+def print_dialog() -> PrintDialog:
+    nothing = lambda *_args: []  # noqa: E731
+    return PrintDialog(date(2026, 5, 4), PrintOptions(), nothing, on_change=nothing, toast=nothing)
 
 
 def in_a_dialog(make) -> Adw.Dialog:
@@ -108,7 +115,18 @@ def kept(them: list[ref], wait_s: float = 2) -> list[str]:
 
 
 @pytest.mark.parametrize(
-    "make", [editor, task_dialog, ShortcutsDialog, templates, date_picker, time_picker, color_row, bar_items]
+    "make",
+    [
+        editor,
+        task_dialog,
+        print_dialog,
+        ShortcutsDialog,
+        templates,
+        date_picker,
+        time_picker,
+        color_row,
+        bar_items,
+    ],
 )
 def test_a_dialog_that_was_let_go_is_freed(make):
     dialog = make()

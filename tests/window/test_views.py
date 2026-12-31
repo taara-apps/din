@@ -253,3 +253,40 @@ def test_the_smallest_window_shows_it_whole(din, view, request):
     din.pause(0.5)
     assert din.window.get_height() == 294
     assert din.window.get_content().measure(Gtk.Orientation.VERTICAL, -1).minimum <= 294
+
+
+def test_nothing_is_drawn_when_nothing_happens(din, request):
+    """The Year view turned on shows the Day view for a moment, before it's laid out."""
+    request.addfinalizer(lambda: turn("show-year-view", False))
+
+    def turn(setting: str, on: bool) -> None:
+        din.window.config[setting] = on
+        din.window.apply_settings()
+
+    din.window.stack.set_visible_child_name("month")
+    din.pause(1)
+    turn("show-year-view", True)
+    din.pause(1)
+    frames = []
+    clock = din.window.get_frame_clock()
+    handler = clock.connect("after-paint", lambda _c: frames.append(1))
+    din.pause(1)
+    clock.disconnect(handler)
+    assert len(frames) < 20  # not one after the other
+
+
+def test_world_clocks_keep_their_rows(din, request):
+    request.addfinalizer(lambda: show([]))
+    rows = lambda: list(din.window.clocks_list.observe_children())  # noqa: E731
+
+    def show(zones: list[str]) -> None:
+        din.window.config["world-clocks"] = zones
+        din.window._refresh_clocks()
+
+    show(["Asia/Tokyo", "America/Toronto"])
+    before = rows()
+    assert len(before) == 3 and "Tokyo" in din.find(before[0], Gtk.Label).get_label()
+    din.window._refresh_clocks()  # a minute later
+    assert rows() == before
+    show(["America/Toronto"])
+    assert len(rows()) == 2 and din.find(rows()[0], Gtk.Label).get_label() == "Toronto"

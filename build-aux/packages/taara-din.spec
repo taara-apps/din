@@ -50,7 +50,8 @@ online calendars.
 cp -a %{din_tree}/. %{buildroot}/
 
 # Python starts faster from compiled files; made here, for the Python that is installed.
-%global compile find /usr/share/taara-din /usr/lib/taara-din -name __pycache__ -type d -prune -exec rm -rf {} + ; python3 -m compileall -q /usr/share/taara-din /usr/lib/taara-din >/dev/null 2>&1 || :
+# Not the holidays of 250 countries: they'd take 4 MB, and Din opens one or two, in 5 ms more.
+%global compile find /usr/share/taara-din /usr/lib/taara-din -name __pycache__ -type d -prune -exec rm -rf {} + ; python3 -m compileall -q -x 'holidays/(countries|calendars)/' /usr/share/taara-din /usr/lib/taara-din >/dev/null 2>&1 || :
 
 # After the older version's files are gone, so nothing of them stays compiled.
 %posttrans

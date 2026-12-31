@@ -38,8 +38,8 @@ def let_go(widget: Gtk.Widget) -> None:
             _disconnect(part.get_buffer())
 
 
-def watch_dialogs(window: Adw.ApplicationWindow) -> None:
-    """Let go of every dialog shown in window, once it's closed."""
+def watch_dialogs(window: Adw.ApplicationWindow, freed: Callable[[], None] | None = None) -> None:
+    """Let go of every dialog shown in window, once it's closed. freed() is called after that."""
 
     def shown(*_args) -> None:
         dialog = window.get_visible_dialog()
@@ -55,6 +55,8 @@ def watch_dialogs(window: Adw.ApplicationWindow) -> None:
     def gone(dialog: Adw.Dialog) -> bool:
         if dialog.get_root() is None:  # not shown again meanwhile
             let_go(dialog)
+            if freed is not None:
+                freed()
         return GLib.SOURCE_REMOVE
 
     window.connect("notify::visible-dialog", shown)

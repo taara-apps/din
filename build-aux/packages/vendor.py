@@ -40,5 +40,9 @@ for module in manifest["modules"]:
             z.extractall(folder)
         wheel.unlink()
         print("  ", name)
-for unused in [*folder.glob("*/tests"), *folder.glob("*/test"), *folder.glob("*.data"), folder / "bin"]:
-    shutil.rmtree(unused, ignore_errors=True)
+# holidays/financial: when stock exchanges are closed, which Din doesn't show.
+unused = ("*/tests", "*/test", "*.data", "bin", "holidays/financial", "*.dist-info/sboms")
+for path in [path for pattern in unused for path in folder.glob(pattern)]:
+    shutil.rmtree(path, ignore_errors=True)
+for path in folder.glob("*.dist-info/RECORD"):  # only pip reads it
+    path.unlink()
