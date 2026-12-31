@@ -234,6 +234,18 @@ HURRIED = [
     ("Dentist tomorrow 330pm", "Dentist tomorrow 3:30pm"),
     ("Dentist tomorrow 3;30pm", "Dentist tomorrow 3:30pm"),
     ("Dentist tomorrow 15h30", "Dentist tomorrow 15:30"),
+    ("Dentist december 25th at 5pm", "Dentist december 25 at 5pm"),
+    ("Dentist july 4th, 9pm", "Dentist july 4 9pm"),
+    ("Dentist every 1st at 9am", "Dentist monthly on the 1st at 9am"),
+    ("Dentist mondays/wed 6pm", "Dentist every monday and wednesday 6pm"),
+    ("Dentist mondays,wed 6pm", "Dentist every monday and wednesday 6pm"),
+    ("Dentist mondays&wed 6pm", "Dentist every monday and wednesday 6pm"),
+    ("Dentist every morning 7am", "Dentist every day 7am"),
+    ("Dentist every evening at 8", "Dentist every day 8pm"),
+    ("Dentist every night 10pm", "Dentist every day 10pm"),
+    ("Dentist tomorrow 3 for 1 hour", "Dentist tomorrow 3pm for 1 hour"),
+    ("Dentist at 12h", "Dentist 12:00"),
+    ("Dentist at 9h", "Dentist 9am"),
     ("Dentist tomorrow 1530", "Dentist tomorrow 15:30"),
     ("Dentist 1530 tomorrow", "Dentist tomorrow 15:30"),
     ("Dentist tomorrow midday", "Dentist tomorrow noon"),
@@ -269,6 +281,15 @@ NOT_MISTAKES = [
     ("Tomorrow 3 apples", "3 apples"),
     ("Pay 1500 friday", "Pay 1500"),
     ("Pay £1200 friday", "Pay £1200"),
+    ("Vision 2030 monday", "Vision 2030"),
+    ("Pay invoice 1045 friday", "Pay invoice 1045"),
+    ("Kickoff monday 2027", "Kickoff 2027"),
+    ("Monday 1 on 1 with Sam", "1 on 1 with Sam"),
+    ("Tomorrow 2 for 1 tickets", "2 for 1 tickets"),
+    ("Friday 5 on 5 basketball", "5 on 5 basketball"),
+    ("Lunch with Tomo friday", "Lunch with Tomo"),
+    ("Lunch 12h", "Lunch 12h"),
+    ("Send 1 week reminder to guests friday", "Send 1 week reminder to guests"),
     ("Room 1430 friday 3pm", "Room 1430"),
     ("Review 2027 plan friday", "Review 2027 plan"),
     ("Read pages 3 to 4 friday", "Read pages 3 to 4"),
@@ -314,6 +335,11 @@ def test_a_reminder_can_be_said(text, minutes):
     ev = p(text)
     assert (ev.title, ev.reminder) == ("Dentist", minutes)
     assert ev.end - ev.start == timedelta(days=1 if ev.all_day else 0, hours=0 if ev.all_day else 1)
+
+
+def test_the_m_of_am_is_no_minute():
+    ev = p("Send 9 am reminder email friday")
+    assert (ev.title, ev.start, ev.reminder) == ("Send reminder email", datetime(2026, 9, 25, 9), None)
 
 
 def test_which_day_it_is_when_there_are_two():

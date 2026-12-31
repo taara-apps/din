@@ -39,10 +39,14 @@ const DAY_WORD = R`(?:(?!(?:sat|sun)\b)(?:${WD})\b|(?:sat|sun)\b(?=\s*(?:$|[,.\d
 const A_WEEKDAY = `(${DAY_WORD})`;
 // The day it's on, when "read fridays" is only a title. "swim tuesdays from tomorrow" says when it starts.
 const ONE_DAY = R`(?<!from )(?<!starting )(?<!until )(?<!till )(?<!through )(?<!to )(?<!and )(?<!& )(?<!, )`
-  + R`(?<!ing on )(?<!next )(?<!this )\b(?:today\b|tomorrow\b|tmrw\b|tmr\b|tonight\b|`
+  + R`(?<!&)(?<!,)(?<!/)(?<!/ )(?<!ing on )(?<!next )(?<!this )\b(?:today\b|tomorrow\b|tmrw\b|tmr\b|tonight\b|`
   + R`(?:this|next)\s+(?:${WD})\b|${DAY_WORD})`;
 const BEFORE = "(?:before(?:hand)?|early|earlier|prior|ahead|in advance)";
-const HOW_LONG = R`(\d{1,3}(?:\.\d+)?|half an|an?|one|two|three|four|five|ten|the)`
+const IN_THE_MORNING = R`\b(?:in the\s+(?:morning|afternoon|evening)|at night)\b`;
+// After "a 10 min reminder", unless that's what it's about ("buy 5 minute reminder app").
+const AFTER_REMINDER = R`(?=\s*(?:$|[,.@\d]|(?:at|on|from|for|until|every|today|tomorrow|tmrw|tmr|tonight|`
+  + R`this|next|noon|${WD}|${MO})\b))`;
+const HOW_LONG = R`(\d{1,3}(?:\.\d+)?|(?:half an|an?|one|two|three|four|five|ten|the)(?=[\s-]))`
   + R`[\s-]*(m|mins?|minutes?|h|hrs?|hours?|days?|weeks?)`;
 const MAX_REMINDER = 4 * 7 * DAY; // as in Din's event form
 // A date after a weekday: "friday 6 october".
@@ -75,7 +79,7 @@ const byTypo = meant => Object.fromEntries(
   Object.entries(meant).flatMap(([word, typos]) => typos.split(" ").map(typo => [typo, word])));
 const SHORT = byTypo({
   today: "2day 2dy tdy",
-  tomorrow: "2moro 2morrow 2mrw tmrrw tmrow tmoro tmw tomo tomoro tomorro tomoz",
+  tomorrow: "2moro 2morrow 2mrw tmrrw tmrow tmoro tmw tomoro tomorro tomoz",
   tonight: "2nite 2night tonite tnite",
   wednesday: "weds wednes",
   every: "evry evrey eveyr evrry",
@@ -93,9 +97,13 @@ const SURE_ORD = "(?:st|nd|rd|th)";
 const CLOCK = R`(\d{1,2})(?:[:.]([0-5]\d))?(?:\s*(am|pm)\b)?`;
 // Where a time may end: "tomorrow 3 with Sam", but not "tomorrow 3 apples".
 const END = R`(?=\s*(?:$|[,@]|(?:at|on|with|in|for|from|until|every|${TODAY})\b))`;
+// "monday 1 on 1", "tomorrow 2 for 1 tickets", but not "tomorrow 3 for 1 hour".
+const NOT_A_PAIR = R`(?!\s+(?:on\s+\d{1,2}|(?:for|in)\s+(?:1|\3))\b`
+  + R`(?![.:/]\d|\s*-?(?:m|mins?|minutes?|h|hrs?|hours?|days?|weeks?|months?|people|guests|${MO})\b))`;
 const NOT_BESIDE = R`(?!\s*(?:before|early|earlier|late|later|after|ahead|past)\b)`;
 const MORNING = /\b(?:morning|breakfast)\b/;
 const EVENING = /\b(?:evening|night|tonight|dinner|supper|drinks|party|movie|concert)\b/;
+const BEFORE_THE = new RegExp(R`\b(?:the|every|${MO})\b[.,]?\s*$`);
 const IN_A_LIST = new RegExp(R`\b(?:every|other|second|to|(?:${WD})s?)[\s,&/–-]*(?:and\s+)?$`);
 
 // How many letters are missing, wrong, too many or swapped with the next.
@@ -131,6 +139,8 @@ const hasOwn = (o, key) => Object.prototype.hasOwnProperty.call(o, key);
 const meantWord = m => (hasOwn(SHORT, m[2]) ? SHORT[m[2]] : nearest(m[2], LIKELY));
 const meantMonth = m => (hasOwn(SHORT_MONTHS, m[2]) ? SHORT_MONTHS[m[2]] : nearest(m[2], MONTH_NAMES));
 const in24 = (hour, half) => (half ? hour % 12 + (half === "pm" ? 12 : 0) : hour);
+// Before "5th 3pm", but not "july 5th 3pm" or "every 5th".
+const theDay = (m, text) => (BEFORE_THE.test(text.slice(0, m.index + m[1].length)) ? null : `the ${m[3]}`);
 // Before "mon/wed/fri", unless it's the rest of a list, or "every" is there.
 const everyDays = (m, text) => (IN_A_LIST.test(text.slice(0, m.index + m[1].length)) ? null : "every ");
 const dashedDate = m => `${m[3]}/${m[4]}/${m[5]}`;
@@ -171,7 +181,7 @@ const RULES = [
   [R`(^|[^\d/-])((\d{1,2})-(\d{1,2})-(\d{4}))(?![\d-])`, dashedDate],
   [R`(^|[^\d/.-])((\d{4})[/.](\d{1,2})[/.](\d{1,2}))(?![\d/-])`, "{3}-{4}-{5}"],
   [R`(\b(?:on|by)\s+)((\d{1,2}${SURE_ORD}))\b(?!\s+(?:of\s+)?(?:${MO})\b)${END}`, "the {3}"],
-  [R`(^|(?<!\bthe)\s)((\d{1,2}${SURE_ORD}))(?=,?\s+(?:at\s+)?\d{1,2}(?:[:.]\d\d)?\s*[ap]m\b)`, "the {3}"],
+  [R`(^|\s)((\d{1,2}${SURE_ORD}))(?=,?\s+(?:at\s+)?\d{1,2}(?:[:.]\d\d)?\s*[ap]m\b)`, theDay],
   [R`(\b)((?:this\s+|the\s+)?coming)(?=\s+(?:${WD})\b)`, "this"],
   [R`(\b)(after\s+(\d{1,2}|two|three|four|five|six)\s+(days|weeks|months))${END}`, "in {3} {4}"],
   [R`(\b)((\d{1,2}|two|three|four|five|six)\s+(days|weeks|months)\s+later)\b`, "in {3} {4}"],
@@ -193,7 +203,9 @@ const RULES = [
   [R`(\b)(?<!in )(?<!for )(?<!every )(?<!an )(half\s+(?:an\s+)?hour)\b${NOT_BESIDE}`, "for half an hour"],
   [R`(\b)(?<!in )(for\s+half\s+hour)\b`, "for half an hour"],
   [R`(\b)(?<!in )((?:for\s+)?([1-9])\s+and\s+a\s+half\s+hours)\b${NOT_BESIDE}`, "for {3}.5 hours"],
-  [R`(\b)(?<!in )(?<!for )(?<![.:\d])((\d(?:\.\d+)?|1[0-2])\s?h)\b(?!\s?\d)${NOT_BESIDE}`, "for {3} hours"],
+  [R`(\bat\s+)((\d|1\d|2[0-3])h)\b(?!\s?\d)`, "{3}:00"],
+  // Up to 8: "lunch 12h" is no length.
+  [R`(\b)(?<!in )(?<!for )(?<!at )(?<![.:\d])(([0-8](?:\.\d+)?)\s?h)\b(?!\s?\d)${NOT_BESIDE}`, "for {3} hours"],
   // Times.
   [R`(\b)(mid-?day)${END}`, "noon"],
   [R`(\b)((\d{1,2});([0-5]\d))(?!\d)`, "{3}:{4}"],
@@ -202,8 +214,10 @@ const RULES = [
   [R`(\b)(?<!for )(?<!in )(?<![.:\d])((1[3-9]|2[0-3])\s?h\s?([0-5]\d))\b`, "{3}:{4}"],
   [R`(\b)(?<!for )(?<!in )(?<![.:\d])((1[3-9]|2[0-3])\s?h)\b(?!\s?\d)`, "{3}:00"],
   [R`(\b)(([01]\d|2[0-3])([0-5]\d)\s?(?:hrs|hours|h))\b`, "{3}:{4}"],
-  [R`(\b${TODAY}\s+)(([01]\d|2[0-3])([0-5]\d))${END}`, "{3}:{4}"],
-  [R`(^|(?<!\broom)(?<!\bflight)(?<!\bbus)(?<!\btrain)\s)((0[6-9]|1\d|2[0-3])(15|30|45))(?=\s+${TODAY}\b)`,
+  // (2000 to 2099 are years.)
+  [R`(\b${TODAY}\s+)(([01]\d|2[1-3])([0-5]\d))${END}`, "{3}:{4}"],
+  [R`(^|(?<!\broom)(?<!\bflight)(?<!\bbus)(?<!\btrain)(?<!\binvoice)(?<!\border)(?<!\bbill)(?<!\bticket)`
+    + R`(?<!\bapartment)(?<!\brent)\s)((0[6-9]|1\d|2[1-3])(15|30|45))(?=\s+${TODAY}\b)`,
     "{3}:{4}"],
   [R`(\b${TODAY}\s+)((\d{1,2})\s?-?ish)\b`, "at {3}"],
   [R`(\b)(?<!at )((\d{1,2}(?::[0-5]\d)?\s?(?:[ap]m)?)\s?-?ish)\b${END}`, "at {3}"],
@@ -211,7 +225,7 @@ const RULES = [
   [R`(\b)((?:between|btwn|btw|b/w)\s+${CLOCK}\s*(?:and|&|to|-|–)\s*${CLOCK})${END}`, bothHours],
   [R`(\b(?:${TODAY}|from|at)\s+)(${CLOCK}\s*(?:-|–|to\b|until\b|till\b)\s*${CLOCK})${END}`, bothHours],
   [R`(\b)((\d{1,2})(?:[:.]([0-5]\d))?\s*([ap]m)\s*(?:-|–|to\b|until\b|till\b)\s*${CLOCK})${END}`, bothHours],
-  [R`(\b${TODAY},?\s+)((1[0-2]|[1-9]))${END}`, "at {3}"],
+  [R`(\b${TODAY},?\s+)((1[0-2]|[1-9]))${END}${NOT_A_PAIR}`, "at {3}"],
   [R`(^|\s)(@\s*(1[0-2]|[1-9]))${END}`, "at {3}"],
 ].map(([pattern, becomes]) => [new RegExp(pattern, "g"), becomes]);
 
@@ -456,7 +470,8 @@ function takeReminder(t) {
   const m = t.find(R`\b(?:and\s+|with\s+an?\s+)?(?:remind(?:\s+me)?|reminder|alert|alarm|notify\s+me)\s+`
       + R`(?:at\s+|for\s+)?${HOW_LONG}\s+${BEFORE}\b`)
     || t.find(R`\b(?:with\s+an?\s+)?reminder\s+${HOW_LONG}(?=\s*(?:$|,))`)
-    || t.find(R`\b(?:with\s+)?(?:an?\s+)?${HOW_LONG}\s+reminder\b`);
+    || t.find(R`\bwith\s+(?:an?\s+)?${HOW_LONG}\s+reminder\b`)
+    || t.find(R`\b(?:an?\s+)?${HOW_LONG}\s+reminder\b${AFTER_REMINDER}`);
   if (!m) return null;
   const n = m[1] === "half an" ? 0.5 : m[1] === "the" ? 1 : number(m[1]);
   const unit = {m: 1, h: 60, d: DAY, w: 7 * DAY}[m[2][0]];
@@ -675,6 +690,8 @@ function parse(text, now = new Date(), defaultMinutes = 60) {
     [startTime, endTime, said] = takeTime(t, today);
     day = day || said;
   }
+  // "every morning 7am": the time says it.
+  if (startTime && ev.freq === "daily" && (m = t.find(IN_THE_MORNING))) t.take(m);
   if (day === null || (startTime && lastDay === null)) day = takeDate(t, R`\b(?:starting\s+)?(?:on\s+|by\s+)?`, today) || day;
   if ((m = t.find(R`\bsometime\b`))) t.take(m);
   ev.location = takePlace(t);

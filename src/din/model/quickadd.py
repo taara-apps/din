@@ -120,13 +120,20 @@ A_WEEKDAY = rf"({DAY_WORD})"
 # The day it's on, when "read fridays" is only a title. "swim tuesdays from tomorrow" says when it starts.
 ONE_DAY = (
     r"(?<!from )(?<!starting )(?<!until )(?<!till )(?<!through )(?<!to )(?<!and )(?<!& )(?<!, )(?<!ing on )"
+    r"(?<!&)(?<!,)(?<!/)(?<!/ )"
     r"(?<!next )(?<!this )\b"
     rf"(?:today\b|tomorrow\b|tmrw\b|tmr\b|tonight\b|(?:this|next)\s+(?:{WD})\b|{DAY_WORD})"
 )
+IN_THE_MORNING = r"\b(?:in the\s+(?:morning|afternoon|evening)|at night)\b"
 BEFORE = r"(?:before(?:hand)?|early|earlier|prior|ahead|in advance)"
 HOW_LONG = (
-    r"(\d{1,3}(?:\.\d+)?|half an|an?|one|two|three|four|five|ten|the)"
+    r"(\d{1,3}(?:\.\d+)?|(?:half an|an?|one|two|three|four|five|ten|the)(?=[\s-]))"
     r"[\s-]*(m|mins?|minutes?|h|hrs?|hours?|days?|weeks?)"
+)
+# After "a 10 min reminder", unless that's what it's about ("buy 5 minute reminder app").
+AFTER_REMINDER = (
+    r"(?=\s*(?:$|[,.@\d]|(?:at|on|from|for|until|every|today|tomorrow|tmrw|tmr|tonight|this|next|noon|"
+    rf"{WD}|{MO})\b))"
 )
 # A date after a weekday: "friday 6 october".
 DATED = (
@@ -443,7 +450,8 @@ def _take_reminder(t: _Text) -> tuple[int, bool] | None:
             rf"{HOW_LONG}\s+{BEFORE}\b"
         )
         or t.find(rf"\b(?:with\s+an?\s+)?reminder\s+{HOW_LONG}(?=\s*(?:$|,))")
-        or t.find(rf"\b(?:with\s+)?(?:an?\s+)?{HOW_LONG}\s+reminder\b")
+        or t.find(rf"\bwith\s+(?:an?\s+)?{HOW_LONG}\s+reminder\b")
+        or t.find(rf"\b(?:an?\s+)?{HOW_LONG}\s+reminder\b{AFTER_REMINDER}")
     )
     if not m:
         return None
@@ -718,6 +726,9 @@ def parse(
     if start_time is None:
         start_time, end_time, said = _take_time(t, today)
         day = day or said
+    # "every morning 7am": the time says it.
+    if start_time and ev.freq == Freq.DAILY and (m := t.find(IN_THE_MORNING)):
+        t.take(m)
     t.kind = "date"
     if day is None or (start_time and last_day is None):
         day = _take_date(t, r"\b(?:starting\s+)?(?:on\s+|by\s+)?", today, month_first) or day

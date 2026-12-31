@@ -27,7 +27,7 @@ WORDS = {
 # Too short, or too different, to be known by their letters.
 SHORT = {
     **dict.fromkeys(("2day", "2dy", "tdy"), "today"),
-    **dict.fromkeys(("2moro", "2morrow", "2mrw", "tmrrw", "tmrow", "tmoro", "tmw", "tomo"), "tomorrow"),
+    **dict.fromkeys(("2moro", "2morrow", "2mrw", "tmrrw", "tmrow", "tmoro", "tmw"), "tomorrow"),
     **dict.fromkeys(("tomoro", "tomorro", "tomoz"), "tomorrow"),
     **dict.fromkeys(("2nite", "2night", "tonite", "tnite"), "tonight"),
     **dict.fromkeys(("weds", "wednes"), "wednesday"),
@@ -52,8 +52,14 @@ ORD = "(?:st|nd|rd|th)"
 CLOCK = r"(\d{1,2})(?:[:.]([0-5]\d))?(?:\s*(am|pm)\b)?"
 # Where a time may end: "tomorrow 3 with Sam", but not "tomorrow 3 apples".
 END = rf"(?=\s*(?:$|[,@]|(?:at|on|with|in|for|from|until|every|{TODAY})\b))"
+# "monday 1 on 1", "tomorrow 2 for 1 tickets", but not "tomorrow 3 for 1 hour".
+NOT_A_PAIR = (
+    r"(?!\s+(?:on\s+\d{1,2}|(?:for|in)\s+(?:1|\3))\b"
+    rf"(?![.:/]\d|\s*-?(?:m|mins?|minutes?|h|hrs?|hours?|days?|weeks?|months?|people|guests|{MO})\b))"
+)
 NOT_BESIDE = r"(?!\s*(?:before|early|earlier|late|later|after|ahead|past)\b)"
 MORNING = r"\b(?:morning|breakfast)\b"
+BEFORE_THE = re.compile(rf"\b(?:the|every|{MO})\b[.,]?\s*$")
 IN_A_LIST = re.compile(rf"\b(?:every|other|second|to|(?:{WD})s?)[\s,&/–-]*(?:and\s+)?$")
 EVENING = r"\b(?:evening|night|tonight|dinner|supper|drinks|party|movie|concert)\b"
 
@@ -125,6 +131,11 @@ def _hours(m, text: str) -> str | None:
     return f"{start // 60:02}:{start % 60:02}-{end // 60:02}:{end % 60:02}" if end < 1440 else None
 
 
+def _the(m, text: str) -> str | None:
+    """Before "5th 3pm", but not "july 5th 3pm" or "every 5th"."""
+    return None if BEFORE_THE.search(text[: m.start(2)]) else f"the {m.group(3)}"
+
+
 def _every(m, text: str) -> str | None:
     """Before "mon/wed/fri", unless it's the rest of a list, or "every" is there."""
     return None if IN_A_LIST.search(text[: m.start(2)]) else "every "
@@ -146,7 +157,7 @@ RULES = [
     (r"(^|[^\d/-])((\d{1,2})-(\d{1,2})-(\d{4}))(?![\d-])", _date),
     (r"(^|[^\d/.-])((\d{4})[/.](\d{1,2})[/.](\d{1,2}))(?![\d/-])", "{3}-{4}-{5}"),
     (rf"(\b(?:on|by)\s+)((\d{{1,2}}{ORD}))\b(?!\s+(?:of\s+)?(?:{MO})\b){END}", "the {3}"),
-    (rf"(^|(?<!\bthe)\s)((\d{{1,2}}{ORD}))(?=,?\s+(?:at\s+)?\d{{1,2}}(?:[:.]\d\d)?\s*[ap]m\b)", "the {3}"),
+    (rf"(^|\s)((\d{{1,2}}{ORD}))(?=,?\s+(?:at\s+)?\d{{1,2}}(?:[:.]\d\d)?\s*[ap]m\b)", _the),
     (r"(\b)((?:this\s+|the\s+)?coming)(?=\s+(?:" + WD + r")\b)", "this"),
     (rf"(\b)(after\s+(\d{{1,2}}|two|three|four|five|six)\s+(days|weeks|months)){END}", "in {3} {4}"),
     (r"(\b)((\d{1,2}|two|three|four|five|six)\s+(days|weeks|months)\s+later)\b", "in {3} {4}"),
@@ -174,7 +185,12 @@ RULES = [
     ),
     (r"(\b)(?<!in )(for\s+half\s+hour)\b", "for half an hour"),
     (r"(\b)(?<!in )((?:for\s+)?([1-9])\s+and\s+a\s+half\s+hours)\b" + NOT_BESIDE, "for {3}.5 hours"),
-    (r"(\b)(?<!in )(?<!for )(?<![.:\d])((\d(?:\.\d+)?|1[0-2])\s?h)\b(?!\s?\d)" + NOT_BESIDE, "for {3} hours"),
+    (r"(\bat\s+)((\d|1\d|2[0-3])h)\b(?!\s?\d)", "{3}:00"),
+    # Up to 8: "lunch 12h" is no length.
+    (
+        r"(\b)(?<!in )(?<!for )(?<!at )(?<![.:\d])(([0-8](?:\.\d+)?)\s?h)\b(?!\s?\d)" + NOT_BESIDE,
+        "for {3} hours",
+    ),
     # Times.
     (rf"(\b)(mid-?day){END}", "noon"),
     (r"(\b)((\d{1,2});([0-5]\d))(?!\d)", "{3}:{4}"),
@@ -183,9 +199,11 @@ RULES = [
     (r"(\b)(?<!for )(?<!in )(?<![.:\d])((1[3-9]|2[0-3])\s?h\s?([0-5]\d))\b", "{3}:{4}"),
     (r"(\b)(?<!for )(?<!in )(?<![.:\d])((1[3-9]|2[0-3])\s?h)\b(?!\s?\d)", "{3}:00"),
     (r"(\b)(([01]\d|2[0-3])([0-5]\d)\s?(?:hrs|hours|h))\b", "{3}:{4}"),
-    (rf"(\b{TODAY}\s+)(([01]\d|2[0-3])([0-5]\d)){END}", "{3}:{4}"),
+    # (2000 to 2099 are years.)
+    (rf"(\b{TODAY}\s+)(([01]\d|2[1-3])([0-5]\d)){END}", "{3}:{4}"),
     (
-        rf"(^|(?<!\broom)(?<!\bflight)(?<!\bbus)(?<!\btrain)\s)((0[6-9]|1\d|2[0-3])(15|30|45))(?=\s+{TODAY}\b)",
+        r"(^|(?<!\broom)(?<!\bflight)(?<!\bbus)(?<!\btrain)(?<!\binvoice)(?<!\border)(?<!\bbill)(?<!\bticket)"
+        rf"(?<!\bapartment)(?<!\brent)\s)((0[6-9]|1\d|2[1-3])(15|30|45))(?=\s+{TODAY}\b)",
         "{3}:{4}",
     ),
     (rf"(\b{TODAY}\s+)((\d{{1,2}})\s?-?ish)\b", "at {3}"),
@@ -194,7 +212,7 @@ RULES = [
     (rf"(\b)((?:between|btwn|btw|b/w)\s+{CLOCK}\s*(?:and|&|to|-|–)\s*{CLOCK}){END}", _hours),
     (rf"(\b(?:{TODAY}|from|at)\s+)({CLOCK}\s*(?:-|–|to\b|until\b|till\b)\s*{CLOCK}){END}", _hours),
     (rf"(\b)((\d{{1,2}})(?:[:.]([0-5]\d))?\s*([ap]m)\s*(?:-|–|to\b|until\b|till\b)\s*{CLOCK}){END}", _hours),
-    (rf"(\b{TODAY},?\s+)((1[0-2]|[1-9])){END}", "at {3}"),
+    (rf"(\b{TODAY},?\s+)((1[0-2]|[1-9])){END}{NOT_A_PAIR}", "at {3}"),
     (rf"(^|\s)(@\s*(1[0-2]|[1-9])){END}", "at {3}"),
 ]
 
