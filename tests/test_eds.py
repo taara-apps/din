@@ -11,6 +11,7 @@ import threading
 from dataclasses import replace
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from time import sleep
 
 import pytest
 
@@ -663,6 +664,18 @@ def test_import_many_and_again(backend, cal):
     assert len(titles) == 504 and titles.count("Bulk 420") == 1
 
 
+def test_calendars_shown_again_at_once_stay_shown(backend):
+    """What Evolution says of hiding them comes after they're shown again."""
+    cals = [new_calendar(backend, "eds", f"Again {n}", "#3584e4") for n in range(15)]
+    for cal in cals:
+        backend.set_visible(cal, False)
+        sleep(0.001)
+        backend.set_visible(cal, True)
+        backend.set_color(cal, "#e01b24")
+    pump(backend, lambda: not backend._source_changes)
+    assert [(cal.visible, cal.color) for cal in cals] == [(True, "#e01b24")] * 15
+
+
 def test_hidden_calendar_is_skipped(backend, cal):
     backend.create(cal.uid, Event("Secret", datetime(2026, 9, 24, 12), datetime(2026, 9, 24, 13)))
     pump(backend, lambda: occs(backend, cal))
@@ -671,9 +684,8 @@ def test_hidden_calendar_is_skipped(backend, cal):
         o for o in backend.occurrences(*RANGE) if o.event.title == "Secret" and o.event.calendar == cal.uid
     ]
     backend.set_visible(cal, True)
-    assert [
-        o for o in backend.occurrences(*RANGE) if o.event.title == "Secret" and o.event.calendar == cal.uid
-    ]
+    # Evolution's word that it was hidden can come after it's shown again, for a moment.
+    pump(backend, lambda: [o for o in backend.occurrences(*RANGE) if o.event.calendar == cal.uid])
 
 
 class FakeApp:

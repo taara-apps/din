@@ -63,6 +63,9 @@ NOT_FOUND = ("e-cal-client-error-quark", int(ECal.ClientError.OBJECT_NOT_FOUND))
 CONNECT_TRIES = 4  # more tries for a calendar that was only just added
 CONNECT_AGAIN_MS = 250  # before the first of them; twice as long before each next one
 GATHER_MS = 50  # changes reported this close together are shown at once
+SOURCE_CHECK_MS = 100  # how often a changed Evolution calendar is looked at, to see if it stays so
+SOURCE_CHECKS = 20  # so many times
+SOURCE_WRITES = 50  # and it's written no more often than this
 EXPANDED_YEARS = 6  # years of instances kept per repeating event
 PREFETCH_SLICE_US = 6000  # idle work in slices this long, so drawing never waits for it
 LONG_EVENT = timedelta(days=7)  # events at least this long are checked one by one
@@ -470,6 +473,7 @@ class Backend(GObject.Object):
         super().__init__()
         self._share = share
         self._being_shared: set[str] = set()  # being registered with Evolution right now
+        self._source_changes: dict[str, dict] = {}  # by UID: settings changed just now
         # Evolution's list of calendars, connected in the background (see _on_registry).
         self.registry: E.SourceRegistry | None = None
         self._registry_settled = False  # connected, or failed (then only Din's own calendars)
@@ -1260,18 +1264,56 @@ class Backend(GObject.Object):
             self.run(save, self._report("show or hide a calendar"))
         else:
             # The same flag GNOME Calendar and the Shell clock menu use.
-            cal._ext.set_selected(visible)
-            cal.source.write(None, None, None)
+            self._set_source(cal, selected=visible)
         self._queue_changed()
 
     def set_color(self, cal: Calendar, color: str) -> None:
         if isinstance(cal, LocalCalendar):
             self._set_details(cal, "change a calendar's color", color=color)
         else:
-            cal._ext.set_color(color)
-            cal.source.write(None, None, None)
+            self._set_source(cal, color=color)
         self.emit("calendars-changed")
         self._queue_changed()
+
+    def _set_source(self, cal: Calendar, **settings) -> None:
+        """Change an Evolution calendar's settings. A while after each write Evolution says
+        how all of them were then, which undoes what was changed since: so for a moment they're
+        looked after, and written again if they aren't as chosen here."""
+        wanted = self._source_changes.get(cal.uid)
+        if wanted is not None:
+            wanted.update(settings)
+            self._put_settings(cal, settings)
+            return
+        self._source_changes[cal.uid] = wanted = dict(settings)
+        self._put_settings(cal, wanted)
+        sent, checks, writes = dict(wanted), 0, 1
+        report = _report_source("update", "write_finish")
+
+        def check() -> bool:
+            nonlocal sent, checks, writes
+            checks += 1
+            now = {name: getattr(part, f"get_{name}")() for name, part in self._parts(cal, wanted)}
+            if not now == wanted == sent and writes < SOURCE_WRITES:
+                sent, checks, writes = dict(wanted), 0, writes + 1
+                self._put_settings(cal, wanted)
+                cal.source.write(None, report)
+                self._queue_changed()
+            if checks < SOURCE_CHECKS:
+                return GLib.SOURCE_CONTINUE
+            del self._source_changes[cal.uid]
+            return GLib.SOURCE_REMOVE
+
+        cal.source.write(None, report)
+        GLib.timeout_add(SOURCE_CHECK_MS, check)
+
+    @staticmethod
+    def _parts(cal: Calendar, settings: dict) -> list[tuple]:
+        """Which part of an Evolution calendar has each of these settings."""
+        return [(name, cal.source if name == "display_name" else cal._ext) for name in settings]
+
+    def _put_settings(self, cal: Calendar, settings: dict) -> None:
+        for name, part in self._parts(cal, settings):
+            getattr(part, f"set_{name}")(settings[name])
 
     def _set_details(self, cal: LocalCalendar, what: str, **details: str) -> None:
         """Change its name or color: at once here, then in its file."""
@@ -1294,8 +1336,7 @@ class Backend(GObject.Object):
         if isinstance(cal, LocalCalendar):
             self._set_details(cal, "rename a calendar", name=name)
         else:
-            cal.source.set_display_name(name)
-            cal.source.write(None, None, None)
+            self._set_source(cal, display_name=name)
         self.emit("calendars-changed")
 
     def add_local_calendar(self, name: str, color: str, kind: str = "events", holidays_of: str = "") -> str:
