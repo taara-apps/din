@@ -557,7 +557,7 @@ def _ask_import(
     try:
         events = ical.parse_calendar(text)[0] if count == 1 else []
         ev = ical.event_from_component(events[0], ical.builtin_zone) if len(events) == 1 else None
-    except (ValueError, OverflowError, OSError):
+    except (ValueError, OverflowError, OSError, RecursionError):
         ev = None  # said when importing it
     if ev:  # one event, like an invitation: say what it is
         when = fmt_day(ev.start)

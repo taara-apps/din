@@ -136,12 +136,7 @@ def fingerprints(comps: list[I.Component]) -> tuple[str, Callable[[], str]]:
 def parse_object(text: str, kind: str) -> tuple[str, list[I.Component], list[I.Component]]:
     """One event as the server has it: UID, the event with its changed occurrences, and
     time zones. Raises ValueError if it isn't exactly one."""
-    if max(map(len, text.split("\n"))) > ical.MAX_LINE:
-        raise ValueError("A line is too long")
-    try:
-        root = I.Component.new_from_string(text)
-    except TypeError:
-        root = None
+    root = ical.component_from(text)
     if root is None or root.isa() != I.ComponentKind.VCALENDAR_COMPONENT:
         raise ValueError("Not iCalendar")
     comps = [comp.clone() for comp in ical.children(root, KINDS[kind])]

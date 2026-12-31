@@ -178,7 +178,7 @@ EMAIL = re.compile(r"[^@\s;,:\"<>()\[\]\\]+@[^@\s;,:\"<>()\[\]\\]+\.[^@\s;,:\"<>
 # Links open in their app at once; any other kind asks first. Events can come from
 # anyone (an invitation), and an address can start an app ("ssh:", "smb:", "steam:"…) or
 # open any file on the computer ("file:").
-SAFE_SCHEMES = {"http", "https", "mailto", "tel", "ftp", "maps"}
+SAFE_SCHEMES = {"http", "https", "mailto", "tel", "maps"}
 REPLY_TEXTS = {  # an attendee's answer: what the row says, and its icon
     Reply.YES: (N_("Going"), "object-select-symbolic"),
     Reply.MAYBE: (N_("Maybe"), "dialog-question-symbolic"),

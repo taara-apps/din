@@ -196,12 +196,7 @@ def read_calendar(path: Path) -> I.Component:
         text = path.read_bytes().decode("utf-8")
     except UnicodeDecodeError as e:
         raise ValueError(f"{path.name} is not UTF-8 text") from e
-    if max(map(len, text.split("\n"))) > ical.MAX_LINE:
-        raise ValueError(f"{path.name} has a line that is too long")
-    try:
-        root = I.Component.new_from_string(text) if text.strip() else None
-    except TypeError:  # libical couldn't parse it (PyGObject: "constructor returned NULL")
-        root = None
+    root = ical.component_from(text) if text.strip() else None
     if root is None or root.isa() != I.ComponentKind.VCALENDAR_COMPONENT:
         raise ValueError(f"{path.name} is not an iCalendar file")
     ical.unique_uids(root)

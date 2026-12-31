@@ -22,11 +22,12 @@ import pytest
 gi.require_version("ECal", "2.0")
 gi.require_version("Gdk", "4.0")
 from gi.repository import ECal, GLib, Pango
+from gi.repository import ICalGLib as I
 
 from din import online, places, weather
-from din.model import ical
+from din.model import eds, ical
 from din.model.history import History
-from din.model.localstore import LocalStore, atomic_write
+from din.model.localstore import LocalStore, atomic_write, read_calendar
 from din.search_provider import SearchProvider
 from din.widgets import style
 from din.widgets.eventpopover import linkify
@@ -98,6 +99,98 @@ def test_not_a_calendar(text):
 def test_a_line_that_would_take_minutes_is_refused():
     with pytest.raises(ValueError):
         ical.parse_calendar(calendar("DTSTART:20260101", "SUMMARY:" + "x" * (ical.MAX_LINE + 1)))
+
+
+def test_many_long_lines_are_refused():
+    before = time.monotonic()
+    with pytest.raises(ValueError):
+        ical.parse_calendar(calendar("DTSTART:20260101", *["COMMENT:" + "x" * (ical.MAX_LINE // 2)] * 5))
+    assert time.monotonic() - before < 1
+
+
+def test_a_big_attachment_is_no_long_line():
+    lines = "\r\n ".join(["QUJD" * 18] * 100_000)
+    text = calendar("DTSTART:20260101", f"ATTACH;ENCODING=BASE64;VALUE=BINARY:{lines}")
+    assert len(ical.parse_calendar(text)[0]) == 1
+
+
+@pytest.mark.parametrize(
+    ("begin", "end"),
+    [
+        ("BEGIN:X-A", "END:X-A"),
+        ("begin:x-a", "end:x-a"),
+        ("BEGIN:VEVENT", "END:VEVENT"),
+        ("BE\r\n GIN:X-A", "END:X-A"),
+        ("BEGIN\r\n\t:X-A", "END:X-A"),
+        ("BEGIN;X=1:X-A", "END:X-A"),
+        ("BEGIN:X-A\r\nEND;X=1:X-A\r\nEND:\r\nEND", "END:X-A"),
+        ("BEGIN:X-A\r\nnot a line", "END:X-A"),
+    ],
+)
+def test_parts_inside_parts_dont_end_din(tmp_path, begin, end):
+    """Enough of them take more memory for calls than a program has: it would be gone, each time
+    it starts."""
+    for deep in (ical.MAX_DEPTH + 5, 200_000):
+        text = calendar("DTSTART:20260101", *[begin] * deep, *[end] * deep)
+        with pytest.raises(ValueError):
+            ical.parse_calendar(text)
+        (tmp_path / "x.ics").write_text(text)
+        with pytest.raises(ValueError):
+            read_calendar(tmp_path / "x.ics")
+        client = LocalStore(tmp_path).open(tmp_path / "x.ics")
+        assert client.is_readonly()  # shown as unreadable, and never written over
+    assert (tmp_path / "x.ics").read_text(newline="") == text
+
+
+def _depth(comp) -> int:
+    return 1 + max((_depth(child) for child in ical.children(comp)), default=0)
+
+
+def test_no_text_is_deeper_than_counted(monkeypatch):
+    """Whatever way it's written: libical never finds more parts inside each other than were counted."""
+    pick, passed = random.Random(7), 0
+    bits = ["BEGIN:X-A", "BEGIN:VEVENT", "begin;a=b:X-A", "END:X-A", "END:VEVENT", "END:", "END", "END;x:X-A"]
+    bits += ["END:X-B", "BEGIN", ":X-A", " ", "\t", " END:X-A", "\r", "X:1", "BEGIN :X-A", "END :X-A"]
+    bits += ["END: X-A", "\x0b", "\u2028END:X-A", "\xa0BEGIN:X-A", "END:VCALENDAR", "BEGIN:VCALENDAR"]
+    for _n in range(3000):
+        lines = [pick.choice(bits[:3]) if pick.random() < 0.3 else pick.choice(bits) for _m in range(60)]
+        lines += ["END:VCALENDAR"] * 60
+        text = "BEGIN:VCALENDAR" + "".join(pick.choice(["\n", "\r\n"]) + line for line in lines)
+        try:
+            comp = I.Component.new_from_string(text)
+        except TypeError:
+            continue
+        deep = _depth(comp)
+        if deep > 3:
+            passed += 1
+            monkeypatch.setattr(ical, "MAX_DEPTH", deep - 2)  # (libical puts several calendars into one part)
+            with pytest.raises(ValueError):
+                ical.check_text(text)
+    assert passed > 500
+
+
+def test_many_events_that_repeat_all_the_time_dont_freeze(tmp_path):
+    def shown(how_many: int, rule: str) -> tuple[int, float]:
+        text = calendar("DTSTART:20260101T000000", rule, uid="0")
+        event = text[text.index("BEGIN:VEVENT") : text.index("END:VCALENDAR")]
+        whole = text.replace(event, "".join(event.replace("UID:0", f"UID:{n}") for n in range(how_many)))
+        cal = eds.Calendar(SimpleNamespace())
+        cal.resolve_zone = ical.builtin_zone
+        backend = eds.Backend.__new__(eds.Backend)
+        before, there = time.monotonic(), 0
+        for comp in ical.parse_calendar(whole)[0]:
+            there += len(backend._instances(cal, comp.get_uid(), comp, *YEAR))
+        took = time.monotonic() - before
+        for uid in list(cal.expansions):
+            cal.event_changed(uid)
+        assert abs(sum(cal.work.values())) < 1  # what's forgotten counts no more
+        return there, took
+
+    assert shown(200, "RRULE:FREQ=HOURLY")[1] < 8
+    # and nobody's own calendar is like that:
+    assert shown(200, "RRULE:FREQ=DAILY")[0] == 200 * 365
+    assert shown(1000, "RRULE:FREQ=WEEKLY")[0] in range(52_000, 53_001)
+    assert shown(5, "RRULE:FREQ=HOURLY")[0] in range(5 * 8759, 5 * 8760 + 1)
 
 
 def test_events_sharing_a_uid_are_told_apart():

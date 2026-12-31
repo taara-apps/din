@@ -11,6 +11,7 @@ moves accounts to p42-caldav.icloud.com), and only over https."""
 from __future__ import annotations
 
 import re
+import time
 from collections.abc import Collection, Iterable
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
@@ -35,7 +36,11 @@ from .freetimes import Span
 TIMEOUT_S = 30
 MAX_REDIRECTS = 5
 MAX_ANSWER = 256_000_000  # bytes, unpacked; the biggest real ones are a few dozen events with files in them
+MAX_WAIT_S = 900  # for one whole answer, however slowly it comes
 AT_ONCE = 50  # events asked for in one request
+
+# How much of an answer to wait for at a time: niquests can give what's there, requests can't.
+AS_IT_COMES = -1 if requests.__name__ == "niquests" else 1024
 
 D = "{DAV:}"
 C = "{urn:ietf:params:xml:ns:caldav}"
@@ -126,10 +131,27 @@ def _site(host: str) -> str:
         return host
 
 
+def _host_and_port(parts) -> tuple[str, int]:
+    host = parts.hostname or ""
+    with suppress(UnicodeError):  # müller.example is the same as xn--mller-kva.example
+        host = host.encode("idna").decode()
+    return host, parts.port or {"https": 443, "http": 80}.get(parts.scheme, 0)
+
+
 def may_send(home: str, url: str) -> bool:
     """May the password for home be sent to url?"""
     a, b = urlsplit(home), urlsplit(url)
     if not (_safe(url) and a.hostname and b.hostname):
+        return False
+    # Programs disagree about where some addresses lead ("https://one\\@two/"), so only those
+    # that leave no doubt, and that lead to the same place for what does the sending.
+    if re.search(r"[\\\x00-\x1f\x7f]", url) or "@" in b.netloc:
+        return False
+    try:
+        sent = urlsplit(requests.Request("GET", url).prepare().url)
+        if _host_and_port(sent) != _host_and_port(b):
+            return False
+    except (requests.exceptions.RequestException, ValueError):
         return False
     if a.hostname == b.hostname:
         return a.scheme == b.scheme or b.scheme == "https"
@@ -200,10 +222,10 @@ def read_busy(body: bytes) -> dict[str, list[Span]]:
         if not (response.findtext(f"{C}request-status") or "").strip().startswith("2") or not (who and text):
             continue
         try:
-            comp = I.Component.new_from_string(text)
-        except TypeError:  # not iCalendar
+            comp = ical.component_from(text)
+        except ValueError:
             continue
-        if not comp.count_components(I.ComponentKind.VFREEBUSY_COMPONENT):
+        if comp is None or not comp.count_components(I.ComponentKind.VFREEBUSY_COMPONENT):
             continue
         with suppress(ValueError):
             out[who] = ical.busy_times(comp)[1]
@@ -255,14 +277,19 @@ class Client(dav.DAVClient):
         super().__init__(home, enable_rfc6764=False, rate_limit_handle=False, **options)
         self._whole, self.session.request = self.session.request, self._bounded
 
-    def _bounded(self, *args, **options):
-        """What the package asks with, but an answer without an end doesn't fill the memory."""
-        answer = self._whole(*args, **{**options, "stream": True})
+    def _bounded(self, method, url, **options):
+        """What the package asks with. Each address is checked here once more, as this is the last
+        stop before the password goes out: nothing below may follow a redirect by itself. And an
+        answer without an end doesn't fill the memory, or take forever."""
+        if not may_send(self._home, str(url)):
+            raise DavError(INSECURE, f"{self._home} leads to {url}")
+        until = time.monotonic() + MAX_WAIT_S
+        answer = self._whole(method, url, **{**options, "stream": True, "allow_redirects": False})
         parts, size = [], 0
-        for part in answer.iter_content(65536):
+        for part in answer.iter_content(AS_IT_COMES):
             size += len(part)
             stopped = self._stop is not None and self._stop.is_cancelled()
-            if size > MAX_ANSWER or stopped:
+            if size > MAX_ANSWER or stopped or time.monotonic() > until:
                 answer.close()
                 raise DavError(STOPPED) if stopped else DavError(SERVER, "The answer is too long")
             parts.append(part)

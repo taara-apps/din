@@ -30,7 +30,9 @@ from .models import WEEKDAY_CODES, Attendee, Event, Freq, Reply, Task
 # come from anyone. No real calendar needs more than this:
 MAX_STEPS = 600_000  # instances stepped through (hourly since 1970)
 MAX_INSTANCES = 40_000  # instances returned at once (every 15 minutes for a year)
-MAX_LINE = 4_000_000  # libical takes much longer the longer a line is
+MAX_LINE = 2_000_000  # libical takes four times as long for a line twice as long
+MAX_LINES = MAX_LINE**2  # so this is what all of them may come to, each times itself
+MAX_DEPTH = 50  # parts inside parts: a calendar has three or four, and thousands would end the program
 EMPTY_ERROR = "No value for "  # how libical's errors about an empty field begin
 PRODID = "-//Taara//Din//EN"  # says which program wrote a calendar
 
@@ -491,6 +493,39 @@ def properties(comp: I.Component, kind) -> list[I.Property]:
     return props
 
 
+_PART = re.compile(r"^[^\S\n]*(BEGIN|END)[^\S\n]*([:;])([^\n]*)", re.IGNORECASE | re.MULTILINE)
+
+
+def check_text(text: str) -> None:
+    """Raises ValueError for text that would take libical forever, or more memory for its calls
+    than a program has. (That ends the program at once: no error can be caught.)"""
+    long = [n for n in map(len, text.split("\n")) if n > 1000]
+    if long and (max(long) > MAX_LINE or sum(n * n for n in long) > MAX_LINES):
+        raise ValueError("A line is too long")
+    if "\n " in text or "\n\t" in text:  # a long line goes on in the next, even in the middle of a word
+        text = re.sub(r"\r?\n[ \t]", "", text)
+    inside: list[str] = []
+    for part in _PART.finditer(text):
+        name = part[3].strip().upper()
+        if part[1].upper() == "BEGIN":
+            inside.append(name)
+            if len(inside) > MAX_DEPTH:
+                raise ValueError("Too many parts inside each other")
+        # Only what surely ends one counts: rather one too many than one too few.
+        elif inside and part[2] == ":" and name == inside[-1]:
+            inside.pop()
+
+
+def component_from(text: str) -> I.Component | None:
+    """What's in iCalendar text, None if it isn't any. Raises ValueError as check_text does. All
+    text that isn't Din's own is read with this."""
+    check_text(text)
+    try:
+        return I.Component.new_from_string(text)
+    except TypeError:  # libical couldn't parse it (PyGObject: "constructor returned NULL")
+        return None
+
+
 def drop_empty_errors(comp: I.Component) -> None:
     """The libical of Debian and Ubuntu puts an error line in place of every empty field
     ("LOCATION:"). Nothing was in those, so nothing is lost. Its errors about a field it
@@ -773,10 +808,7 @@ def with_occurrence(series: I.Component, rid: I.Time, resolve: Resolver) -> I.Co
 def read_kept(text: str) -> tuple[list[I.Component], list[I.Timezone], Resolver]:
     """Events or tasks from text made by calendar_text(), the series first; the time zones
     that come with them; and what finds a zone by its name. Raises ValueError."""
-    try:
-        root = I.Component.new_from_string(text)
-    except TypeError:  # libical couldn't parse it
-        root = None
+    root = component_from(text)
     kinds = (I.ComponentKind.VEVENT_COMPONENT, I.ComponentKind.VTODO_COMPONENT)
     comps = [c.clone() for c in children(root) if c.isa() in kinds] if root else []
     if not comps:
@@ -941,11 +973,18 @@ SECONDS = {
 
 
 def too_many(comp: I.Component, start: datetime, end: datetime) -> bool:
-    """Would working out the instances in [start, end) take (practically) forever?
-    An estimate, from how often the rule repeats and when it ends."""
+    """Would working out the instances in [start, end) take (practically) forever?"""
+    steps, found = effort(comp, start, end)
+    return steps > MAX_STEPS or found > MAX_INSTANCES
+
+
+def effort(comp: I.Component, start: datetime, end: datetime) -> tuple[float, float]:
+    """How many instances are stepped through for those in [start, end), and how many of them
+    are in it: an estimate, from how often the rule repeats and when it ends."""
+    all_steps = all_found = 0.0
     start_prop = comp.get_first_property(I.PropertyKind.DTSTART_PROPERTY)
     if start_prop is None:
-        return False
+        return 0.0, 0.0
     first = _wall(start_prop.get_dtstart())
     for kind in (I.PropertyKind.RRULE_PROPERTY, I.PropertyKind.EXRULE_PROPERTY):
         for prop in properties(comp, kind):
@@ -985,9 +1024,8 @@ def too_many(comp: I.Component, start: datetime, end: datetime) -> bool:
             most = int(count) if counted else MAX_STEPS * 2
             steps = min((last - first).total_seconds() / step, most)
             found = min((last - max(first, start)).total_seconds() / step * kept, most)
-            if steps > MAX_STEPS or found > MAX_INSTANCES:
-                return True
-    return False
+            all_steps, all_found = max(all_steps, steps), max(all_found, found)
+    return all_steps, all_found
 
 
 def first_only(comp: I.Component) -> I.Component:
@@ -1058,10 +1096,17 @@ def expand(
 
 
 def instances(
-    comp: I.Component, start: datetime, end: datetime, resolve: Resolver
+    comp: I.Component,
+    start: datetime,
+    end: datetime,
+    resolve: Resolver,
+    allow: Callable[[float, float], bool] | None = None,
 ) -> list[tuple[datetime, datetime, I.Time, int]]:
-    """Like expand, but quick for a series that began long ago."""
+    """Like expand, but quick for a series that began long ago. allow: is asked with what
+    effort() says; if it says no, there's only the first instance."""
     series = fast_forward(comp, start, resolve)
+    if allow is not None and not allow(*effort(series, start, end)):
+        return expand(first_only(comp), start, end, resolve)
     if series is not comp and too_many(series, start, end):
         series = first_only(comp)  # comp's own first instance, not one it was moved to
     return expand(series, start, end, resolve)
@@ -1105,12 +1150,7 @@ def unique_uids(root: I.Component) -> None:
 
 def parse_calendar(text: str) -> tuple[list[I.Component], list[I.Component]]:
     """Events and VTIMEZONEs from .ics text. Raises ValueError if it isn't any."""
-    if max(map(len, text.split("\n"))) > MAX_LINE:
-        raise ValueError("A line is too long")
-    try:
-        root = I.Component.new_from_string(text)
-    except TypeError:  # libical couldn't parse it (PyGObject: "constructor returned NULL")
-        root = None
+    root = component_from(text)
     if root is None:
         raise ValueError("Not an iCalendar file")
     if root.isa() == I.ComponentKind.VEVENT_COMPONENT:

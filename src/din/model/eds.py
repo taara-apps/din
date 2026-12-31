@@ -103,6 +103,7 @@ class Calendar:
     unread: dict = field(default_factory=dict)
     # Repeating events' instances, a year at a time: uid -> {year -> Expansion}
     expansions: dict = field(default_factory=dict)
+    work: dict = field(default_factory=lambda: defaultdict(float))  # what all of those took, by year
     index: TimeIndex | None = None  # built when needed, dropped when items change
     tasks: list[Task] | None = None  # a task list's, with their steps: the same
     titles: dict[str, tuple[str, Event]] | None = None  # by_title()'s: the same
@@ -182,8 +183,14 @@ class Calendar:
 
     def event_changed(self, uid: str) -> None:
         """Forget what was worked out from one event."""
-        self.expansions.pop(uid, None)
+        years = self.expansions.pop(uid, {})
+        for year in list(years):
+            self.forget_year(years, year)
         self.event_days.pop(uid, None)
+
+    def forget_year(self, years: dict, year: int) -> None:
+        """Of one event's expansions."""
+        self.work[year] -= years.pop(year).work
 
     def items_changed(self) -> None:
         """Forget what was worked out from all the items together."""
@@ -224,7 +231,7 @@ class Calendar:
 
     def clear(self) -> None:
         """Forget everything in it, to read it again."""
-        for kept in (self.items, self.unread, self.expansions, self.event_days):
+        for kept in (self.items, self.unread, self.expansions, self.event_days, self.work):
             kept.clear()
         self.items_changed()
 
@@ -371,19 +378,34 @@ class Expansion:
     # each time a view asks (it's what edited occurrences are matched by)
     instances: list[tuple[datetime, datetime, I.Time | tuple, int]]
     longest: timedelta  # the longest instance
+    work: float = 0.0  # what it took (see MOST_WORK)
 
     @classmethod
-    def of_year(cls, comp: I.Component, year: int, resolve) -> Expansion:
+    def of_year(cls, comp: I.Component, year: int, resolve, before: float = 0.0) -> Expansion:
+        """before: what the calendar's other repeating events took for this year. One with far too
+        many of them (no real one has) would stop everything, so then only the first instance of
+        an event is shown, as with a rule that never ends."""
+        work = 0.0
+
+        def allow(steps: float, found: float) -> bool:
+            nonlocal work
+            this = steps + FOUND_WORK * found
+            most = MOST_WORK if found > OFTEN or steps > OFTEN * 50 else MOST_WORK * 3
+            if before and before + this > most:
+                return False
+            work = this
+            return True
+
         # A day more on each side, so instances right at the year's edges aren't missed.
         first, last = datetime(year, 1, 1) - timedelta(days=1), datetime(year + 1, 1, 2)
         try:
-            found = sorted(ical.instances(comp, first, last, resolve), key=lambda inst: inst[0])
+            found = sorted(ical.instances(comp, first, last, resolve, allow), key=lambda inst: inst[0])
             instances = ical.small_rids(comp, found)
         except Exception as e:  # one event Din can't work out mustn't take the others with it
             _report_bad(comp, e)
             instances = []
         longest = max((e - s for s, e, _rid, _key in instances), default=timedelta(0))
-        return cls([inst[0] for inst in instances], instances, longest)
+        return cls([inst[0] for inst in instances], instances, longest, work)
 
     def overlapping(self, start: datetime, end: datetime):
         # Only instances starting within longest before start can reach into the range.
@@ -401,6 +423,12 @@ class Parsed:
     entries: list[tuple]  # (uid, rid key or None, component, Event or Task)
     unread: list[I.Component] = field(default_factory=list)
 
+
+# How much working out one calendar's repeating events may take for a year, in steps (some 4 µs): two
+# seconds for those that are there several times a day, and three times that for all others.
+MOST_WORK = 500_000
+FOUND_WORK = 6  # an instance that's shown takes as long as this many that are passed over
+OFTEN = 400  # instances a year
 
 REPEATS = "repeats"  # or has changed occurrences: its days aren't one start and end
 
@@ -1732,13 +1760,16 @@ class Backend(GObject.Object):
         out: list = []
         for year in range(start.year, (end - timedelta(microseconds=1)).year + 1):
             # Taken out and put back, so the dict's order is least recently used first.
-            expansion = years.pop(year, None) or Expansion.of_year(comp, year, cal.resolve_zone)
+            expansion = years.pop(year, None)
+            if expansion is None:
+                expansion = Expansion.of_year(comp, year, cal.resolve_zone, cal.work[year])
+                cal.work[year] += expansion.work
             years[year] = expansion
             if found := expansion.overlapping(start, end):
                 known = {inst[0] for inst in out}  # neighboring years share their edges
                 out += [inst for inst in found if inst[0] not in known] if known else found
         while len(years) > EXPANDED_YEARS:
-            del years[next(iter(years))]
+            cal.forget_year(years, next(iter(years)))
         return out
 
     def _check_expansion_zone(self) -> None:

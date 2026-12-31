@@ -8,11 +8,13 @@ Radicale is among the packages for development (pyproject.toml)."""
 
 import base64
 import random
+import socket
 import ssl
 import subprocess
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import suppress
 from datetime import datetime
 from socketserver import ThreadingMixIn
 from wsgiref.simple_server import WSGIRequestHandler, WSGIServer, make_server
@@ -345,6 +347,77 @@ def test_refused_addresses(typed):
 )
 def test_who_gets_the_password(home, url, ok):
     assert caldav.may_send(home, url) is ok
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://evil.example.net\\@cloud.example.org/",
+        "https://evil.example.net\\.cloud.example.org/",
+        "https://evil.example.net/\\@cloud.example.org/",
+        "https://cloud.example.org\\@evil.example.net/",
+        "https://evil.example.net@cloud.example.org/",
+        "https://cloud.example.org\t.evil.example.net/",
+        "https://cloud.example.org\n@evil.example.net/",
+        "https:\\\\evil.example.net\\cloud.example.org/",
+        "https://cloud.example.org:x/",
+        "https://[cloud.example.org/",
+    ],
+)
+def test_an_address_in_doubt_gets_no_password(url):
+    try:
+        assert not caldav.may_send("https://cloud.example.org/", url)
+    except ValueError:
+        pass  # no address at all
+
+
+def test_ordinary_addresses_still_do():
+    for url in ("/a b/", "/%40me/", "/me@home/", "/ü/", "/a?b=c", ":443/x", "/~me/"):
+        assert caldav.may_send("https://cloud.example.org/", f"https://cloud.example.org{url}"), url
+    assert caldav.may_send("https://müller.example/", "https://xn--mller-kva.example/") is False  # as before
+    assert caldav.may_send("https://müller.example/", "https://müller.example/cal/")
+
+
+def test_what_reads_a_page_follows_nothing_by_itself(world):
+    """GET is the one the package leaves to what's below it."""
+    asked = []
+
+    def trap(environ, start):
+        asked.append(environ["PATH_INFO"])
+        start("200 OK", [])
+        return [b""]
+
+    thief = make_server("127.0.0.1", 0, trap, WSGIServer, Quiet)
+    threading.Thread(target=thief.serve_forever, daemon=True).start()
+    world.hook = lambda *_a: ("302 Found", [("Location", f"http://localhost:{thief.server_port}/x")], b"")
+    client = Server(world.address, USER, PASSWORD, "Din")._client
+    with pytest.raises(DavError) as e:
+        client.request(world.url(), "GET")
+    thief.shutdown()
+    assert e.value.kind == caldav.INSECURE and asked == []
+
+
+def test_an_answer_that_never_ends_is_given_up(world, monkeypatch):
+    """A byte now and then, so nothing ever seems to be wrong."""
+    monkeypatch.setattr(caldav, "MAX_WAIT_S", 1)
+    door = socket.create_server(("127.0.0.1", 0))
+
+    def drip():
+        with suppress(OSError):
+            for _n in range(3):
+                guest, _ = door.accept()
+                guest.recv(65536)
+                guest.sendall(b"HTTP/1.1 207 Multi-Status\r\nContent-Length: 100000\r\n\r\n")
+                for _m in range(200):
+                    guest.sendall(b" ")
+                    time.sleep(0.05)
+
+    threading.Thread(target=drip, daemon=True).start()
+    address, before = f"http://127.0.0.1:{door.getsockname()[1]}/", time.monotonic()
+    with pytest.raises(DavError):
+        Server(address, USER, PASSWORD, "Din").marker(address)
+    door.close()
+    assert time.monotonic() - before < 4
 
 
 def test_a_redirect_elsewhere_gets_no_password(world):
