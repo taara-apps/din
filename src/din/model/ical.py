@@ -1152,7 +1152,9 @@ def busy_times(comp: I.Component) -> tuple[str, list[tuple[datetime, datetime]]]
     whose = comp.get_first_property(I.PropertyKind.ATTENDEE_PROPERTY)
     spans = []
     for wrong in properties(comp, I.PropertyKind.XLICERROR_PROPERTY):  # libical left it out
-        if "FREEBUSY" in (wrong.get_value_as_string() or ""):
+        said = wrong.get_value_as_string() or ""
+        # "FREEBUSY:", never busy: an error only to the libical of Debian and Ubuntu.
+        if "FREEBUSY" in said and not said.startswith("No value for "):
             raise ValueError("Busy times that can't be read")
     for prop in properties(comp, I.PropertyKind.FREEBUSY_PROPERTY):
         kind = prop.get_first_parameter(I.ParameterKind.FBTYPE_PARAMETER)
