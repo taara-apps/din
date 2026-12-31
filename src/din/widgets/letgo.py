@@ -82,5 +82,24 @@ def _widgets(widget: Gtk.Widget) -> Iterator[Gtk.Widget]:
 
 
 def _disconnect(thing: GObject.Object) -> None:
-    # Python's handlers have no C data, which is how they're found.
-    GObject.signal_handlers_disconnect_matched(thing, GObject.SignalMatchType.DATA, 0, 0, None, None, None)
+    for handler in vars(thing).pop("din_handlers", ()):
+        if thing.handler_is_connected(handler):
+            thing.disconnect(handler)
+
+
+def _remember_handlers(kind: type[GObject.Object]) -> None:
+    """Have things of this kind know the handlers that Din connected to them. GTK and
+    libadwaita have handlers of their own on them, which must stay: a row that lost its
+    own doesn't notice that its list is gone, and crashes later."""
+    connect = kind.connect
+
+    def remembering(self, signal: str, *args) -> int:
+        handler = connect(self, signal, *args)
+        vars(self).setdefault("din_handlers", []).append(handler)
+        return handler
+
+    kind.connect = remembering
+
+
+for _kind in (Gtk.Widget, Gtk.EventController, Gtk.TextBuffer):  # what let_go disconnects
+    _remember_handlers(_kind)

@@ -15,7 +15,7 @@ import din.application  # noqa: F401  (loads the UI files)
 from din import places
 from din.model.models import Event, Occurrence, Task
 
-from gi.repository import Adw, GLib, Gtk  # isort: skip
+from gi.repository import Adw, GLib, GObject, Gtk  # isort: skip
 
 if not Gtk.init_check():
     pytest.skip("needs a display", allow_module_level=True)
@@ -118,6 +118,21 @@ def test_a_dialog_that_was_let_go_is_freed(make):
     let_go(dialog)
     del dialog
     assert not kept(them)
+
+
+def test_only_dins_own_handlers_are_disconnected():
+    """An Adw.ActionRow follows its list with a handler of its own. Without it, the row
+    keeps pointing to a list that's freed, and crashes."""
+    clicks = []
+    rows, row = Gtk.ListBox(), Adw.ActionRow()
+    rows.append(row)
+    row.connect("activated", lambda _r: clicks.append(1))
+    let_go(rows)
+    row.emit("activated")
+    assert not clicks
+    rows.remove(row)
+    signal = GObject.signal_lookup("row-activated", Gtk.ListBox)
+    assert not GObject.signal_has_handler_pending(rows, signal, 0, True)
 
 
 def test_a_window_lets_go_of_a_dialog_only_once_it_is_closed():
