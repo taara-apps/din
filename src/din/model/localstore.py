@@ -414,7 +414,9 @@ class FileClient:
         try:
             self.file.reload()
         except (OSError, ValueError) as e:
-            self.error = str(e)
+            self.error = str(e) or type(e).__name__
+            if self.listener:
+                self.listener([], [], False)  # nothing else changed: it's read-only now
             raise _error(Gio.IOErrorEnum.READ_ONLY, self.error) from e
         self._index_items()
         self._read_zones()

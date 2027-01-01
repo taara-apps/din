@@ -141,7 +141,7 @@ def test_searching_while_a_file_is_read_again_brings_nothing_back(home, search):
     new events are in, and an open search looks at once."""
     home.put("a", "Lunch", 12)
     assert search("lunch") == [("Lunch", 12)]
-    found = []
+    found, home.client = [], SimpleNamespace(error=None)
     backend = SimpleNamespace(
         calendar=lambda _uid: home,
         _read_details=lambda _cal: True,

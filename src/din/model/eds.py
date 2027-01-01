@@ -854,7 +854,9 @@ class Backend(GObject.Object):
             if uid in self._migrating:
                 continue  # being copied from Evolution: shown when that's done
             if isinstance(cal, LocalCalendar):
-                if cal.client is not None:
+                if cal.client is not None and cal.client.error:
+                    self.run(lambda c=cal: self._open_again(c), partial(self._on_open_again, cal))
+                elif cal.client is not None:
                     client = cal.client
                     self.run(lambda c=client: c.sync_from_disk(), self._report("read a changed calendar"))
             elif cal is None:
@@ -889,6 +891,26 @@ class Backend(GObject.Object):
             self._add_local(cal)
             self.emit("calendars-changed")
 
+    def _open_again(self, cal: LocalCalendar) -> LocalCalendar | None:
+        """On the worker: a calendar whose file couldn't be read, from the start. What it is
+        (a task list, holidays) may not have been known either."""
+        if not cal.path.exists():
+            return None
+        new = None
+        if isinstance(cal, AccountCalendar):
+            new = AccountCalendar(path=cal.path, email=cal.email, _account_name=cal._account_name)
+            new.account_id, new.server_readonly = cal.account_id, cal.server_readonly
+        return self._open_local(cal.path, new)
+
+    def _on_open_again(self, cal: LocalCalendar, new: LocalCalendar | None, error: GLib.Error | None) -> None:
+        if error is not None:
+            print(f"Din: couldn't read a repaired calendar: {error.message}", file=sys.stderr)
+        if new is None or new.error or self.calendar(cal.uid) is not cal:
+            return  # still damaged, or removed meanwhile
+        self._known(cal).pop(cal.uid)
+        self._add_local(new)
+        self.emit("calendars-changed")
+
     def _gone(self, cal: LocalCalendar) -> None:
         if self.calendar(cal.uid) is cal:
             self._known(cal).pop(cal.uid)
@@ -900,6 +922,9 @@ class Backend(GObject.Object):
         """A calendar file changed: Din wrote it, or (reset) another program did."""
         if self.calendar(cal.uid) is not cal:
             return GLib.SOURCE_REMOVE  # removed meanwhile
+        if cal.error != cal.client.error:
+            cal.error = cal.client.error
+            self.emit("calendars-changed")
         if reset:
             cal.clear()
             if self._read_details(cal):

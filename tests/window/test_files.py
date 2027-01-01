@@ -68,3 +68,35 @@ def test_a_file_without_events_says_so(din, open_file):
     dialog = open_file()
     assert isinstance(dialog, Adw.AlertDialog) and "no events" in dialog.get_body()
     assert din.titles() == []
+
+
+def test_a_damaged_file_is_read_again_once_repaired(din, other):
+    """Read-only meanwhile, and the banner says so."""
+    window, cal = din.window, din.backend.calendar(other)
+    din.add("Lunch", datetime.now(), calendar=other)
+    good = cal.path.read_text()
+    cal.path.write_text(good[: len(good) // 2])
+    din.wait(lambda: din.backend.calendar(other).error)
+    assert din.backend.calendar(other).readonly and window.banner.get_revealed()
+    assert "Work" in window.banner.get_title()
+    assert cal.path.read_text() == good[: len(good) // 2]  # never written to
+    cal.path.write_text(good.replace("Lunch", "Late lunch"))
+    din.wait(lambda: not din.backend.calendar(other).error)
+    din.settle()
+    assert not window.banner.get_revealed() and din.titles() == ["Late lunch"]
+    din.add("Dinner", datetime.now(), calendar=other)
+    assert din.titles() == ["Dinner", "Late lunch"] and "Dinner" in cal.path.read_text()
+
+
+def test_a_task_list_that_was_damaged_from_the_start(din):
+    """What's in it isn't known until it can be read."""
+    path = din.folder / "chores.ics"
+    path.write_text("BEGIN:VCAL")
+    din.wait(lambda: (cal := din.backend.calendar("chores")) and cal.error)
+    task = "BEGIN:VTODO\nUID:a\nSUMMARY:Sweep\nEND:VTODO\n"
+    path.write_text(f"BEGIN:VCALENDAR\nVERSION:2.0\nX-DIN-KIND:TASKS\n{task}END:VCALENDAR\n")
+    din.wait(lambda: "chores" in din.backend.task_lists)
+    din.settle()
+    assert "chores" not in din.backend.calendars and din.titles() == ["Sweep"]
+    path.unlink()
+    din.wait(lambda: "chores" not in din.backend.task_lists)
