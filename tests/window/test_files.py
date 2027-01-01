@@ -98,5 +98,11 @@ def test_a_task_list_that_was_damaged_from_the_start(din):
     din.wait(lambda: "chores" in din.backend.task_lists)
     din.settle()
     assert "chores" not in din.backend.calendars and din.titles() == ["Sweep"]
+    good = path.read_text()
+    path.write_text(good[:40])
+    din.wait(lambda: din.window.banner.get_revealed())
+    assert "chores" in din.window.banner.get_title()
+    path.write_text(good)
+    din.wait(lambda: not din.window.banner.get_revealed())
     path.unlink()
     din.wait(lambda: "chores" not in din.backend.task_lists)
