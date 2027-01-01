@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-31 11:37+0000\n"
+"POT-Creation-Date: 2027-01-01 14:37+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -197,7 +197,7 @@ msgstr ""
 msgid "This Computer’s ({zone})"
 msgstr ""
 
-#: src/din/application.py:612 src/din/ui/preferences.blp:185
+#: src/din/application.py:612 src/din/ui/preferences.blp:186
 msgid "Working Hours"
 msgstr ""
 
@@ -231,7 +231,7 @@ msgstr ""
 msgid "It may be in both calendars now: the server didn’t answer"
 msgstr ""
 
-#: src/din/changes.py:94 src/din/window.py:906
+#: src/din/changes.py:94 src/din/window.py:919
 msgid "Couldn’t save the change"
 msgstr ""
 
@@ -289,16 +289,16 @@ msgstr ""
 
 #: src/din/frozen.py:42 src/din/widgets/accounts.py:737
 #: src/din/widgets/calendars.py:625 src/din/widgets/deleted.py:244
-#: src/din/widgets/dialogs.py:50 src/din/widgets/dialogs.py:75
-#: src/din/widgets/editor.py:212 src/din/widgets/editor.py:1390
-#: src/din/widgets/updates.py:198 src/din/widgets/updates.py:208
-#: src/din/widgets/updates.py:365 src/din/ui/editor.blp:21
+#: src/din/widgets/dialogs.py:84 src/din/widgets/dialogs.py:109
+#: src/din/widgets/editor.py:212 src/din/widgets/editor.py:1399
+#: src/din/widgets/updates.py:201 src/din/widgets/updates.py:211
+#: src/din/widgets/updates.py:368 src/din/ui/editor.blp:21
 #: src/din/ui/print-dialog.blp:29 src/din/ui/task-dialog.blp:17
 msgid "_Cancel"
 msgstr ""
 
 #: src/din/frozen.py:42 src/din/widgets/calendars.py:304
-#: src/din/widgets/updates.py:231
+#: src/din/widgets/updates.py:234
 msgid "_Close"
 msgstr ""
 
@@ -309,7 +309,7 @@ msgstr ""
 #: src/din/model/dates.py:54 src/din/widgets/agenda.py:49
 #: src/din/widgets/countdowns.py:72 src/din/widgets/draw.py:171
 #: src/din/widgets/draw.py:195 src/din/widgets/draw.py:698
-#: src/din/window.py:150
+#: src/din/window.py:159
 msgid "%A, %B %-d"
 msgstr ""
 
@@ -579,7 +579,7 @@ msgid "{rule}, with more rules from another app"
 msgstr ""
 
 #: src/din/notify.py:70 src/din/widgets/tasks.py:124
-#: src/din/widgets/tasks.py:147
+#: src/din/widgets/tasks.py:148
 msgid "Mark as Done"
 msgstr ""
 
@@ -832,7 +832,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: src/din/printing.py:306 src/din/printing.py:411 src/din/widgets/agenda.py:58
-#: src/din/widgets/templates.py:36 src/din/window.py:1188
+#: src/din/widgets/templates.py:36 src/din/window.py:1201
 msgid "All day"
 msgstr ""
 
@@ -1188,8 +1188,8 @@ msgid "Server _Address"
 msgstr ""
 
 #: src/din/widgets/accounts.py:280 src/din/widgets/accounts.py:337
-#: src/din/widgets/findtime.py:117 src/din/widgets/updates.py:231
-#: src/din/widgets/updates.py:398 src/din/window.py:2679
+#: src/din/widgets/findtime.py:117 src/din/widgets/updates.py:234
+#: src/din/widgets/updates.py:401 src/din/window.py:2690
 msgid "_Try Again"
 msgstr ""
 
@@ -1230,9 +1230,9 @@ msgstr ""
 
 #: src/din/widgets/accounts.py:409 src/din/widgets/calendars.py:430
 #: src/din/widgets/calendars.py:568 src/din/widgets/editor.py:152
-#: src/din/widgets/editor.py:353 src/din/widgets/editor.py:841
-#: src/din/widgets/editor.py:928 src/din/widgets/tasks.py:222
-#: src/din/window.py:1384 src/din/ui/quick-add.blp:160
+#: src/din/widgets/editor.py:353 src/din/widgets/editor.py:850
+#: src/din/widgets/editor.py:937 src/din/widgets/tasks.py:223
+#: src/din/window.py:1397 src/din/ui/quick-add.blp:160
 msgid "_Add"
 msgstr ""
 
@@ -1420,11 +1420,11 @@ msgid ""
 "here."
 msgstr ""
 
-#: src/din/widgets/accounts.py:723 src/din/window.py:2420
+#: src/din/widgets/accounts.py:723 src/din/window.py:2431
 msgid "You’re working offline"
 msgstr ""
 
-#: src/din/widgets/accounts.py:728 src/din/window.py:2442
+#: src/din/widgets/accounts.py:728 src/din/window.py:2453
 msgid "Signed in"
 msgstr ""
 
@@ -1549,7 +1549,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: src/din/widgets/calendars.py:228 src/din/widgets/draw.py:697
-#: src/din/widgets/timegrid.py:1069 src/din/window.py:154
+#: src/din/widgets/timegrid.py:1069 src/din/window.py:163
 #, python-brace-format
 msgid "{n} event"
 msgid_plural "{n} events"
@@ -1623,7 +1623,7 @@ msgid ""
 "computer"
 msgstr ""
 
-#: src/din/widgets/calendars.py:356 src/din/widgets/editor.py:919
+#: src/din/widgets/calendars.py:356 src/din/widgets/editor.py:928
 msgid "_Link"
 msgstr ""
 
@@ -1709,7 +1709,7 @@ msgstr ""
 msgid "Add “{title}”?"
 msgstr ""
 
-#: src/din/widgets/calendars.py:566 src/din/widgets/editor.py:1262
+#: src/din/widgets/calendars.py:566 src/din/widgets/editor.py:1271
 #: src/din/widgets/eventpopover.py:88
 msgid "Untitled Event"
 msgstr ""
@@ -1745,7 +1745,7 @@ msgid "Edit Calendar"
 msgstr ""
 
 #: src/din/widgets/calendars.py:602 src/din/widgets/pickers.py:115
-#: src/din/widgets/updates.py:257
+#: src/din/widgets/updates.py:260
 msgid "_Done"
 msgstr ""
 
@@ -1809,11 +1809,11 @@ msgstr ""
 msgid "Custom Color"
 msgstr ""
 
-#: src/din/widgets/colorrow.py:73 src/din/widgets/editor.py:659
+#: src/din/widgets/colorrow.py:73 src/din/widgets/editor.py:668
 msgid "Custom"
 msgstr ""
 
-#: src/din/widgets/colorrow.py:91 src/din/widgets/editor.py:650
+#: src/din/widgets/colorrow.py:91 src/din/widgets/editor.py:659
 msgid "Calendar Color"
 msgstr ""
 
@@ -1861,7 +1861,7 @@ msgid "Stopped counting down to “{title}”"
 msgstr ""
 
 #: src/din/widgets/countdowns.py:184 src/din/widgets/templates.py:281
-#: src/din/window.py:2683
+#: src/din/window.py:2694
 msgid "_Undo"
 msgstr ""
 
@@ -2148,7 +2148,7 @@ msgid "Print button"
 msgstr ""
 
 #: src/din/widgets/dock.py:38 src/din/widgets/shortcuts.py:47
-#: src/din/window.py:1676 src/din/ui/window.blp:208 src/din/ui/window.blp:451
+#: src/din/window.py:1689 src/din/ui/window.blp:208 src/din/ui/window.blp:451
 msgid "New Event"
 msgstr ""
 
@@ -2156,7 +2156,7 @@ msgstr ""
 msgid "Go to Today"
 msgstr ""
 
-#: src/din/widgets/dock.py:40 src/din/widgets/preferences.py:57
+#: src/din/widgets/dock.py:40 src/din/widgets/preferences.py:58
 #: src/din/widgets/shortcuts.py:21 src/din/ui/window.blp:443
 msgid "Search"
 msgstr ""
@@ -2281,7 +2281,7 @@ msgctxt "duration"
 msgid "{h} h {m} min"
 msgstr ""
 
-#: src/din/widgets/draw.py:159 src/din/window.py:1195
+#: src/din/widgets/draw.py:159 src/din/window.py:1208
 #, python-brace-format
 msgctxt "day and time"
 msgid "{day}, {time}"
@@ -2349,7 +2349,7 @@ msgstr ""
 msgid "repeats"
 msgstr ""
 
-#: src/din/widgets/draw.py:697 src/din/window.py:722
+#: src/din/widgets/draw.py:697 src/din/window.py:734
 msgid "no events"
 msgstr ""
 
@@ -2486,7 +2486,7 @@ msgstr ""
 msgid "Days"
 msgstr ""
 
-#: src/din/widgets/editor.py:106 src/din/ui/preferences.blp:105
+#: src/din/widgets/editor.py:106 src/din/ui/preferences.blp:106
 msgid "Weeks"
 msgstr ""
 
@@ -2503,7 +2503,7 @@ msgctxt "a reminder's time of day"
 msgid "At"
 msgstr ""
 
-#: src/din/widgets/editor.py:152 src/din/widgets/editor.py:574
+#: src/din/widgets/editor.py:152 src/din/widgets/editor.py:582
 #: src/din/widgets/eventpopover.py:99
 msgid "Reminder"
 msgstr ""
@@ -2512,7 +2512,7 @@ msgstr ""
 msgid "Going"
 msgstr ""
 
-#: src/din/widgets/editor.py:184 src/din/widgets/editor.py:700
+#: src/din/widgets/editor.py:184 src/din/widgets/editor.py:709
 msgid "Maybe"
 msgstr ""
 
@@ -2537,7 +2537,7 @@ msgstr ""
 msgid "“{link}” opens in another app. Only open links you trust."
 msgstr ""
 
-#: src/din/widgets/editor.py:213 src/din/window.py:1460
+#: src/din/widgets/editor.py:213 src/din/window.py:1473
 msgid "_Open"
 msgstr ""
 
@@ -2587,7 +2587,7 @@ msgstr[1] ""
 msgid "Discard Event?"
 msgstr ""
 
-#: src/din/widgets/editor.py:432 src/din/widgets/tasks.py:295
+#: src/din/widgets/editor.py:432 src/din/widgets/tasks.py:296
 msgid "Discard Changes?"
 msgstr ""
 
@@ -2599,215 +2599,215 @@ msgstr ""
 msgid "Your changes to this event won’t be saved."
 msgstr ""
 
-#: src/din/widgets/editor.py:493 src/din/widgets/editor.py:598
+#: src/din/widgets/editor.py:501 src/din/widgets/editor.py:607
 msgid "Custom…"
 msgstr ""
 
-#: src/din/widgets/editor.py:525
+#: src/din/widgets/editor.py:533
 msgid "Custom (Kept as Is)"
 msgstr ""
 
-#: src/din/widgets/editor.py:580
+#: src/din/widgets/editor.py:588
 msgid "Remove Reminder"
 msgstr ""
 
-#: src/din/widgets/editor.py:641
+#: src/din/widgets/editor.py:650
 msgid "Read-only calendar"
 msgstr ""
 
-#: src/din/widgets/editor.py:694
+#: src/din/widgets/editor.py:703
 msgid "Your calendar’s account sends the invitations when you’re done."
 msgstr ""
 
-#: src/din/widgets/editor.py:698
+#: src/din/widgets/editor.py:707
 msgid "Going?"
 msgstr ""
 
-#: src/din/widgets/editor.py:700
+#: src/din/widgets/editor.py:709
 msgid "Yes"
 msgstr ""
 
-#: src/din/widgets/editor.py:700
+#: src/din/widgets/editor.py:709
 msgid "No"
 msgstr ""
 
-#: src/din/widgets/editor.py:712
+#: src/din/widgets/editor.py:721
 msgid "Organizer"
 msgstr ""
 
-#: src/din/widgets/editor.py:712 src/din/widgets/editor.py:718
+#: src/din/widgets/editor.py:721 src/din/widgets/editor.py:727
 #: src/din/widgets/findtime.py:191
 msgid "You"
 msgstr ""
 
-#: src/din/widgets/editor.py:724
+#: src/din/widgets/editor.py:733
 msgid "Remove Guest"
 msgstr ""
 
-#: src/din/widgets/editor.py:731
+#: src/din/widgets/editor.py:740
 msgid "_Add Guest…"
 msgstr ""
 
-#: src/din/widgets/editor.py:735
+#: src/din/widgets/editor.py:744
 msgid "_Find a Time"
 msgstr ""
 
-#: src/din/widgets/editor.py:736
+#: src/din/widgets/editor.py:745
 msgid "Asks your calendar’s account when your guests are free"
 msgstr ""
 
-#: src/din/widgets/editor.py:756
+#: src/din/widgets/editor.py:765
 msgid "Only the first time is checked, not the times it repeats."
 msgstr ""
 
-#: src/din/widgets/editor.py:758
+#: src/din/widgets/editor.py:767
 msgid "These are times where you are, not in the event’s time zone."
 msgstr ""
 
-#: src/din/widgets/editor.py:816
+#: src/din/widgets/editor.py:825
 msgid "_Email Address"
 msgstr ""
 
-#: src/din/widgets/editor.py:822
+#: src/din/widgets/editor.py:831
 msgid "_Name (Optional)"
 msgstr ""
 
-#: src/din/widgets/editor.py:838
+#: src/din/widgets/editor.py:847
 msgid "Add Guest"
 msgstr ""
 
-#: src/din/widgets/editor.py:839
+#: src/din/widgets/editor.py:848
 msgid "They’ll get an invitation from your calendar’s account."
 msgstr ""
 
-#: src/din/widgets/editor.py:898
+#: src/din/widgets/editor.py:907
 msgid "Remove Link"
 msgstr ""
 
-#: src/din/widgets/editor.py:928
+#: src/din/widgets/editor.py:937
 msgid "Add Link"
 msgstr ""
 
-#: src/din/widgets/editor.py:928
+#: src/din/widgets/editor.py:937
 msgid "Add a web page or other link to the event."
 msgstr ""
 
-#: src/din/widgets/editor.py:946
+#: src/din/widgets/editor.py:955
 msgid "Attach File"
 msgstr ""
 
-#: src/din/widgets/editor.py:1073
+#: src/din/widgets/editor.py:1082
 #, python-brace-format
 msgid "{temperature}, {summary}"
 msgstr ""
 
-#: src/din/widgets/editor.py:1089
+#: src/din/widgets/editor.py:1098
 msgid "Opening hours not listed"
 msgstr ""
 
-#: src/din/widgets/editor.py:1157
+#: src/din/widgets/editor.py:1166
 #, python-brace-format
 msgid "Your time: {day} {time}"
 msgstr ""
 
-#: src/din/widgets/editor.py:1174
+#: src/din/widgets/editor.py:1183
 #, python-brace-format
 msgid "Day {n}"
 msgstr ""
 
-#: src/din/widgets/editor.py:1243
+#: src/din/widgets/editor.py:1252
 msgid "Ends before it starts"
 msgstr ""
 
-#: src/din/widgets/editor.py:1343
+#: src/din/widgets/editor.py:1352
 msgid "_Keep Editing"
 msgstr ""
 
-#: src/din/widgets/editor.py:1344
+#: src/din/widgets/editor.py:1353
 msgid "_Discard"
 msgstr ""
 
-#: src/din/widgets/editor.py:1356
+#: src/din/widgets/editor.py:1365
 msgid "Change Only This Event?"
 msgstr ""
 
-#: src/din/widgets/editor.py:1357
+#: src/din/widgets/editor.py:1366
 #, python-brace-format
 msgid "“{title}” repeats. Change just this one, or all of them."
 msgstr ""
 
-#: src/din/widgets/editor.py:1358
+#: src/din/widgets/editor.py:1367
 #, python-brace-format
 msgid ""
 "“{title}” repeats. Change just this one, this and the ones after it, or all "
 "of them."
 msgstr ""
 
-#: src/din/widgets/editor.py:1359
+#: src/din/widgets/editor.py:1368
 msgid "Change _This Event"
 msgstr ""
 
-#: src/din/widgets/editor.py:1359
+#: src/din/widgets/editor.py:1368
 msgid "Change This and _Following Events"
 msgstr ""
 
-#: src/din/widgets/editor.py:1359
+#: src/din/widgets/editor.py:1368
 msgid "Change _All Events"
 msgstr ""
 
-#: src/din/widgets/editor.py:1362
+#: src/din/widgets/editor.py:1371
 msgid "Move Only This Event?"
 msgstr ""
 
-#: src/din/widgets/editor.py:1363
+#: src/din/widgets/editor.py:1372
 #, python-brace-format
 msgid "“{title}” repeats. Move just this one, or all of them."
 msgstr ""
 
-#: src/din/widgets/editor.py:1364
+#: src/din/widgets/editor.py:1373
 #, python-brace-format
 msgid ""
 "“{title}” repeats. Move just this one, this and the ones after it, or all of "
 "them."
 msgstr ""
 
-#: src/din/widgets/editor.py:1365
+#: src/din/widgets/editor.py:1374
 msgid "Move _This Event"
 msgstr ""
 
-#: src/din/widgets/editor.py:1365
+#: src/din/widgets/editor.py:1374
 msgid "Move This and _Following Events"
 msgstr ""
 
-#: src/din/widgets/editor.py:1365
+#: src/din/widgets/editor.py:1374
 msgid "Move _All Events"
 msgstr ""
 
-#: src/din/widgets/editor.py:1368
+#: src/din/widgets/editor.py:1377
 msgid "Delete Only This Event?"
 msgstr ""
 
-#: src/din/widgets/editor.py:1369
+#: src/din/widgets/editor.py:1378
 #, python-brace-format
 msgid "“{title}” repeats. Delete just this one, or all of them."
 msgstr ""
 
-#: src/din/widgets/editor.py:1370
+#: src/din/widgets/editor.py:1379
 #, python-brace-format
 msgid ""
 "“{title}” repeats. Delete just this one, this and the ones after it, or all "
 "of them."
 msgstr ""
 
-#: src/din/widgets/editor.py:1371
+#: src/din/widgets/editor.py:1380
 msgid "Delete _This Event"
 msgstr ""
 
-#: src/din/widgets/editor.py:1371
+#: src/din/widgets/editor.py:1380
 msgid "Delete This and _Following Events"
 msgstr ""
 
-#: src/din/widgets/editor.py:1371
+#: src/din/widgets/editor.py:1380
 msgid "Delete _All Events"
 msgstr ""
 
@@ -2842,7 +2842,7 @@ msgid "_Details"
 msgstr ""
 
 #: src/din/widgets/eventpopover.py:142 src/din/widgets/templates.py:235
-#: src/din/window.py:1460
+#: src/din/window.py:1473
 msgid "_Edit…"
 msgstr ""
 
@@ -2974,7 +2974,7 @@ msgid "Copy My Free Times"
 msgstr ""
 
 #: src/din/widgets/freetimes.py:133 src/din/widgets/welcome.py:142
-#: src/din/window.py:1473
+#: src/din/window.py:1486
 msgid "_Copy"
 msgstr ""
 
@@ -3067,29 +3067,29 @@ msgstr ""
 msgid "Places from OpenStreetMap contributors"
 msgstr ""
 
-#: src/din/widgets/preferences.py:29 src/din/widgets/preferences.py:70
-#: src/din/widgets/preferences.py:77 src/din/widgets/preferences.py:81
+#: src/din/widgets/preferences.py:30 src/din/widgets/preferences.py:71
+#: src/din/widgets/preferences.py:78 src/din/widgets/preferences.py:82
 #: src/din/widgets/shortcuts.py:18
 msgid "Preferences"
 msgstr ""
 
-#: src/din/widgets/preferences.py:35
+#: src/din/widgets/preferences.py:36
 msgid "Pages"
 msgstr ""
 
-#: src/din/widgets/preferences.py:46
+#: src/din/widgets/preferences.py:47
 msgid "Search results"
 msgstr ""
 
-#: src/din/widgets/preferences.py:48
+#: src/din/widgets/preferences.py:49
 msgid "No Results Found"
 msgstr ""
 
-#: src/din/widgets/preferences.py:60
+#: src/din/widgets/preferences.py:61
 msgid "Search Preferences"
 msgstr ""
 
-#: src/din/widgets/preferences.py:82
+#: src/din/widgets/preferences.py:83
 msgid "Settings"
 msgstr ""
 
@@ -3143,8 +3143,8 @@ msgstr ""
 msgid "{date} is a {weekday}, not a {typed}"
 msgstr ""
 
-#: src/din/widgets/quickadd.py:174 src/din/window.py:1696
-#: src/din/window.py:2368 src/din/window.py:2378
+#: src/din/widgets/quickadd.py:174 src/din/window.py:1709
+#: src/din/window.py:2381 src/din/window.py:2391
 msgid "There’s no calendar you can add events to"
 msgstr ""
 
@@ -3165,8 +3165,8 @@ msgstr ""
 msgid "Added “{title}”"
 msgstr ""
 
-#: src/din/widgets/quickadd.py:327 src/din/window.py:1690
-#: src/din/window.py:2297
+#: src/din/widgets/quickadd.py:327 src/din/window.py:1703
+#: src/din/window.py:2310
 #, python-brace-format
 msgid "Add “{title}”"
 msgstr ""
@@ -3599,47 +3599,47 @@ msgstr ""
 msgid "High priority"
 msgstr ""
 
-#: src/din/widgets/tasks.py:151
+#: src/din/widgets/tasks.py:152
 msgid "New Step"
 msgstr ""
 
-#: src/din/widgets/tasks.py:153
+#: src/din/widgets/tasks.py:154
 msgid "Step"
 msgstr ""
 
-#: src/din/widgets/tasks.py:163
+#: src/din/widgets/tasks.py:164
 msgid "Remove Step"
 msgstr ""
 
-#: src/din/widgets/tasks.py:217 src/din/window.py:348
+#: src/din/widgets/tasks.py:218 src/din/window.py:357
 msgid "New Task"
 msgstr ""
 
-#: src/din/widgets/tasks.py:217
+#: src/din/widgets/tasks.py:218
 msgid "Edit Task"
 msgstr ""
 
-#: src/din/widgets/tasks.py:245
+#: src/din/widgets/tasks.py:246
 msgid "Custom rule from another app"
 msgstr ""
 
-#: src/din/widgets/tasks.py:257
+#: src/din/widgets/tasks.py:258
 msgid "Add _Step"
 msgstr ""
 
-#: src/din/widgets/tasks.py:267
+#: src/din/widgets/tasks.py:268
 msgid "Read-only list"
 msgstr ""
 
-#: src/din/widgets/tasks.py:295
+#: src/din/widgets/tasks.py:296
 msgid "Discard Task?"
 msgstr ""
 
-#: src/din/widgets/tasks.py:296
+#: src/din/widgets/tasks.py:297
 msgid "The new task won’t be added."
 msgstr ""
 
-#: src/din/widgets/tasks.py:296
+#: src/din/widgets/tasks.py:297
 msgid "Your changes to this task won’t be saved."
 msgstr ""
 
@@ -3654,7 +3654,7 @@ msgstr[1] ""
 msgid "All Day"
 msgstr ""
 
-#: src/din/widgets/templates.py:76 src/din/ui/preferences.blp:77
+#: src/din/widgets/templates.py:76 src/din/ui/preferences.blp:78
 msgid "_Length"
 msgstr ""
 
@@ -3670,7 +3670,7 @@ msgstr ""
 msgid "L_ocation"
 msgstr ""
 
-#: src/din/widgets/templates.py:101 src/din/ui/preferences.blp:82
+#: src/din/widgets/templates.py:101 src/din/ui/preferences.blp:83
 msgid "_Reminder"
 msgstr ""
 
@@ -3708,7 +3708,7 @@ msgstr ""
 msgid "More Options"
 msgstr ""
 
-#: src/din/widgets/templates.py:267 src/din/window.py:916
+#: src/din/widgets/templates.py:267 src/din/window.py:929
 msgid "New Template"
 msgstr ""
 
@@ -3809,209 +3809,209 @@ msgid ""
 "itself."
 msgstr ""
 
-#: src/din/widgets/updates.py:186
+#: src/din/widgets/updates.py:187
 msgid "Check _automatically once a day"
 msgstr ""
 
-#: src/din/widgets/updates.py:195
+#: src/din/widgets/updates.py:198
 msgid "Check Online for Updates?"
 msgstr ""
 
-#: src/din/widgets/updates.py:196
+#: src/din/widgets/updates.py:199
 msgid "Nothing is looked up until you say so"
 msgstr ""
 
-#: src/din/widgets/updates.py:198
+#: src/din/widgets/updates.py:201
 msgid "Check _Now"
 msgstr ""
 
-#: src/din/widgets/updates.py:205
+#: src/din/widgets/updates.py:208
 msgid "Checking for Updates…"
 msgstr ""
 
-#: src/din/widgets/updates.py:206
+#: src/din/widgets/updates.py:209
 msgid "Asking github.com"
 msgstr ""
 
-#: src/din/widgets/updates.py:228
+#: src/din/widgets/updates.py:231
 msgid "Couldn’t Check for Updates"
 msgstr ""
 
-#: src/din/widgets/updates.py:229
+#: src/din/widgets/updates.py:232
 #, python-brace-format
 msgid "You have Din {version}"
 msgstr ""
 
-#: src/din/widgets/updates.py:230
+#: src/din/widgets/updates.py:233
 msgid ""
 "GitHub didn’t give an answer Din could use. Check your connection and try "
 "again."
 msgstr ""
 
-#: src/din/widgets/updates.py:236
+#: src/din/widgets/updates.py:239
 #, python-brace-format
 msgid "You have {version}, the newest version"
 msgstr ""
 
-#: src/din/widgets/updates.py:238
+#: src/din/widgets/updates.py:241
 #, python-brace-format
 msgid "You have {version}, newer than the last release ({latest})"
 msgstr ""
 
-#: src/din/widgets/updates.py:242
+#: src/din/widgets/updates.py:245
 msgid "Check _Automatically"
 msgstr ""
 
-#: src/din/widgets/updates.py:244
+#: src/din/widgets/updates.py:247
 msgid ""
 "Once a day while Din is running. It tells you when there’s a new version."
 msgstr ""
 
-#: src/din/widgets/updates.py:254
+#: src/din/widgets/updates.py:257
 msgid "Din Is Up to Date"
-msgstr ""
-
-#: src/din/widgets/updates.py:261
-#, python-brace-format
-msgid "You have {version}"
 msgstr ""
 
 #: src/din/widgets/updates.py:264
 #, python-brace-format
+msgid "You have {version}"
+msgstr ""
+
+#: src/din/widgets/updates.py:267
+#, python-brace-format
 msgid "Released {date}"
 msgstr ""
 
-#: src/din/widgets/updates.py:271
+#: src/din/widgets/updates.py:274
 msgid "What’s New"
 msgstr ""
 
-#: src/din/widgets/updates.py:281
+#: src/din/widgets/updates.py:284
 msgid ""
 "Din checks the download against the release’s checksums before installing."
 msgstr ""
 
-#: src/din/widgets/updates.py:286
+#: src/din/widgets/updates.py:289
 #, python-brace-format
 msgid "Download {file} from the release page"
 msgstr ""
 
-#: src/din/widgets/updates.py:287
+#: src/din/widgets/updates.py:290
 msgid "Run the command below in your Downloads folder"
 msgstr ""
 
-#: src/din/widgets/updates.py:288
+#: src/din/widgets/updates.py:291
 msgid "Quit Din and open it again"
 msgstr ""
 
-#: src/din/widgets/updates.py:293
+#: src/din/widgets/updates.py:296
 msgid "The release page has the new version and says how to install it."
 msgstr ""
 
-#: src/din/widgets/updates.py:294 src/din/widgets/updates.py:382
+#: src/din/widgets/updates.py:297 src/din/widgets/updates.py:385
 msgid "Your calendars and settings stay as they are."
 msgstr ""
 
-#: src/din/widgets/updates.py:302
+#: src/din/widgets/updates.py:305
 #, python-brace-format
 msgid "Din {version} Is Available"
 msgstr ""
 
-#: src/din/widgets/updates.py:306
+#: src/din/widgets/updates.py:309
 msgid "_Later"
 msgstr ""
 
-#: src/din/widgets/updates.py:307
+#: src/din/widgets/updates.py:310
 msgid "Download and _Install"
 msgstr ""
 
-#: src/din/widgets/updates.py:309 src/din/widgets/updates.py:397
+#: src/din/widgets/updates.py:312 src/din/widgets/updates.py:400
 msgid "Open _Release Page"
 msgstr ""
 
-#: src/din/widgets/updates.py:316
+#: src/din/widgets/updates.py:319
 msgid "Why You’ll Be Asked for Your Password"
 msgstr ""
 
-#: src/din/widgets/updates.py:319
+#: src/din/widgets/updates.py:322
 msgid ""
 "Din is installed for the whole computer, and your system protects those "
 "files."
 msgstr ""
 
-#: src/din/widgets/updates.py:323
+#: src/din/widgets/updates.py:326
 msgid "Your system asks, in its own window. Din never sees your password."
 msgstr ""
 
-#: src/din/widgets/updates.py:327
+#: src/din/widgets/updates.py:330
 msgid ""
 "It’s only used to install this version of Din. If you cancel, nothing "
 "changes."
 msgstr ""
 
-#: src/din/widgets/updates.py:334 src/din/widgets/updates.py:339
+#: src/din/widgets/updates.py:337 src/din/widgets/updates.py:342
 msgid "Downloading"
 msgstr ""
 
-#: src/din/widgets/updates.py:335
+#: src/din/widgets/updates.py:338
 msgid "Installing"
 msgstr ""
 
-#: src/din/widgets/updates.py:337
+#: src/din/widgets/updates.py:340
 msgid "Installing, once you’ve given your system your password"
 msgstr ""
 
-#: src/din/widgets/updates.py:340
+#: src/din/widgets/updates.py:343
 msgid "Checking the download"
 msgstr ""
 
-#: src/din/widgets/updates.py:355
+#: src/din/widgets/updates.py:358
 msgid "Update stopped. Nothing was changed"
 msgstr ""
 
-#: src/din/widgets/updates.py:368
+#: src/din/widgets/updates.py:371
 #, python-brace-format
 msgid "Updating to Din {version}"
 msgstr ""
 
-#: src/din/widgets/updates.py:369
+#: src/din/widgets/updates.py:372
 msgid "From github.com"
 msgstr ""
 
-#: src/din/widgets/updates.py:381
+#: src/din/widgets/updates.py:384
 #, python-brace-format
 msgid "Din {version} Is Installed"
 msgstr ""
 
-#: src/din/widgets/updates.py:383
+#: src/din/widgets/updates.py:386
 msgid "Restart Din to use the new version."
 msgstr ""
 
-#: src/din/widgets/updates.py:385
+#: src/din/widgets/updates.py:388
 msgid "Restart _Later"
 msgstr ""
 
-#: src/din/widgets/updates.py:386
+#: src/din/widgets/updates.py:389
 msgid "_Restart Din"
 msgstr ""
 
-#: src/din/widgets/updates.py:393
+#: src/din/widgets/updates.py:396
 msgid "Couldn’t Update Din"
 msgstr ""
 
-#: src/din/widgets/updates.py:394
+#: src/din/widgets/updates.py:397
 #, python-brace-format
 msgid "You still have {version}"
 msgstr ""
 
-#: src/din/widgets/updates.py:395
+#: src/din/widgets/updates.py:398
 msgid "You can also get it from the release page."
 msgstr ""
 
-#: src/din/widgets/updates.py:413 src/din/ui/preferences.blp:353
+#: src/din/widgets/updates.py:416 src/din/ui/preferences.blp:354
 msgid "Copy Command"
 msgstr ""
 
-#: src/din/widgets/updates.py:420
+#: src/din/widgets/updates.py:423
 msgid "Command copied"
 msgstr ""
 
@@ -4125,467 +4125,467 @@ msgid_plural "{month}, {n} days with events"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/din/window.py:239
+#: src/din/window.py:248
 msgid ""
 "Your password couldn’t be stored, so Din asks for it when it starts again"
 msgstr ""
 
-#: src/din/window.py:314
+#: src/din/window.py:323
 msgid "Drop to Add Events"
 msgstr ""
 
-#: src/din/window.py:354
+#: src/din/window.py:363
 msgid "Add Details…"
 msgstr ""
 
-#: src/din/window.py:475
+#: src/din/window.py:487
 #, python-brace-format
 msgid "{n} events start together"
 msgstr ""
 
-#: src/din/window.py:476
+#: src/din/window.py:488
 #, python-brace-format
 msgid "{n} events made the same length"
 msgstr ""
 
-#: src/din/window.py:477
+#: src/din/window.py:489
 #, python-brace-format
 msgid "{n} events spaced evenly"
 msgstr ""
 
-#: src/din/window.py:583
+#: src/din/window.py:595
 #, python-brace-format
 msgid "Times in {zone}"
 msgstr ""
 
-#: src/din/window.py:667
+#: src/din/window.py:679
 msgid "Free times copied"
 msgstr ""
 
-#: src/din/window.py:700
+#: src/din/window.py:712
 #, python-brace-format
 msgid "No events on {day}"
 msgstr ""
 
-#: src/din/window.py:726
+#: src/din/window.py:738
 #, python-brace-format
 msgid "{day}, {events}"
 msgstr ""
 
-#: src/din/window.py:838
+#: src/din/window.py:851
 #, python-brace-format
 msgid "“{name}” couldn’t be loaded"
 msgstr ""
 
-#: src/din/window.py:841
+#: src/din/window.py:854
 #, python-brace-format
 msgid "{n} calendar couldn’t be loaded"
 msgid_plural "{n} calendars couldn’t be loaded"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/din/window.py:844 src/din/ui/window.blp:10 src/din/ui/window.blp:79
+#: src/din/window.py:857 src/din/ui/window.blp:10 src/din/ui/window.blp:79
 msgid "_Manage Calendars"
 msgstr ""
 
-#: src/din/window.py:847
+#: src/din/window.py:860
 #, python-brace-format
 msgid "“{name}” needs you to sign in again"
 msgstr ""
 
-#: src/din/window.py:848
+#: src/din/window.py:861
 msgid "_Sign In"
 msgstr ""
 
-#: src/din/window.py:852
+#: src/din/window.py:865
 msgid "You’re working offline, so changes sync later"
 msgstr ""
 
-#: src/din/window.py:852
+#: src/din/window.py:865
 msgid "_Go Online"
 msgstr ""
 
-#: src/din/window.py:854
+#: src/din/window.py:867
 msgid "You’re offline, so changes to online calendars sync later"
 msgstr ""
 
-#: src/din/window.py:927
+#: src/din/window.py:940
 #, python-brace-format
 msgid "Show {n} More"
 msgid_plural "Show {n} More"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/din/window.py:927
+#: src/din/window.py:940
 msgid "Show Less"
 msgstr ""
 
-#: src/din/window.py:960
+#: src/din/window.py:973
 msgid "Hide Finished Tasks"
 msgstr ""
 
-#: src/din/window.py:962
+#: src/din/window.py:975
 #, python-brace-format
 msgid "Show {n} Finished Task"
 msgid_plural "Show {n} Finished Tasks"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/din/window.py:1046
+#: src/din/window.py:1059
 msgid "_Show All Calendars"
 msgstr ""
 
-#: src/din/window.py:1048
+#: src/din/window.py:1061
 msgid "_Show Only This"
 msgstr ""
 
-#: src/din/window.py:1049
+#: src/din/window.py:1062
 msgid "_Edit Calendar…"
 msgstr ""
 
-#: src/din/window.py:1050
+#: src/din/window.py:1063
 msgid "Sync _Now"
 msgstr ""
 
-#: src/din/window.py:1051
+#: src/din/window.py:1064
 msgid "E_xport…"
 msgstr ""
 
-#: src/din/window.py:1057
+#: src/din/window.py:1070
 msgid "_Remove Calendar…"
 msgstr ""
 
-#: src/din/window.py:1181
+#: src/din/window.py:1194
 msgid "No Events"
 msgstr ""
 
-#: src/din/window.py:1192
+#: src/din/window.py:1205
 #, python-brace-format
 msgid "Until {time}"
 msgstr ""
 
-#: src/din/window.py:1237
+#: src/din/window.py:1250
 msgid "Close"
 msgstr ""
 
-#: src/din/window.py:1272
+#: src/din/window.py:1285
 #, python-brace-format
 msgid "{event}. {warning}"
 msgstr ""
 
-#: src/din/window.py:1350
+#: src/din/window.py:1363
 msgid "Remove Clock"
 msgstr ""
 
-#: src/din/window.py:1360
+#: src/din/window.py:1373
 msgid "_Add World Clock…"
 msgstr ""
 
-#: src/din/window.py:1369
+#: src/din/window.py:1382
 msgid "_City or Time Zone"
 msgstr ""
 
-#: src/din/window.py:1381
+#: src/din/window.py:1394
 msgid "Add World Clock"
 msgstr ""
 
-#: src/din/window.py:1382
+#: src/din/window.py:1395
 msgid "Search for a city in the time zone you want."
 msgstr ""
 
-#: src/din/window.py:1438
+#: src/din/window.py:1451
 #, python-brace-format
 msgid "{n} event selected"
 msgid_plural "{n} events selected"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/din/window.py:1463
+#: src/din/window.py:1476
 msgid "_Join Meeting"
 msgstr ""
 
-#: src/din/window.py:1467
+#: src/din/window.py:1480
 msgid "D_uplicate"
 msgstr ""
 
-#: src/din/window.py:1467
+#: src/din/window.py:1480
 msgid "D_uplicate…"
 msgstr ""
 
-#: src/din/window.py:1474
+#: src/din/window.py:1487
 msgid "Cu_t"
 msgstr ""
 
-#: src/din/window.py:1496
+#: src/din/window.py:1509
 msgid "_Move to Calendar"
 msgstr ""
 
-#: src/din/window.py:1500
+#: src/din/window.py:1513
 msgid "_Delete Event"
 msgstr ""
 
-#: src/din/window.py:1502
+#: src/din/window.py:1515
 #, python-brace-format
 msgid "_Delete {n} Event"
 msgid_plural "_Delete {n} Events"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/din/window.py:1507
+#: src/din/window.py:1520
 msgid "_New Event…"
 msgstr ""
 
-#: src/din/window.py:1508
+#: src/din/window.py:1521
 msgid "_Paste"
 msgstr ""
 
-#: src/din/window.py:1571
+#: src/din/window.py:1584
 msgid "Din is working offline. Turn that off in Preferences to ask."
 msgstr ""
 
-#: src/din/window.py:1585
+#: src/din/window.py:1598
 msgid ""
 "If a guest has something else exactly when this event is now, Din can’t tell."
 msgstr ""
 
-#: src/din/window.py:1750
+#: src/din/window.py:1763
 msgid "Couldn’t add the event"
 msgid_plural "Couldn’t add the events"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/din/window.py:1839
+#: src/din/window.py:1852
 msgid "Event Details"
 msgstr ""
 
-#: src/din/window.py:1839
+#: src/din/window.py:1852
 msgid "Edit Event"
 msgstr ""
 
-#: src/din/window.py:1866
+#: src/din/window.py:1879
 #, python-brace-format
 msgid "“{title}” moved"
 msgstr ""
 
-#: src/din/window.py:1866
+#: src/din/window.py:1879
 #, python-brace-format
 msgid "“{title}” changed"
 msgstr ""
 
-#: src/din/window.py:1869
+#: src/din/window.py:1882
 #, python-brace-format
 msgid "{n} event moved"
 msgid_plural "{n} events moved"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/din/window.py:1871
+#: src/din/window.py:1884
 #, python-brace-format
 msgid "{n} event changed"
 msgid_plural "{n} events changed"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/din/window.py:1910 src/din/window.py:2185
+#: src/din/window.py:1923 src/din/window.py:2198
 #, python-brace-format
 msgid "Duplicate “{title}”"
 msgstr ""
 
-#: src/din/window.py:1911
+#: src/din/window.py:1924
 #, python-brace-format
 msgid "“{title}” duplicated"
 msgstr ""
 
-#: src/din/window.py:1913 src/din/window.py:2193
+#: src/din/window.py:1926 src/din/window.py:2206
 #, python-brace-format
 msgid "Duplicate {n} event"
 msgid_plural "Duplicate {n} events"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/din/window.py:1914
+#: src/din/window.py:1927
 #, python-brace-format
 msgid "{n} event duplicated"
 msgid_plural "{n} events duplicated"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/din/window.py:1921
+#: src/din/window.py:1934
 msgid "Couldn’t save the events"
 msgstr ""
 
-#: src/din/window.py:1938
+#: src/din/window.py:1951
 #, python-brace-format
 msgid "Move {n} event"
 msgid_plural "Move {n} events"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/din/window.py:1940
+#: src/din/window.py:1953
 #, python-brace-format
 msgid "Change {n} event"
 msgid_plural "Change {n} events"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/din/window.py:1993
+#: src/din/window.py:2006
 msgid "That calendar isn’t available right now"
 msgstr ""
 
-#: src/din/window.py:1997 src/din/window.py:2016 src/din/window.py:2318
-#: src/din/window.py:2336 src/din/window.py:2401
+#: src/din/window.py:2010 src/din/window.py:2029 src/din/window.py:2331
+#: src/din/window.py:2349 src/din/window.py:2413
 #, python-brace-format
 msgid "Couldn’t save “{title}”"
 msgstr ""
 
-#: src/din/window.py:2007 src/din/window.py:2398
+#: src/din/window.py:2020 src/din/window.py:2410
 #, python-brace-format
 msgid "Move “{title}”"
 msgstr ""
 
-#: src/din/window.py:2007 src/din/window.py:2334
+#: src/din/window.py:2020 src/din/window.py:2347
 #, python-brace-format
 msgid "Change “{title}”"
 msgstr ""
 
-#: src/din/window.py:2051 src/din/ui/editor.blp:38
+#: src/din/window.py:2064 src/din/ui/editor.blp:38
 msgid "This calendar is read-only"
 msgstr ""
 
-#: src/din/window.py:2083
+#: src/din/window.py:2096
 #, python-brace-format
 msgid "Cut “{title}”"
 msgstr ""
 
-#: src/din/window.py:2083 src/din/window.py:2408
+#: src/din/window.py:2096 src/din/window.py:2419
 #, python-brace-format
 msgid "Delete “{title}”"
 msgstr ""
 
-#: src/din/window.py:2084
+#: src/din/window.py:2097
 #, python-brace-format
 msgid "“{title}” cut"
 msgstr ""
 
-#: src/din/window.py:2084 src/din/window.py:2410
+#: src/din/window.py:2097 src/din/window.py:2421
 #, python-brace-format
 msgid "“{title}” deleted"
 msgstr ""
 
-#: src/din/window.py:2085 src/din/window.py:2411
+#: src/din/window.py:2098 src/din/window.py:2422
 #, python-brace-format
 msgid "Couldn’t delete “{title}”"
 msgstr ""
 
-#: src/din/window.py:2088
+#: src/din/window.py:2101
 #, python-brace-format
 msgid "Cut {n} event"
 msgid_plural "Cut {n} events"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/din/window.py:2090
+#: src/din/window.py:2103
 #, python-brace-format
 msgid "Delete {n} event"
 msgid_plural "Delete {n} events"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/din/window.py:2093
+#: src/din/window.py:2106
 #, python-brace-format
 msgid "{n} event cut"
 msgid_plural "{n} events cut"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/din/window.py:2095
+#: src/din/window.py:2108
 #, python-brace-format
 msgid "{n} event deleted"
 msgid_plural "{n} events deleted"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/din/window.py:2097
+#: src/din/window.py:2110
 msgid "Couldn’t delete the events"
 msgstr ""
 
-#: src/din/window.py:2138
+#: src/din/window.py:2151
 #, python-brace-format
 msgid "“{title}” copied"
 msgstr ""
 
-#: src/din/window.py:2140
+#: src/din/window.py:2153
 #, python-brace-format
 msgid "{n} event copied"
 msgid_plural "{n} events copied"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/din/window.py:2170
+#: src/din/window.py:2183
 #, python-brace-format
 msgid "Paste “{title}”"
 msgstr ""
 
-#: src/din/window.py:2172
+#: src/din/window.py:2185
 #, python-brace-format
 msgid "Paste {n} event"
 msgid_plural "Paste {n} events"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/din/window.py:2184
+#: src/din/window.py:2197
 msgid "Duplicate Event"
 msgstr ""
 
-#: src/din/window.py:2264 src/din/window.py:2286
+#: src/din/window.py:2277 src/din/window.py:2299
 msgid "There’s no task list you can add tasks to"
 msgstr ""
 
-#: src/din/window.py:2299
+#: src/din/window.py:2312
 #, python-brace-format
 msgid "Couldn’t add “{title}”"
 msgstr ""
 
-#: src/din/window.py:2307
+#: src/din/window.py:2320
 #, python-brace-format
 msgid "Finish “{title}”"
 msgstr ""
 
-#: src/din/window.py:2307
+#: src/din/window.py:2320
 #, python-brace-format
 msgid "Reopen “{title}”"
 msgstr ""
 
-#: src/din/window.py:2308
+#: src/din/window.py:2321
 #, python-brace-format
 msgid "“{title}” done"
 msgstr ""
 
-#: src/din/window.py:2310
+#: src/din/window.py:2323
 #, python-brace-format
 msgid "“{title}” done. Due again: {day}"
 msgstr ""
 
-#: src/din/window.py:2370
+#: src/din/window.py:2383
 #, python-brace-format
 msgid "Time set aside for “{title}”"
 msgstr ""
 
-#: src/din/window.py:2372
+#: src/din/window.py:2385
 #, python-brace-format
 msgid "Set time aside for “{title}”"
 msgstr ""
 
-#: src/din/window.py:2395
+#: src/din/window.py:2407
 #, python-brace-format
 msgid "“{title}” is due {day}"
 msgstr ""
 
-#: src/din/window.py:2434
+#: src/din/window.py:2445
 msgid "There are no online calendars to refresh"
 msgstr ""
 
-#: src/din/window.py:2464
+#: src/din/window.py:2475
 #, python-brace-format
 msgid ""
 "{n} event was changed in two places. Your version is in Recently Deleted"
@@ -4594,46 +4594,46 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/din/window.py:2471
+#: src/din/window.py:2482
 #, python-brace-format
 msgid "The server didn’t accept “{title}”, so it’s only on this computer"
 msgstr ""
 
-#: src/din/window.py:2563
+#: src/din/window.py:2574
 msgid "Only calendar files (.ics) can be added"
 msgstr ""
 
-#: src/din/window.py:2601
+#: src/din/window.py:2612
 #, python-brace-format
 msgid "{n} event updated"
 msgid_plural "{n} events updated"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/din/window.py:2604
+#: src/din/window.py:2615
 #, python-brace-format
 msgid "{n} event imported, {m} updated"
 msgid_plural "{n} events imported, {m} updated"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/din/window.py:2607
+#: src/din/window.py:2618
 #, python-brace-format
 msgid "{n} event imported"
 msgid_plural "{n} events imported"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/din/window.py:2619
+#: src/din/window.py:2630
 #, python-brace-format
 msgid "Import “{file}”"
 msgstr ""
 
-#: src/din/window.py:2622
+#: src/din/window.py:2633
 msgid "Couldn’t import the events"
 msgstr ""
 
-#: src/din/window.py:2634
+#: src/din/window.py:2645
 #, python-brace-format
 msgid "Importing {n} event from “{file}”"
 msgid_plural "Importing {n} events from “{file}”"
@@ -4702,7 +4702,7 @@ msgstr ""
 msgid "_Ends"
 msgstr ""
 
-#: src/din/ui/editor.blp:132 src/din/ui/preferences.blp:170
+#: src/din/ui/editor.blp:132 src/din/ui/preferences.blp:171
 msgid "Time _Zone"
 msgstr ""
 
@@ -4823,330 +4823,330 @@ msgstr ""
 msgid "Style"
 msgstr ""
 
-#: src/din/ui/preferences.blp:32
+#: src/din/ui/preferences.blp:33
 msgid "System"
 msgstr ""
 
-#: src/din/ui/preferences.blp:37
+#: src/din/ui/preferences.blp:38
 msgid "Light"
 msgstr ""
 
-#: src/din/ui/preferences.blp:42
+#: src/din/ui/preferences.blp:43
 msgid "Dark"
 msgstr ""
 
-#: src/din/ui/preferences.blp:49
+#: src/din/ui/preferences.blp:50
 msgid "_Compact Mode"
 msgstr ""
 
-#: src/din/ui/preferences.blp:50
+#: src/din/ui/preferences.blp:51
 msgid "Tighter rows and buttons, same text size"
 msgstr ""
 
-#: src/din/ui/preferences.blp:55
+#: src/din/ui/preferences.blp:56
 msgid "App Icon"
 msgstr ""
 
-#: src/din/ui/preferences.blp:60
+#: src/din/ui/preferences.blp:61
 msgid "Starting Up"
 msgstr ""
 
-#: src/din/ui/preferences.blp:63
+#: src/din/ui/preferences.blp:64
 msgid "_Open With"
 msgstr ""
 
-#: src/din/ui/preferences.blp:69
+#: src/din/ui/preferences.blp:70
 msgid "New Events"
 msgstr ""
 
-#: src/din/ui/preferences.blp:72
+#: src/din/ui/preferences.blp:73
 msgid "C_alendar"
 msgstr ""
 
-#: src/din/ui/preferences.blp:87
+#: src/din/ui/preferences.blp:88
 msgid "All-_Day Reminder"
 msgstr ""
 
-#: src/din/ui/preferences.blp:92
+#: src/din/ui/preferences.blp:93
 msgid "_Snap To"
 msgstr ""
 
-#: src/din/ui/preferences.blp:93
+#: src/din/ui/preferences.blp:94
 msgid "Also when you move or resize an event"
 msgstr ""
 
-#: src/din/ui/preferences.blp:101
+#: src/din/ui/preferences.blp:102
 msgid "Views and Time"
 msgstr ""
 
-#: src/din/ui/preferences.blp:108
+#: src/din/ui/preferences.blp:109
 msgid "_First Day of the Week"
 msgstr ""
 
-#: src/din/ui/preferences.blp:113
+#: src/din/ui/preferences.blp:114
 msgid "_Week View Shows"
 msgstr ""
 
-#: src/din/ui/preferences.blp:118
+#: src/din/ui/preferences.blp:119
 msgid "Hide Wee_kends"
 msgstr ""
 
-#: src/din/ui/preferences.blp:119
+#: src/din/ui/preferences.blp:120
 msgid "In the week and month views"
 msgstr ""
 
-#: src/din/ui/preferences.blp:124
+#: src/din/ui/preferences.blp:125
 msgid "Show Week _Numbers"
 msgstr ""
 
-#: src/din/ui/preferences.blp:130 src/din/ui/window.blp:346
+#: src/din/ui/preferences.blp:131 src/din/ui/window.blp:346
 #: src/din/ui/window.blp:363
 msgid "Tasks"
 msgstr ""
 
-#: src/din/ui/preferences.blp:133
+#: src/din/ui/preferences.blp:134
 msgid "Show T_asks in the Calendar"
 msgstr ""
 
-#: src/din/ui/preferences.blp:134
+#: src/din/ui/preferences.blp:135
 msgid "On the day they’re due"
 msgstr ""
 
-#: src/din/ui/preferences.blp:139
+#: src/din/ui/preferences.blp:140
 msgid "Show Tasks at Their _Due Time"
 msgstr ""
 
-#: src/din/ui/preferences.blp:140
+#: src/din/ui/preferences.blp:141
 msgid ""
 "In the day and week views. Tasks without a time stay with the all-day events."
 msgstr ""
 
-#: src/din/ui/preferences.blp:146
+#: src/din/ui/preferences.blp:147
 msgid "Also Show"
 msgstr ""
 
-#: src/din/ui/preferences.blp:149
+#: src/din/ui/preferences.blp:150
 msgid "Show _Year View"
 msgstr ""
 
-#: src/din/ui/preferences.blp:150
+#: src/din/ui/preferences.blp:151
 msgid "A whole year at a glance, next to the other views"
 msgstr ""
 
-#: src/din/ui/preferences.blp:155
+#: src/din/ui/preferences.blp:156
 msgid "Second _Calendar"
 msgstr ""
 
-#: src/din/ui/preferences.blp:156
+#: src/din/ui/preferences.blp:157
 msgid "Its dates beside the usual ones"
 msgstr ""
 
-#: src/din/ui/preferences.blp:162 src/din/ui/task-dialog.blp:69
+#: src/din/ui/preferences.blp:163 src/din/ui/task-dialog.blp:69
 msgid "Time"
 msgstr ""
 
-#: src/din/ui/preferences.blp:165
+#: src/din/ui/preferences.blp:166
 msgid "Time For_mat"
 msgstr ""
 
-#: src/din/ui/preferences.blp:171
+#: src/din/ui/preferences.blp:172
 msgid "Din shows times in this zone. Events keep their own."
 msgstr ""
 
-#: src/din/ui/preferences.blp:177
+#: src/din/ui/preferences.blp:178
 msgid "Second _Time Zone"
 msgstr ""
 
-#: src/din/ui/preferences.blp:178
+#: src/din/ui/preferences.blp:179
 msgid "Shown next to the hours in the day and week views"
 msgstr ""
 
-#: src/din/ui/preferences.blp:188
+#: src/din/ui/preferences.blp:189
 msgid "S_hade Time Outside Working Hours"
 msgstr ""
 
-#: src/din/ui/preferences.blp:189
+#: src/din/ui/preferences.blp:190
 msgid "In the day and week views"
 msgstr ""
 
-#: src/din/ui/preferences.blp:194
+#: src/din/ui/preferences.blp:195
 msgid "H_ours"
 msgstr ""
 
-#: src/din/ui/preferences.blp:209
+#: src/din/ui/preferences.blp:210
 msgid "Notifications"
 msgstr ""
 
-#: src/din/ui/preferences.blp:213
+#: src/din/ui/preferences.blp:214
 msgid "Tell Me About"
 msgstr ""
 
-#: src/din/ui/preferences.blp:216
+#: src/din/ui/preferences.blp:217
 msgid "_Event Reminders"
 msgstr ""
 
-#: src/din/ui/preferences.blp:217
+#: src/din/ui/preferences.blp:218
 msgid "At the times set on each event"
 msgstr ""
 
-#: src/din/ui/preferences.blp:222
+#: src/din/ui/preferences.blp:223
 msgid "Time to _Leave"
 msgstr ""
 
-#: src/din/ui/preferences.blp:223
+#: src/din/ui/preferences.blp:224
 msgid "For events with travel time"
 msgstr ""
 
-#: src/din/ui/preferences.blp:228
+#: src/din/ui/preferences.blp:229
 msgid "_Tasks Due"
 msgstr ""
 
-#: src/din/ui/preferences.blp:233
+#: src/din/ui/preferences.blp:234
 msgid "_Morning Summary"
 msgstr ""
 
-#: src/din/ui/preferences.blp:239
+#: src/din/ui/preferences.blp:240
 msgid "Snoozed and Missed"
 msgstr ""
 
-#: src/din/ui/preferences.blp:242
+#: src/din/ui/preferences.blp:243
 msgid "Snoo_ze For"
 msgstr ""
 
-#: src/din/ui/preferences.blp:247
+#: src/din/ui/preferences.blp:248
 msgid "Show Missed _Reminders at Start"
 msgstr ""
 
-#: src/din/ui/preferences.blp:248
+#: src/din/ui/preferences.blp:249
 msgid "From the last 2 days"
 msgstr ""
 
-#: src/din/ui/preferences.blp:254
+#: src/din/ui/preferences.blp:255
 msgid "While Din Is Closed"
 msgstr ""
 
-#: src/din/ui/preferences.blp:257
+#: src/din/ui/preferences.blp:258
 msgid "_Keep Reminding Me"
 msgstr ""
 
-#: src/din/ui/preferences.blp:258
+#: src/din/ui/preferences.blp:259
 msgid "A small helper sleeps until the next reminder"
 msgstr ""
 
-#: src/din/ui/preferences.blp:263
+#: src/din/ui/preferences.blp:264
 msgid "Start at Lo_gin"
 msgstr ""
 
-#: src/din/ui/preferences.blp:264
+#: src/din/ui/preferences.blp:265
 msgid "So reminders come before you open Din"
 msgstr ""
 
-#: src/din/ui/preferences.blp:272
+#: src/din/ui/preferences.blp:273
 msgid "Online Extras"
 msgstr ""
 
-#: src/din/ui/preferences.blp:277
+#: src/din/ui/preferences.blp:278
 msgid "Work O_ffline"
 msgstr ""
 
-#: src/din/ui/preferences.blp:278
+#: src/din/ui/preferences.blp:279
 msgid "Turns off everything on this page, and pauses syncing Din’s accounts"
 msgstr ""
 
-#: src/din/ui/preferences.blp:284
+#: src/din/ui/preferences.blp:285
 msgid "Weather and Places"
 msgstr ""
 
-#: src/din/ui/preferences.blp:286
+#: src/din/ui/preferences.blp:287
 msgid ""
 "Address suggestions and opening hours come from OpenStreetMap, forecasts "
 "from Open-Meteo. The locations you type are sent to them."
 msgstr ""
 
-#: src/din/ui/preferences.blp:290
+#: src/din/ui/preferences.blp:291
 msgid "Look Up Places and Weather _Online"
 msgstr ""
 
-#: src/din/ui/preferences.blp:295
+#: src/din/ui/preferences.blp:296
 msgid "Show _Weather"
 msgstr ""
 
-#: src/din/ui/preferences.blp:296
+#: src/din/ui/preferences.blp:297
 msgid "Under the days in the day, week and month views"
 msgstr ""
 
-#: src/din/ui/preferences.blp:301
+#: src/din/ui/preferences.blp:302
 msgid "Weather _Place"
 msgstr ""
 
-#: src/din/ui/preferences.blp:306
+#: src/din/ui/preferences.blp:307
 msgid "_Temperature Unit"
 msgstr ""
 
-#: src/din/ui/preferences.blp:312
+#: src/din/ui/preferences.blp:313
 msgid "Updates"
 msgstr ""
 
-#: src/din/ui/preferences.blp:315
+#: src/din/ui/preferences.blp:316
 msgid "Check for _Updates Automatically"
 msgstr ""
 
-#: src/din/ui/preferences.blp:316
+#: src/din/ui/preferences.blp:317
 msgid ""
 "Asks github.com for the newest version once a day. Sends nothing about you "
 "or your calendars."
 msgstr ""
 
-#: src/din/ui/preferences.blp:325
+#: src/din/ui/preferences.blp:326
 msgid "Advanced"
 msgstr ""
 
-#: src/din/ui/preferences.blp:329
+#: src/din/ui/preferences.blp:330
 msgid "Name"
 msgstr ""
 
-#: src/din/ui/preferences.blp:332
+#: src/din/ui/preferences.blp:333
 msgid "App _Name"
 msgstr ""
 
-#: src/din/ui/preferences.blp:333
+#: src/din/ui/preferences.blp:334
 msgid ""
 "Din can call itself Calendar in its window. Your list of apps still says Din."
 msgstr ""
 
-#: src/din/ui/preferences.blp:339
+#: src/din/ui/preferences.blp:340
 msgid "Quick Add from Any App"
 msgstr ""
 
-#: src/din/ui/preferences.blp:340
+#: src/din/ui/preferences.blp:341
 msgid ""
 "In your system’s keyboard settings, add a shortcut that runs this command. "
 "It opens a small window to add an event or a task."
 msgstr ""
 
-#: src/din/ui/preferences.blp:343
+#: src/din/ui/preferences.blp:344
 msgid "Command"
 msgstr ""
 
-#: src/din/ui/preferences.blp:365
+#: src/din/ui/preferences.blp:366
 msgid "Desktop"
 msgstr ""
 
-#: src/din/ui/preferences.blp:368
+#: src/din/ui/preferences.blp:369
 msgid "Show in _GNOME Calendar"
 msgstr ""
 
-#: src/din/ui/preferences.blp:369
+#: src/din/ui/preferences.blp:370
 msgid ""
 "Your calendars also show in GNOME Calendar and the top bar, and GNOME "
 "reminds you while Din is closed"
 msgstr ""
 
-#: src/din/ui/preferences.blp:374
+#: src/din/ui/preferences.blp:375
 msgid "Show Events in _System Search"
 msgstr ""
 
-#: src/din/ui/preferences.blp:375
+#: src/din/ui/preferences.blp:376
 msgid "In the search of GNOME’s overview"
 msgstr ""
 
@@ -5519,119 +5519,149 @@ msgid ""
 msgstr ""
 
 #: data/io.github.taara_apps.Din.metainfo.xml.in:123
-msgid "Closing an event could make Din crash later. It can’t anymore."
+msgid ""
+"New app icons: a thicker calendar, in deep rust. All five looks have the new "
+"colors."
 msgstr ""
 
 #: data/io.github.taara_apps.Din.metainfo.xml.in:124
+msgid "Closing an event could make Din crash later. It can’t anymore."
+msgstr ""
+
+#: data/io.github.taara_apps.Din.metainfo.xml.in:125
+msgid ""
+"Monthly events open in the editor again, and an event from Outlook keeps its "
+"time zone when you change it. Thanks to Rick Anderson for both."
+msgstr ""
+
+#: data/io.github.taara_apps.Din.metainfo.xml.in:126
+msgid ""
+"Changing all events of a series no longer overwrites those you had changed "
+"on their own."
+msgstr ""
+
+#: data/io.github.taara_apps.Din.metainfo.xml.in:127
+msgid ""
+"Tasks keep their steps after Undo, and a task without a title is no longer "
+"lost."
+msgstr ""
+
+#: data/io.github.taara_apps.Din.metainfo.xml.in:128
+msgid ""
+"A calendar or task list whose file is damaged says so, and comes back once "
+"the file is repaired."
+msgstr ""
+
+#: data/io.github.taara_apps.Din.metainfo.xml.in:129
 msgid ""
 "Without internet, calendars from a link show soon after Din opens, not after "
 "half a minute, and Din no longer freezes on Wi‑Fi that has no working "
 "internet."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:125
+#: data/io.github.taara_apps.Din.metainfo.xml.in:130
 msgid ""
 "Quick add puts “december 25th at 5pm” in December, and understands years, "
 "names and “every morning 7am” better."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:126
+#: data/io.github.taara_apps.Din.metainfo.xml.in:131
 msgid ""
 "Once the Year view was turned on, Din could keep drawing while nothing "
 "happened. Dragging events takes less work too."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:127
+#: data/io.github.taara_apps.Din.metainfo.xml.in:132
 msgid ""
 "Memory is given back after you close a window, and Din takes less space on "
 "your disk."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:128
+#: data/io.github.taara_apps.Din.metainfo.xml.in:133
 msgid ""
 "Clearing the search in Preferences brings the pages back, and the agenda "
 "leaves out no days when you go to an earlier one."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:129
+#: data/io.github.taara_apps.Din.metainfo.xml.in:134
 msgid ""
 "Find a Time sees the other times of a repeating event, and guests who are "
 "always free."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:130
+#: data/io.github.taara_apps.Din.metainfo.xml.in:135
 msgid ""
 "A calendar from Evolution or GNOME keeps the name and color you chose last."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:131
+#: data/io.github.taara_apps.Din.metainfo.xml.in:136
 msgid ""
 "A Din that’s still starting or closing gets more time before you’re asked to "
 "close it."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:138
+#: data/io.github.taara_apps.Din.metainfo.xml.in:143
 msgid ""
 "Din finds times that suit your guests, understands more of what you type, "
 "and is quicker and lighter."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:140
+#: data/io.github.taara_apps.Din.metainfo.xml.in:145
 msgid ""
 "Find a Time, in an event with guests, shows when everyone is free, if your "
 "calendar’s account can tell."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:141
+#: data/io.github.taara_apps.Din.metainfo.xml.in:146
 msgid ""
 "Quick add forgives small mistakes, as in “dentist wendsday 330pm”, and "
 "“remind me 10 min before” sets the reminder."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:142
+#: data/io.github.taara_apps.Din.metainfo.xml.in:147
 msgid ""
 "A long agenda opens faster, changing events is quicker, and Din takes less "
 "memory once you leave it alone."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:143
+#: data/io.github.taara_apps.Din.metainfo.xml.in:148
 msgid "The chosen view, week or switch flows to the next one."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:144
+#: data/io.github.taara_apps.Din.metainfo.xml.in:149
 msgid ""
 "The AppImage opens on Arch Linux next to Evolution’s mail plugins, where it "
 "could hang."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:145
+#: data/io.github.taara_apps.Din.metainfo.xml.in:150
 msgid ""
 "When a Din that’s open doesn’t answer, opening it again offers to close it "
 "and start afresh."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:146
+#: data/io.github.taara_apps.Din.metainfo.xml.in:151
 msgid ""
 "On Debian 13, events with a video meeting link can be imported and synced."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:147
+#: data/io.github.taara_apps.Din.metainfo.xml.in:152
 msgid ""
 "The print window isn’t cut off anymore in a window of the usual size, nor "
 "are the day and week in the smallest one."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:148
+#: data/io.github.taara_apps.Din.metainfo.xml.in:153
 msgid ""
 "Pressing Ctrl and an arrow key right after moving an event out of view no "
 "longer causes a hidden error."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:155
+#: data/io.github.taara_apps.Din.metainfo.xml.in:160
 msgid "Din updates itself now, and narrow windows show everything."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:157
+#: data/io.github.taara_apps.Din.metainfo.xml.in:162
 msgid ""
 "Din updates itself: choose Check for Updates in the main menu, then Download "
 "and Install. The RPM and deb ask for your password, in your system’s own "
@@ -5639,207 +5669,207 @@ msgid ""
 "Flatpak shows you the steps."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:158
+#: data/io.github.taara_apps.Din.metainfo.xml.in:163
 msgid ""
 "If Din is open while it’s being updated, it tells you, with a button to "
 "quit, so that the new version opens next. An AppImage of a newer Din takes "
 "the place of an older one that’s open."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:159
+#: data/io.github.taara_apps.Din.metainfo.xml.in:164
 msgid ""
 "In a narrow window, no view runs past the edge anymore once the agenda has "
 "been open."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:160
+#: data/io.github.taara_apps.Din.metainfo.xml.in:165
 msgid ""
 "Trying out app icons is easier on the desktop: it loads its icons again "
 "once, when you’ve chosen."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:161
+#: data/io.github.taara_apps.Din.metainfo.xml.in:166
 msgid "New pictures for software stores."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:168
+#: data/io.github.taara_apps.Din.metainfo.xml.in:173
 msgid ""
 "Din is quicker, harder to lose a change in, and comes as an AppImage too, "
 "for Linux systems the other files are too new for."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:170
+#: data/io.github.taara_apps.Din.metainfo.xml.in:175
 msgid ""
 "Add an event from any app: a small Quick Add window, opened with a keyboard "
 "shortcut of your own."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:171
+#: data/io.github.taara_apps.Din.metainfo.xml.in:176
 msgid ""
 "Changes show as soon as you make them. Preferences open in under half the "
 "time, and search results come sooner."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:172
+#: data/io.github.taara_apps.Din.metainfo.xml.in:177
 msgid ""
 "A change that couldn’t be saved can be tried again, and Undo leaves alone "
 "what was changed somewhere else since."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:173
+#: data/io.github.taara_apps.Din.metainfo.xml.in:178
 msgid ""
 "Moving or dragging an event never loses it, also when the connection breaks "
 "off."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:174
+#: data/io.github.taara_apps.Din.metainfo.xml.in:179
 msgid ""
 "Swipe sideways on a touchpad or touchscreen to go to the next or previous "
 "days."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:175
+#: data/io.github.taara_apps.Din.metainfo.xml.in:180
 msgid "Tasks can show at the time they’re due, in the day and week views."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:176
+#: data/io.github.taara_apps.Din.metainfo.xml.in:181
 msgid "Five looks for the app icon, and Din can call itself Calendar."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:177
+#: data/io.github.taara_apps.Din.metainfo.xml.in:182
 msgid "Preferences are sorted anew, with an Advanced page."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:178
+#: data/io.github.taara_apps.Din.metainfo.xml.in:183
 msgid "French is complete."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:179
+#: data/io.github.taara_apps.Din.metainfo.xml.in:184
 msgid ""
 "The RPM and the deb are now called taara-din, as Debian and Ubuntu have "
 "another program called din. The command is taara-din as well."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:186
+#: data/io.github.taara_apps.Din.metainfo.xml.in:191
 msgid ""
 "Din 2.0 has a new look, its own online accounts, and much more to help you "
 "plan."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:187
+#: data/io.github.taara_apps.Din.metainfo.xml.in:192
 msgid "This update adds pictures and a fuller description for software stores."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:189
+#: data/io.github.taara_apps.Din.metainfo.xml.in:194
 msgid ""
 "A new look, in light and dark, with its own icons, and movement that shows "
 "where things went."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:190
+#: data/io.github.taara_apps.Din.metainfo.xml.in:195
 msgid ""
 "Online accounts in Din: iCloud, Nextcloud and other calendar servers. They "
 "sync by themselves, and your changes wait when you’re offline."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:191
+#: data/io.github.taara_apps.Din.metainfo.xml.in:196
 msgid ""
 "Move many things at once: drag several events together, copy with Alt, line "
 "them up, and drag a task onto the hours to set time aside."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:192
+#: data/io.github.taara_apps.Din.metainfo.xml.in:197
 msgid "Repeating events can change from one day on, with This and Following."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:193
+#: data/io.github.taara_apps.Din.metainfo.xml.in:198
 msgid ""
 "Templates and countdowns for events you add often, and for those you look "
 "forward to."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:194
+#: data/io.github.taara_apps.Din.metainfo.xml.in:199
 msgid ""
 "Hard to lose anything: a backup every day, restored in two clicks, and "
 "Recently Deleted for 30 days."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:195
+#: data/io.github.taara_apps.Din.metainfo.xml.in:200
 msgid ""
 "More about your days: tasks with steps and reminders, working hours, "
 "holidays of 250 countries, and Hijri, Hebrew or Chinese dates beside the "
 "usual ones."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:196
+#: data/io.github.taara_apps.Din.metainfo.xml.in:201
 msgid "Quick Add understands more, and marks what it understood as you type."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:197
+#: data/io.github.taara_apps.Din.metainfo.xml.in:202
 msgid ""
 "On touchscreens, tap an event to pick it up, and hold another to bring it "
 "along."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:198
+#: data/io.github.taara_apps.Din.metainfo.xml.in:203
 msgid "An RPM and a deb beside the Flatpak, for Fedora, Ubuntu and Debian."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:199
+#: data/io.github.taara_apps.Din.metainfo.xml.in:204
 msgid "The Flatpak has its translations again. French was missing from 1.0.0."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:206
+#: data/io.github.taara_apps.Din.metainfo.xml.in:211
 msgid "The first release of Din 2.0."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:212
+#: data/io.github.taara_apps.Din.metainfo.xml.in:217
 msgid ""
 "Din 1.0 keeps your calendars safe on your computer and fits right into GNOME."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:214
+#: data/io.github.taara_apps.Din.metainfo.xml.in:219
 msgid ""
 "Calendars on your computer are plain iCalendar files that Din writes safely, "
 "keeping a backup of each one’s previous version. Your existing calendars are "
 "moved over by themselves."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:215
+#: data/io.github.taara_apps.Din.metainfo.xml.in:220
 msgid ""
 "They show in GNOME Calendar and the top bar, and GNOME reminds you of your "
 "events even while Din is closed."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:216
+#: data/io.github.taara_apps.Din.metainfo.xml.in:221
 msgid "Click an event to see its details at a glance."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:217
+#: data/io.github.taara_apps.Din.metainfo.xml.in:222
 msgid ""
 "Repeating events are set on their own page, described in a plain sentence."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:218
+#: data/io.github.taara_apps.Din.metainfo.xml.in:223
 msgid "Show your calendar in any time zone, for working with a team abroad."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:219
+#: data/io.github.taara_apps.Din.metainfo.xml.in:224
 msgid ""
 "Imports can be undone, big ones show their progress, and you can drop "
 "calendar files on the window."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:220
+#: data/io.github.taara_apps.Din.metainfo.xml.in:225
 msgid ""
 "Dates follow your region, the window works down to phone size, and screen "
 "readers hear each event’s day and calendar."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:221
+#: data/io.github.taara_apps.Din.metainfo.xml.in:226
 msgid "Weather and place lookups stay off until you turn them on."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:227
+#: data/io.github.taara_apps.Din.metainfo.xml.in:232
 msgid "The first release of Din, part of the Taara family of apps."
 msgstr ""

@@ -115,12 +115,17 @@
   </supports>
   <translation type="gettext">din</translation>
   <releases>
-    <release version="2.2.1" date="2026-12-31">
+    <release version="2.2.1" date="2027-01-01">
       <url type="details">https://github.com/taara-apps/din/releases/tag/v2.2.1</url>
       <description>
         <p>Din works better without internet, asks less of your computer, and no longer crashes after closing an event.</p>
         <ul>
+          <li>New app icons: a thicker calendar, in deep rust. All five looks have the new colors.</li>
           <li>Closing an event could make Din crash later. It can’t anymore.</li>
+          <li>Monthly events open in the editor again, and an event from Outlook keeps its time zone when you change it. Thanks to Rick Anderson for both.</li>
+          <li>Changing all events of a series no longer overwrites those you had changed on their own.</li>
+          <li>Tasks keep their steps after Undo, and a task without a title is no longer lost.</li>
+          <li>A calendar or task list whose file is damaged says so, and comes back once the file is repaired.</li>
           <li>Without internet, calendars from a link show soon after Din opens, not after half a minute, and Din no longer freezes on Wi‑Fi that has no working internet.</li>
           <li>Quick add puts “december 25th at 5pm” in December, and understands years, names and “every morning 7am” better.</li>
           <li>Once the Year view was turned on, Din could keep drawing while nothing happened. Dragging events takes less work too.</li>
