@@ -21,7 +21,7 @@ if not os.environ.get("DIN_EDS_TEST"):
 
 from din.model import ical
 from din.model.eds import SHARED_PREFIX, Backend, ChangedError, LocalCalendar, TimeIndex
-from din.model.models import Event, Freq, Scope, Task, days_covered
+from din.model.models import Attendee, Event, Freq, Scope, Task, days_covered
 
 from gi.repository import ECal, Gio, GLib  # isort: skip  (din.model.eds asks for the right versions)
 from gi.repository import ICalGLib as I  # isort: skip
@@ -351,6 +351,99 @@ def test_series_to_another_calendar_and_day(backend, cal, kind):
     move(backend, cal, occs(backend, cal)[3], 1, Scope.ALL, calendar=other.uid)
     after = [s if i == 2 else s + timedelta(days=1) for i, s in enumerate(before)]
     assert occs(backend, cal) == [] and [o.start for o in occs(backend, other)] == after
+
+
+@pytest.fixture
+def one_different(backend, cal):
+    """A weekly meeting, whose second time is in another room, longer and an hour later."""
+    start = datetime(2026, 10, 15, 10)
+    meeting = Event("Standup", start, start + timedelta(hours=1), location="Room 4", notes="Agenda")
+    meeting.reminders = [10]
+    meeting.attendees = [Attendee("sam@example.com", "Sam")]
+    backend.create(cal.uid, meeting.set_rule({"freq": Freq.WEEKLY, "count": 5}))
+    settle(backend, lambda: len(occs(backend, cal)) == 5)
+    o = occs(backend, cal)[1]
+    edited = o.event.clone(title="With Ana", location="Room 9", notes="", reminders=[], attendees=[])
+    edited.start, edited.end = o.start + timedelta(hours=1), o.end + timedelta(hours=2)
+    backend.save(o, edited, Scope.THIS)
+    settle(backend, lambda: occs(backend, cal, "With Ana"))
+    return occs(backend, cal, "With Ana")[0]
+
+
+def details(o):
+    ev = o.event.load_people()
+    return (f"{o.start:%m-%d %H:%M}", f"{o.end:%H:%M}", ev.title, ev.location), (
+        *(ev.notes, ev.reminders, [a.email for a in ev.attendees]),
+    )
+
+
+SAID = ("Agenda", [10], ["sam@example.com"])  # by the others
+
+
+def change(backend, o, scope, **changes):
+    edited = o.event.clone(**{"start": o.start, "end": o.end} | changes)
+    edited.calendar = changes.get("calendar", o.event.calendar)
+    edited.set_rule(backend.series(o).rule())
+    edited.uid, edited.raw = o.event.uid, o.event.raw
+    return backend.save(o, edited, scope)
+
+
+def test_a_different_one_moved_with_all_others(backend, cal, one_different):
+    """They move as far as it did, and stay as they are otherwise. So does it."""
+    hour = timedelta(hours=1)
+    o = one_different
+    change(backend, o, Scope.ALL, start=o.start + hour, end=o.end + hour)
+    settle(backend, lambda: [x.start.hour for x in occs(backend, cal)] == [11, 12, 11, 11, 11])
+    first, different, *rest = [details(x) for x in occs(backend, cal)]
+    assert first == (("10-15 11:00", "12:00", "Standup", "Room 4"), SAID)
+    assert different == (("10-22 12:00", "14:00", "With Ana", "Room 9"), ("", [], []))
+    assert [x[0][0] for x in rest] == ["10-29 11:00", "11-05 11:00", "11-12 11:00"]
+    assert {(x[0][2:], str(x[1])) for x in rest} == {(("Standup", "Room 4"), str(SAID))}
+
+
+def test_a_different_one_renamed_with_all_others(backend, cal, one_different):
+    """Only the name was changed, so only that changes for the others."""
+    change(backend, one_different, Scope.ALL, title="Sync")
+    settle(backend, lambda: len(occs(backend, cal, "Sync")) == 5)
+    first, different, *rest = [details(x) for x in occs(backend, cal)]
+    assert first == (("10-15 10:00", "11:00", "Sync", "Room 4"), SAID)
+    assert different == (("10-22 11:00", "13:00", "Sync", "Room 9"), ("", [], []))
+    assert {(x[0][0][6:], *x[0][1:], str(x[1])) for x in rest} == {
+        ("10:00", "11:00", "Sync", "Room 4", str(SAID))
+    }
+
+
+def test_a_different_one_changed_with_the_following(backend, cal, one_different):
+    change(backend, one_different, Scope.FUTURE, title="Sync")
+    settle(backend, lambda: len(occs(backend, cal, "Sync")) == 4 and len(occs(backend, cal)) == 5)
+    first, different, *rest = [details(x) for x in occs(backend, cal)]
+    assert first == (("10-15 10:00", "11:00", "Standup", "Room 4"), SAID)
+    assert different == (("10-22 11:00", "13:00", "Sync", "Room 9"), ("", [], []))
+    assert [x[0][0] for x in rest] == ["10-29 10:00", "11-05 10:00", "11-12 10:00"]
+    assert {(*x[0][1:], str(x[1])) for x in rest} == {("11:00", "Sync", "Room 4", str(SAID))}
+
+
+def test_a_different_one_made_all_day_with_all_others(backend, cal, one_different):
+    start = datetime(2026, 10, 23)  # and a day later
+    change(
+        *(backend, one_different, Scope.ALL),
+        **{"start": start, "end": start + timedelta(days=1), "all_day": True, "tzid": None},
+    )
+    settle(backend, lambda: [x.event.all_day for x in occs(backend, cal)] == [True] * 5)
+    found = [(f"{x.start:%m-%d}", x.end - x.start, x.event.title) for x in occs(backend, cal)]
+    day = timedelta(days=1)
+    assert found == [
+        *(("10-16", day, "Standup"), ("10-23", day, "With Ana"), ("10-30", day, "Standup")),
+        *(("11-06", day, "Standup"), ("11-13", day, "Standup")),
+    ]
+
+
+def test_a_different_one_to_another_calendar(backend, cal, kind, one_different):
+    other = new_calendar(backend, "file", "Another", "#3584e4")
+    before = [details(x) for x in occs(backend, cal)]
+    change(backend, one_different, Scope.ALL, calendar=other.uid)
+    settle(backend, lambda: len(occs(backend, other)) == 5 and not occs(backend, cal))
+    assert occs(backend, cal) == [] and [details(x) for x in occs(backend, other)] == before
 
 
 def test_all_day_and_back_keeps_deleted_occurrences(backend, cal):
