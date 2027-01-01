@@ -1,0 +1,5 @@
+# from makepkg
+/pkg/
+/src/
+*.pkg.tar*
+*.log

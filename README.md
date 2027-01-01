@@ -52,9 +52,18 @@ tools/build-packages.sh   # an RPM, a deb, an AppImage (with its .zsync file) an
 tools/test-packages.sh    # installs and uses each on clean systems, in containers
 ```
 
+On Arch, make a package from this checkout and install it (`makepkg` needs `sudo pacman -S --needed base-devel`). It asks `pacman` for what Din needs, and pacman removes it again with `sudo pacman -R taara-din`:
+
+```sh
+cd build-aux/packages/arch
+makepkg -si
+```
+
+To update, get the newest Din (`git pull`) and run `makepkg -sif` again: **Check for Updates** tells you about a new version there, but doesn't install it.
+
 The RPM is for Fedora 43 and later, the deb for Ubuntu 26.04, Debian 13 and later, on 64-bit Intel and AMD computers. `build-aux/packages/DEPENDENCIES.md` lists what Din needs and where each package gets it.
 
-With the RPM and the deb, searching from the Activities overview works without further setup. With the Flatpak, turn on Din in GNOME's **Settings → Search** first. The AppImage can't do this. Distributions can package Din with its Meson build (`meson setup build && meson install -C build`).
+With the RPM, the deb and the Arch package, searching from the Activities overview works without further setup. With the Flatpak, turn on Din in GNOME's **Settings → Search** first. The AppImage can't do this. Distributions can package Din with its Meson build (`meson setup build && meson install -C build`).
 
 ## Setup
 
@@ -403,8 +412,8 @@ tools/            check.sh, build-resources.sh, update-translations.sh, install-
                   build-flatpak.sh, build-packages.sh, test-packages.sh, take-screenshots.py, benchmark.py
 data/             desktop entry, app metadata, settings schema and D-Bus service for installed builds
 design/taara/     the Taara brand book: principles, layout, components, logos and icons
-build-aux/        the Flatpak manifests (release, and Devel for development builds), and what the RPM and
-                  deb are made from (packages/)
+build-aux/        the Flatpak manifests (release, and Devel for development builds), and what the RPM,
+                  deb and Arch package are made from (packages/)
 ```
 
 ## Google accounts

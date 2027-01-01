@@ -12,9 +12,8 @@ from collections.abc import Iterable
 from dataclasses import replace
 from datetime import date, datetime
 
-from gi.repository import ICalGLib as I
-
 from . import ical
+from .ical import I
 from .models import Task
 
 MAX_TRIES = 5000  # occurrences looked at to find the next one

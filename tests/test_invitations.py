@@ -6,12 +6,8 @@
 from dataclasses import replace
 from datetime import datetime
 
-import gi
-
-gi.require_version("ICalGLib", "3.0")
-from gi.repository import ICalGLib as I
-
 from din.model import ical
+from din.model.ical import I
 from din.model.meetings import find_meeting
 from din.model.models import Attendee, Event, Reply
 

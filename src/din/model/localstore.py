@@ -35,7 +35,6 @@ from pathlib import Path
 
 import gi
 
-gi.require_version("ICalGLib", "3.0")
 gi.require_version("ECal", "2.0")
 from gi.repository import ECal, Gio, GLib
 from gi.repository import ICalGLib as I

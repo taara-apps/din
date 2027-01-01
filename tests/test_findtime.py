@@ -6,15 +6,12 @@
 from datetime import date, datetime, timedelta
 from time import monotonic
 
-import gi
 import pytest
-
-gi.require_version("ICalGLib", "3.0")
-from gi.repository import ICalGLib as I
 
 from din.model import caldav, ical
 from din.model.caldav import DavError, read_busy
 from din.model.findtime import best, choices
+from din.model.ical import I
 
 DAY, HOUR = date(2026, 11, 26), timedelta(hours=1)
 WORK = (9 * 60, 12 * 60)

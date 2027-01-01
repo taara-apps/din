@@ -1,0 +1,81 @@
+# SPDX-FileCopyrightText: 2026 Nave Kuhar
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Maintainer: Taara <taara-apps@users.noreply.github.com>
+
+# Makes an Arch package of the Din in this checkout. In this folder:
+#   makepkg -si
+# It has what the RPM and the deb have (see ../DEPENDENCIES.md), but not their updater:
+# after a git pull, makepkg -sif installs the newer Din.
+
+pkgname=taara-din
+pkgver=2.2.0
+pkgrel=1
+pkgdesc='Calendar for the GNOME desktop: plan your days'
+arch=(x86_64 aarch64)
+url='https://taara-apps.github.io/din/'
+license=(GPL-3.0-or-later LGPL-3.0-or-later MIT BSD-2-Clause BSD-3-Clause Apache-2.0 MPL-2.0 ISC OFL-1.1)
+depends=(
+  adwaita-icon-theme
+  cairo
+  dconf
+  evolution-data-server
+  gdk-pixbuf2
+  glib2
+  glibc
+  gobject-introspection-runtime # the descriptions of libxml2 that the calendar libraries refer to
+  'gtk4>=1:4.18'
+  hicolor-icon-theme
+  'libadwaita>=1:1.7'
+  libgcc
+  libical
+  libsecret
+  libsoup3
+  pango
+  'python>=3.13'
+  python-cairo
+  python-gobject
+  python-lxml
+  python-yaml
+)
+makedepends=(blueprint-compiler gettext glib2-devel meson)
+checkdepends=(appstream desktop-file-utils)
+optdepends=(
+  'org.freedesktop.secrets: keeps the passwords of online accounts'
+  'xdg-desktop-portal-impl: choosing files, the dark style and starting at login'
+)
+options=(!strip !debug) # nothing is compiled here
+
+_checkout=$(realpath "$startdir/../../..")
+
+pkgver() {
+  sed -n "s/^  version: '\(.*\)',$/\1/p" "$_checkout/meson.build"
+}
+
+prepare() {
+  # The Python packages of the Flatpak, each checked against its checksum.
+  rm -rf vendor
+  /usr/bin/python3 "$_checkout/build-aux/packages/vendor.py" \
+    "$_checkout/build-aux/flatpak/io.github.taara_apps.Din.json" vendor
+}
+
+build() {
+  rm -rf build
+  # /usr/bin first: Din is to start with the system's Python, not with one in your home folder.
+  PATH="/usr/bin:$PATH" arch-meson "$_checkout" build -Dvendordir=/usr/lib/$pkgname -Dupdater=false
+  meson compile -C build
+}
+
+check() {
+  meson test -C build --print-errorlogs
+}
+
+package() {
+  meson install -C build --destdir "$pkgdir"
+  install -d "$pkgdir/usr/lib"
+  cp -r --no-preserve=ownership vendor "$pkgdir/usr/lib/$pkgname"
+  # pacman's hooks make these for all apps together.
+  rm -f "$pkgdir"/usr/share/{glib-2.0/schemas/gschemas.compiled,applications/mimeinfo.cache,icons/hicolor/icon-theme.cache}
+  find "$pkgdir" -name __pycache__ -type d -prune -exec rm -rf {} +
+  /usr/bin/python3 -m compileall -q -s "$pkgdir" -p / "$pkgdir/usr/share/$pkgname" "$pkgdir/usr/lib/$pkgname"
+  install -Dm644 "$_checkout/LICENSE" -t "$pkgdir/usr/share/licenses/$pkgname"
+}

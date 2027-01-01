@@ -19,8 +19,7 @@ from datetime import UTC, date, datetime, time, timedelta
 
 import gi
 
-gi.require_version("ICalGLib", "3.0")
-gi.require_version("ECal", "2.0")
+gi.require_version("ECal", "2.0")  # brings its own ICalGLib: 3.0, or 4.0 on Arch
 from gi.repository import ECal, GLib
 from gi.repository import ICalGLib as I
 
@@ -34,6 +33,30 @@ MAX_LINE = 4_000_000  # libical takes much longer the longer a line is
 PRODID = "-//Taara//Din//EN"  # says which program wrote a calendar
 
 Resolver = Callable[[str], "I.Timezone | None"]
+
+if hasattr(I.Duration, "as_utc_seconds"):  # libical 4
+    PropertyClass = I.PropertyClassenum
+    seconds_in = I.Duration.as_utc_seconds  # as_seconds leaves out the days
+
+    def _length(seconds: int) -> str:
+        """-5400 → "-PT1H30M", as libical 3 writes it (4 writes -PT5400S)."""
+        minutes, left = divmod(abs(seconds), 60)
+        days, minutes = divmod(minutes, 24 * 60)
+        parts = ((minutes // 60, "H"), (minutes % 60, "M"), (left, "S"))
+        clock = "".join(f"{n}{unit}" for n, unit in parts if n)
+        text = (f"{days}D" if days else "") + (f"T{clock}" if clock else "")
+        return ("-" if seconds < 0 else "") + "P" + (text or "T0S")
+
+    def duration_of(seconds: int) -> I.Duration:
+        return I.Duration.new_from_string(_length(seconds))
+
+    def trigger_of(seconds: int) -> I.Trigger:
+        return I.Trigger.new_from_string(_length(seconds))
+
+else:
+    PropertyClass = I.Property_Class
+    seconds_in = I.Duration.as_int
+    duration_of, trigger_of = I.Duration.new_from_int, I.Trigger.new_from_int
 
 
 # -- time zones --------------------------------------------------------------
@@ -202,7 +225,7 @@ def event_from_component(
     if end_t is not None:
         end = to_local(end_t)
     elif comp.get_first_property(I.PropertyKind.DURATION_PROPERTY):
-        end = start + timedelta(seconds=comp.get_duration().as_int())
+        end = start + timedelta(seconds=seconds_in(comp.get_duration()))
     else:
         end = start + (timedelta(days=1) if all_day else timedelta(0))
 
@@ -244,7 +267,7 @@ def event_from_component(
     ev.tentative = status is not None and status.get_status() == I.PropertyStatus.TENTATIVE
     klass = comp.get_first_property(I.PropertyKind.CLASS_PROPERTY)
     if klass is not None:
-        ev.private = klass.get_class() in (I.Property_Class.PRIVATE, I.Property_Class.CONFIDENTIAL)
+        ev.private = klass.get_class() in (PropertyClass.PRIVATE, PropertyClass.CONFIDENTIAL)
     if (
         comp.get_first_property(I.PropertyKind.ORGANIZER_PROPERTY) is not None
         or comp.get_first_property(I.PropertyKind.ATTENDEE_PROPERTY) is not None
@@ -254,7 +277,7 @@ def event_from_component(
     if travel:
         try:
             ev.travel_minutes = max(
-                0, I.Duration.new_from_string(travel.get_value_as_string()).as_int() // 60
+                0, seconds_in(I.Duration.new_from_string(travel.get_value_as_string())) // 60
             )
         except (TypeError, ValueError):
             pass
@@ -302,7 +325,8 @@ def _set_place(comp: I.Component, geo: tuple[float, float] | None, place: str) -
     while prop := x_property(comp, PLACE_PROPERTY):
         comp.remove_property(prop)
     if geo:
-        comp.add_property(I.Property.new_geo(I.Geo.new(*geo)))
+        # As text: from numbers, libical 4 writes 45.5019 as 45.501899999999.
+        comp.add_property(I.Property.new_from_string("GEO:{:.6f};{:.6f}".format(*geo)))
     if place:
         prop = I.Property.new_x(place)
         prop.set_x_name(PLACE_PROPERTY)
@@ -406,7 +430,7 @@ def _set_transp_class(comp: I.Component, ev: Event, base_ev: Event | None) -> No
         remove_all(comp, I.PropertyKind.CLASS_PROPERTY)
         if ev.private or base_ev is not None:
             comp.add_property(
-                I.Property.new_class(I.Property_Class.PRIVATE if ev.private else I.Property_Class.PUBLIC)
+                I.Property.new_class(PropertyClass.PRIVATE if ev.private else PropertyClass.PUBLIC)
             )
 
 
@@ -414,7 +438,7 @@ def _set_travel(comp: I.Component, minutes: int) -> None:
     while prop := x_property(comp, TRAVEL_PROPERTY):
         comp.remove_property(prop)
     if minutes > 0:
-        prop = I.Property.new_x(I.Duration.new_from_int(minutes * 60).as_ical_string())
+        prop = I.Property.new_x(duration_of(minutes * 60).as_ical_string())
         prop.set_x_name(TRAVEL_PROPERTY)
         prop.add_parameter(I.Parameter.new_value(I.ParameterValue.DURATION))
         comp.add_property(prop)
@@ -455,7 +479,7 @@ def _alarm_minutes(alarm: I.Component) -> int | None:
     trigger = prop.get_trigger()
     if trigger.is_bad_trigger() or not trigger.get_time().is_null_time():
         return None  # absolute trigger: kept as-is, but not shown as "minutes before"
-    return max(0, -trigger.get_duration().as_int() // 60)
+    return max(0, -seconds_in(trigger.get_duration()) // 60)
 
 
 # -- Event -> component ----------------------------------------------------------
@@ -560,7 +584,7 @@ def rrule_string(ev: Event) -> str | None:
 def _add_alarm(comp: I.Component, minutes: int, title: str) -> None:
     alarm = I.Component.new_valarm()
     alarm.add_property(I.Property.new_action(I.PropertyAction.DISPLAY))
-    trigger = I.Trigger.new_from_int(-minutes * 60)  # relative to the start
+    trigger = trigger_of(-minutes * 60)  # relative to the start
     alarm.add_property(I.Property.new_trigger(trigger))
     alarm.add_property(I.Property.new_description(title or "Reminder"))
     comp.add_component(alarm)
@@ -1134,7 +1158,8 @@ def busy_times(comp: I.Component) -> tuple[str, list[tuple[datetime, datetime]]]
     whose = comp.get_first_property(I.PropertyKind.ATTENDEE_PROPERTY)
     spans = []
     for wrong in properties(comp, I.PropertyKind.XLICERROR_PROPERTY):  # libical left it out
-        if "FREEBUSY" in (wrong.get_value_as_string() or ""):
+        text = wrong.get_value_as_string() or ""
+        if "FREEBUSY" in text and not text.startswith("No value"):  # "FREEBUSY:", never
             raise ValueError("Busy times that can't be read")
     for prop in properties(comp, I.PropertyKind.FREEBUSY_PROPERTY):
         kind = prop.get_first_parameter(I.ParameterKind.FBTYPE_PARAMETER)
@@ -1148,7 +1173,9 @@ def busy_times(comp: I.Component) -> tuple[str, list[tuple[datetime, datetime]]]
             if not (first.is_valid_time() and last.is_valid_time()):
                 raise ValueError("A time that doesn't exist")
             start = to_local(first)
-            length = timedelta(seconds=period.get_duration().as_int())
+            length = timedelta(seconds=seconds_in(period.get_duration()))
+            if not length and re.search("[1-9]", period.get_duration().as_ical_string() or ""):
+                raise ValueError("More than libical can count")
             end = start + length if last.is_null_time() else to_local(last)
         except (OverflowError, OSError) as e:
             raise ValueError("A time too far away") from e
@@ -1228,7 +1255,7 @@ def _due_alarm_minutes(alarm: I.Component) -> int | None:
     trigger = prop.get_trigger() if prop else None
     if trigger is None or trigger.is_bad_trigger() or not trigger.get_time().is_null_time():
         return None
-    return -trigger.get_duration().as_int() // 60
+    return -seconds_in(trigger.get_duration()) // 60
 
 
 def _set_due_alarm(comp: I.Component, minutes: int | None, title: str) -> None:

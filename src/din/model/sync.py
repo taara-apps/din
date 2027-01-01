@@ -31,11 +31,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urljoin
 
-from gi.repository import ICalGLib as I
-
 from . import caldav, ical
 from .caldav import DavError, Server
 from .files import atomic_write
+from .ical import I
 from .localstore import FileClient, plain_tzids, tzids_of
 
 MIRROR_PROPERTY = "X-DIN-MIRROR"  # which state file belongs to the copy

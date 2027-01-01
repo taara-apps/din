@@ -1,15 +1,13 @@
 # SPDX-FileCopyrightText: 2026 Nave Kuhar
 # SPDX-License-Identifier: GPL-3.0-or-later
 
+import re
 from datetime import date, datetime, timedelta
 
-import gi
 import pytest
 
-gi.require_version("ICalGLib", "3.0")
-from gi.repository import ICalGLib as I
-
 from din.model import ical
+from din.model.ical import I
 from din.model.models import Event, Freq
 
 
@@ -290,6 +288,23 @@ def test_small_recurrence_ids_stand_for_the_same_times(kind, extra):
         assert extra or isinstance(small[0][2], tuple)
 
 
+@pytest.mark.parametrize("minutes", [0, 10, 90, 1440, 1440 + 150, 7 * 1440])
+def test_a_reminder_is_written_as_it_is_read(minutes):
+    ev = Event("Standup", datetime(2026, 9, 21, 9), datetime(2026, 9, 21, 10), reminders=[minutes])
+    text = ical.component_from_event(ev).as_ical_string()
+    assert not re.search(r"TRIGGER:-PT\d{4,}S", text)  # as libical 4 would
+    assert roundtrip(ev).reminders == [minutes]
+
+
+def test_an_event_with_a_length_in_days():
+    for start, length in (("DTSTART;VALUE=DATE:20260901", "P3D"), ("DTSTART:20260901T100000", "P2DT1H")):
+        comp = I.Component.new_from_string(
+            f"BEGIN:VEVENT\r\nUID:a\r\n{start}\r\nDURATION:{length}\r\nEND:VEVENT\r\n"
+        )
+        ev = ical.event_from_component(comp, ical.builtin_zone)
+        assert ev.end - ev.start == (timedelta(days=3) if length == "P3D" else timedelta(days=2, hours=1))
+
+
 def test_place_roundtrip():
     ev = Event(
         "Dinner",
@@ -299,6 +314,7 @@ def test_place_roundtrip():
         geo=(45.5019, -73.5674),
         place="N123456",
     )
+    assert "GEO:45.501900;-73.567400" in ical.component_from_event(ev).as_ical_string()
     back = roundtrip(ev)
     assert back.geo == (45.5019, -73.5674) and back.place == "N123456"
     back.geo, back.place = None, ""
@@ -347,6 +363,9 @@ def test_the_gist_changes_only_with_what_a_person_sees():
     "trigger, minutes",
     [
         ("TRIGGER:-PT10M", 10),
+        ("TRIGGER:-P1D", 1440),
+        ("TRIGGER:-P1W", 7 * 1440),
+        ("TRIGGER:-P1DT2H30M", 1440 + 150),
         ("TRIGGER;RELATED=START:-PT10M", 10),
         ("TRIGGER;RELATED=END:-PT10M", None),  # before its end: kept, but not shown as "before"
         ("TRIGGER;VALUE=DATE-TIME:20260101T080000Z", None),

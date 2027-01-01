@@ -10,14 +10,11 @@ import time
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 
-import gi
 import pytest
-
-gi.require_version("ICalGLib", "3.0")
-from gi.repository import ICalGLib as I
 
 from din.model import ical
 from din.model.eds import Backend, _keep_exdates
+from din.model.ical import I
 from din.model.localstore import LocalStore
 from din.model.models import Event, Freq, Occurrence
 

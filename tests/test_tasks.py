@@ -6,13 +6,10 @@
 from dataclasses import replace
 from datetime import date, datetime
 
-import gi
 import pytest
 
-gi.require_version("ICalGLib", "3.0")
-from gi.repository import ICalGLib as I
-
 from din.model import ical
+from din.model.ical import I
 from din.model.models import Task
 from din.model.tasks import finish, numbered, with_steps
 

@@ -26,13 +26,12 @@ from pathlib import Path
 import gi
 
 gi.require_version("EDataServer", "1.2")
-gi.require_version("ICalGLib", "3.0")
 from gi.repository import EDataServer, Gio, GLib, GObject
-from gi.repository import ICalGLib as I
 
 from . import ical
 from .files import ACCOUNTS_DIR, atomic_write
 from .freetimes import Span
+from .ical import I
 
 FILE = "accounts.json"
 AFTER_CHANGE_S = 2  # a change made in Din is sent this long after the last one

@@ -36,6 +36,14 @@ On KDE, the deb leaves out `evolution-data-server`: Debian's and Ubuntu's asks f
 Keyring, which takes the place of KDE's wallet from the next login on, so other apps no
 longer find their passwords.
 
+On Arch, `arch/PKGBUILD` makes a package from the checkout, with the same Python packages in
+`/usr/lib/taara-din`. It asks for `python`, `python-gobject`, `python-cairo`, `python-lxml`,
+`python-yaml`, `gtk4`, `libadwaita`, `evolution-data-server`, `libical`,
+`gobject-introspection-runtime` (the descriptions of libxml2), `libsoup3`, `libsecret`, `dconf`
+and the two icon themes. Arch has libical 4, the others libical 3: Din uses the one libecal was
+built with (`model/ical.py`). The package has no updater, and `tools/build-packages.sh` and
+`tools/test-packages.sh` leave it out.
+
 The AppImage brings all of it: the deb's list from Ubuntu 26.04, with GTK, Python and the C
 library (`appimage_libs.py`). It uses the system's C library instead when
 that one is newer, so the system's graphics driver loads. From the system it needs FUSE
