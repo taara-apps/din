@@ -52,7 +52,7 @@ Reminders and preferences:
 - [x] A switch for each kind of notification
 - [x] Morning summary
 - [x] Working hours for each day
-- [x] Second calendar dates: Hijri, Hebrew and Chinese (Hindu dates left out: no small offline package is good enough)
+- [x] Second calendar dates: Hijri, Persian, Hebrew and Chinese (Hindu dates left out: no small offline package is good enough)
 
 Data:
 

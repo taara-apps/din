@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-01 14:37+0000\n"
+"POT-Creation-Date: 2027-01-01 15:01+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -366,77 +366,129 @@ msgstr ""
 msgid "Slate"
 msgstr ""
 
-#: src/din/model/otherdates.py:21
+#: src/din/model/otherdates.py:22
 msgid "Hijri (Umm al-Qura)"
 msgstr ""
 
-#: src/din/model/otherdates.py:21
-msgid "Hebrew"
-msgstr ""
-
-#: src/din/model/otherdates.py:21
-msgid "Chinese"
+#: src/din/model/otherdates.py:23
+msgid "Persian (Solar Hijri)"
 msgstr ""
 
 #: src/din/model/otherdates.py:24
-msgid "Muh"
+msgid "Hebrew"
 msgstr ""
 
 #: src/din/model/otherdates.py:25
-msgid "Saf"
-msgstr ""
-
-#: src/din/model/otherdates.py:26
-msgid "Rab I"
-msgstr ""
-
-#: src/din/model/otherdates.py:27
-msgid "Rab II"
-msgstr ""
-
-#: src/din/model/otherdates.py:28
-msgid "Jum I"
+msgid "Chinese"
 msgstr ""
 
 #: src/din/model/otherdates.py:29
-msgid "Jum II"
+msgid "Muh"
 msgstr ""
 
 #: src/din/model/otherdates.py:30
-msgid "Raj"
+msgid "Saf"
 msgstr ""
 
 #: src/din/model/otherdates.py:31
-msgid "Sha"
+msgid "Rab I"
 msgstr ""
 
 #: src/din/model/otherdates.py:32
-msgid "Ram"
+msgid "Rab II"
 msgstr ""
 
 #: src/din/model/otherdates.py:33
-msgid "Shaw"
+msgid "Jum I"
 msgstr ""
 
 #: src/din/model/otherdates.py:34
-msgid "Qad"
+msgid "Jum II"
 msgstr ""
 
 #: src/din/model/otherdates.py:35
+msgid "Raj"
+msgstr ""
+
+#: src/din/model/otherdates.py:36
+msgid "Sha"
+msgstr ""
+
+#: src/din/model/otherdates.py:37
+msgid "Ram"
+msgstr ""
+
+#: src/din/model/otherdates.py:38
+msgid "Shaw"
+msgstr ""
+
+#: src/din/model/otherdates.py:39
+msgid "Qad"
+msgstr ""
+
+#: src/din/model/otherdates.py:40
 msgid "Hij"
 msgstr ""
 
-#: src/din/model/otherdates.py:70
+#: src/din/model/otherdates.py:43
+msgid "Farv"
+msgstr ""
+
+#: src/din/model/otherdates.py:44
+msgid "Ordi"
+msgstr ""
+
+#: src/din/model/otherdates.py:45
+msgid "Khor"
+msgstr ""
+
+#: src/din/model/otherdates.py:46
+msgid "Tir"
+msgstr ""
+
+#: src/din/model/otherdates.py:47
+msgid "Mord"
+msgstr ""
+
+#: src/din/model/otherdates.py:48
+msgid "Shah"
+msgstr ""
+
+#: src/din/model/otherdates.py:49
+msgid "Mehr"
+msgstr ""
+
+#: src/din/model/otherdates.py:50
+msgid "Aban"
+msgstr ""
+
+#: src/din/model/otherdates.py:51
+msgid "Azar"
+msgstr ""
+
+#: src/din/model/otherdates.py:52
+msgid "Dey"
+msgstr ""
+
+#: src/din/model/otherdates.py:53
+msgid "Bahm"
+msgstr ""
+
+#: src/din/model/otherdates.py:54
+msgid "Esf"
+msgstr ""
+
+#: src/din/model/otherdates.py:106
 #, python-brace-format
 msgid "Month {n} (leap)"
 msgstr ""
 
-#: src/din/model/otherdates.py:70
+#: src/din/model/otherdates.py:106
 #, python-brace-format
 msgid "Month {n}"
 msgstr ""
 
-#: src/din/model/otherdates.py:92
+#: src/din/model/otherdates.py:128
 #, python-brace-format
 msgid "{day} {month}"
 msgstr ""
@@ -5413,8 +5465,8 @@ msgstr ""
 
 #: data/io.github.taara_apps.Din.metainfo.xml.in:27
 msgid ""
-"World clocks, a second time zone, and Hijri, Hebrew or Chinese dates beside "
-"the usual ones"
+"World clocks, a second time zone, and Hijri, Persian, Hebrew or Chinese "
+"dates beside the usual ones"
 msgstr ""
 
 #: data/io.github.taara_apps.Din.metainfo.xml.in:28
@@ -5525,143 +5577,149 @@ msgid ""
 msgstr ""
 
 #: data/io.github.taara_apps.Din.metainfo.xml.in:124
-msgid "Closing an event could make Din crash later. It can’t anymore."
+msgid ""
+"Persian dates can be shown beside the usual ones: choose the second calendar "
+"in Preferences, under Views and Time."
 msgstr ""
 
 #: data/io.github.taara_apps.Din.metainfo.xml.in:125
+msgid "Closing an event could make Din crash later. It can’t anymore."
+msgstr ""
+
+#: data/io.github.taara_apps.Din.metainfo.xml.in:126
 msgid ""
 "Monthly events open in the editor again, and an event from Outlook keeps its "
 "time zone when you change it. Thanks to Rick Anderson for both."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:126
+#: data/io.github.taara_apps.Din.metainfo.xml.in:127
 msgid ""
 "Changing all events of a series no longer overwrites those you had changed "
 "on their own."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:127
+#: data/io.github.taara_apps.Din.metainfo.xml.in:128
 msgid ""
 "Tasks keep their steps after Undo, and a task without a title is no longer "
 "lost."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:128
+#: data/io.github.taara_apps.Din.metainfo.xml.in:129
 msgid ""
 "A calendar or task list whose file is damaged says so, and comes back once "
 "the file is repaired."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:129
+#: data/io.github.taara_apps.Din.metainfo.xml.in:130
 msgid ""
 "Without internet, calendars from a link show soon after Din opens, not after "
 "half a minute, and Din no longer freezes on Wi‑Fi that has no working "
 "internet."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:130
+#: data/io.github.taara_apps.Din.metainfo.xml.in:131
 msgid ""
 "Quick add puts “december 25th at 5pm” in December, and understands years, "
 "names and “every morning 7am” better."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:131
+#: data/io.github.taara_apps.Din.metainfo.xml.in:132
 msgid ""
 "Once the Year view was turned on, Din could keep drawing while nothing "
 "happened. Dragging events takes less work too."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:132
+#: data/io.github.taara_apps.Din.metainfo.xml.in:133
 msgid ""
 "Memory is given back after you close a window, and Din takes less space on "
 "your disk."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:133
+#: data/io.github.taara_apps.Din.metainfo.xml.in:134
 msgid ""
 "Clearing the search in Preferences brings the pages back, and the agenda "
 "leaves out no days when you go to an earlier one."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:134
+#: data/io.github.taara_apps.Din.metainfo.xml.in:135
 msgid ""
 "Find a Time sees the other times of a repeating event, and guests who are "
 "always free."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:135
+#: data/io.github.taara_apps.Din.metainfo.xml.in:136
 msgid ""
 "A calendar from Evolution or GNOME keeps the name and color you chose last."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:136
+#: data/io.github.taara_apps.Din.metainfo.xml.in:137
 msgid ""
 "A Din that’s still starting or closing gets more time before you’re asked to "
 "close it."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:143
+#: data/io.github.taara_apps.Din.metainfo.xml.in:144
 msgid ""
 "Din finds times that suit your guests, understands more of what you type, "
 "and is quicker and lighter."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:145
+#: data/io.github.taara_apps.Din.metainfo.xml.in:146
 msgid ""
 "Find a Time, in an event with guests, shows when everyone is free, if your "
 "calendar’s account can tell."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:146
+#: data/io.github.taara_apps.Din.metainfo.xml.in:147
 msgid ""
 "Quick add forgives small mistakes, as in “dentist wendsday 330pm”, and "
 "“remind me 10 min before” sets the reminder."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:147
+#: data/io.github.taara_apps.Din.metainfo.xml.in:148
 msgid ""
 "A long agenda opens faster, changing events is quicker, and Din takes less "
 "memory once you leave it alone."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:148
+#: data/io.github.taara_apps.Din.metainfo.xml.in:149
 msgid "The chosen view, week or switch flows to the next one."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:149
+#: data/io.github.taara_apps.Din.metainfo.xml.in:150
 msgid ""
 "The AppImage opens on Arch Linux next to Evolution’s mail plugins, where it "
 "could hang."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:150
+#: data/io.github.taara_apps.Din.metainfo.xml.in:151
 msgid ""
 "When a Din that’s open doesn’t answer, opening it again offers to close it "
 "and start afresh."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:151
+#: data/io.github.taara_apps.Din.metainfo.xml.in:152
 msgid ""
 "On Debian 13, events with a video meeting link can be imported and synced."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:152
+#: data/io.github.taara_apps.Din.metainfo.xml.in:153
 msgid ""
 "The print window isn’t cut off anymore in a window of the usual size, nor "
 "are the day and week in the smallest one."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:153
+#: data/io.github.taara_apps.Din.metainfo.xml.in:154
 msgid ""
 "Pressing Ctrl and an arrow key right after moving an event out of view no "
 "longer causes a hidden error."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:160
+#: data/io.github.taara_apps.Din.metainfo.xml.in:161
 msgid "Din updates itself now, and narrow windows show everything."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:162
+#: data/io.github.taara_apps.Din.metainfo.xml.in:163
 msgid ""
 "Din updates itself: choose Check for Updates in the main menu, then Download "
 "and Install. The RPM and deb ask for your password, in your system’s own "
@@ -5669,207 +5727,207 @@ msgid ""
 "Flatpak shows you the steps."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:163
+#: data/io.github.taara_apps.Din.metainfo.xml.in:164
 msgid ""
 "If Din is open while it’s being updated, it tells you, with a button to "
 "quit, so that the new version opens next. An AppImage of a newer Din takes "
 "the place of an older one that’s open."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:164
+#: data/io.github.taara_apps.Din.metainfo.xml.in:165
 msgid ""
 "In a narrow window, no view runs past the edge anymore once the agenda has "
 "been open."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:165
+#: data/io.github.taara_apps.Din.metainfo.xml.in:166
 msgid ""
 "Trying out app icons is easier on the desktop: it loads its icons again "
 "once, when you’ve chosen."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:166
+#: data/io.github.taara_apps.Din.metainfo.xml.in:167
 msgid "New pictures for software stores."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:173
+#: data/io.github.taara_apps.Din.metainfo.xml.in:174
 msgid ""
 "Din is quicker, harder to lose a change in, and comes as an AppImage too, "
 "for Linux systems the other files are too new for."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:175
+#: data/io.github.taara_apps.Din.metainfo.xml.in:176
 msgid ""
 "Add an event from any app: a small Quick Add window, opened with a keyboard "
 "shortcut of your own."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:176
+#: data/io.github.taara_apps.Din.metainfo.xml.in:177
 msgid ""
 "Changes show as soon as you make them. Preferences open in under half the "
 "time, and search results come sooner."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:177
+#: data/io.github.taara_apps.Din.metainfo.xml.in:178
 msgid ""
 "A change that couldn’t be saved can be tried again, and Undo leaves alone "
 "what was changed somewhere else since."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:178
+#: data/io.github.taara_apps.Din.metainfo.xml.in:179
 msgid ""
 "Moving or dragging an event never loses it, also when the connection breaks "
 "off."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:179
+#: data/io.github.taara_apps.Din.metainfo.xml.in:180
 msgid ""
 "Swipe sideways on a touchpad or touchscreen to go to the next or previous "
 "days."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:180
+#: data/io.github.taara_apps.Din.metainfo.xml.in:181
 msgid "Tasks can show at the time they’re due, in the day and week views."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:181
+#: data/io.github.taara_apps.Din.metainfo.xml.in:182
 msgid "Five looks for the app icon, and Din can call itself Calendar."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:182
+#: data/io.github.taara_apps.Din.metainfo.xml.in:183
 msgid "Preferences are sorted anew, with an Advanced page."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:183
+#: data/io.github.taara_apps.Din.metainfo.xml.in:184
 msgid "French is complete."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:184
+#: data/io.github.taara_apps.Din.metainfo.xml.in:185
 msgid ""
 "The RPM and the deb are now called taara-din, as Debian and Ubuntu have "
 "another program called din. The command is taara-din as well."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:191
+#: data/io.github.taara_apps.Din.metainfo.xml.in:192
 msgid ""
 "Din 2.0 has a new look, its own online accounts, and much more to help you "
 "plan."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:192
+#: data/io.github.taara_apps.Din.metainfo.xml.in:193
 msgid "This update adds pictures and a fuller description for software stores."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:194
+#: data/io.github.taara_apps.Din.metainfo.xml.in:195
 msgid ""
 "A new look, in light and dark, with its own icons, and movement that shows "
 "where things went."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:195
+#: data/io.github.taara_apps.Din.metainfo.xml.in:196
 msgid ""
 "Online accounts in Din: iCloud, Nextcloud and other calendar servers. They "
 "sync by themselves, and your changes wait when you’re offline."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:196
+#: data/io.github.taara_apps.Din.metainfo.xml.in:197
 msgid ""
 "Move many things at once: drag several events together, copy with Alt, line "
 "them up, and drag a task onto the hours to set time aside."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:197
+#: data/io.github.taara_apps.Din.metainfo.xml.in:198
 msgid "Repeating events can change from one day on, with This and Following."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:198
+#: data/io.github.taara_apps.Din.metainfo.xml.in:199
 msgid ""
 "Templates and countdowns for events you add often, and for those you look "
 "forward to."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:199
+#: data/io.github.taara_apps.Din.metainfo.xml.in:200
 msgid ""
 "Hard to lose anything: a backup every day, restored in two clicks, and "
 "Recently Deleted for 30 days."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:200
+#: data/io.github.taara_apps.Din.metainfo.xml.in:201
 msgid ""
 "More about your days: tasks with steps and reminders, working hours, "
 "holidays of 250 countries, and Hijri, Hebrew or Chinese dates beside the "
 "usual ones."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:201
+#: data/io.github.taara_apps.Din.metainfo.xml.in:202
 msgid "Quick Add understands more, and marks what it understood as you type."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:202
+#: data/io.github.taara_apps.Din.metainfo.xml.in:203
 msgid ""
 "On touchscreens, tap an event to pick it up, and hold another to bring it "
 "along."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:203
+#: data/io.github.taara_apps.Din.metainfo.xml.in:204
 msgid "An RPM and a deb beside the Flatpak, for Fedora, Ubuntu and Debian."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:204
+#: data/io.github.taara_apps.Din.metainfo.xml.in:205
 msgid "The Flatpak has its translations again. French was missing from 1.0.0."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:211
+#: data/io.github.taara_apps.Din.metainfo.xml.in:212
 msgid "The first release of Din 2.0."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:217
+#: data/io.github.taara_apps.Din.metainfo.xml.in:218
 msgid ""
 "Din 1.0 keeps your calendars safe on your computer and fits right into GNOME."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:219
+#: data/io.github.taara_apps.Din.metainfo.xml.in:220
 msgid ""
 "Calendars on your computer are plain iCalendar files that Din writes safely, "
 "keeping a backup of each one’s previous version. Your existing calendars are "
 "moved over by themselves."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:220
+#: data/io.github.taara_apps.Din.metainfo.xml.in:221
 msgid ""
 "They show in GNOME Calendar and the top bar, and GNOME reminds you of your "
 "events even while Din is closed."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:221
+#: data/io.github.taara_apps.Din.metainfo.xml.in:222
 msgid "Click an event to see its details at a glance."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:222
+#: data/io.github.taara_apps.Din.metainfo.xml.in:223
 msgid ""
 "Repeating events are set on their own page, described in a plain sentence."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:223
+#: data/io.github.taara_apps.Din.metainfo.xml.in:224
 msgid "Show your calendar in any time zone, for working with a team abroad."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:224
+#: data/io.github.taara_apps.Din.metainfo.xml.in:225
 msgid ""
 "Imports can be undone, big ones show their progress, and you can drop "
 "calendar files on the window."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:225
+#: data/io.github.taara_apps.Din.metainfo.xml.in:226
 msgid ""
 "Dates follow your region, the window works down to phone size, and screen "
 "readers hear each event’s day and calendar."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:226
+#: data/io.github.taara_apps.Din.metainfo.xml.in:227
 msgid "Weather and place lookups stay off until you turn them on."
 msgstr ""
 
-#: data/io.github.taara_apps.Din.metainfo.xml.in:232
+#: data/io.github.taara_apps.Din.metainfo.xml.in:233
 msgid "The first release of Din, part of the Taara family of apps."
 msgstr ""

@@ -75,6 +75,7 @@
       <choices>
         <choice value=""/>
         <choice value="hijri"/>
+        <choice value="persian"/>
         <choice value="hebrew"/>
         <choice value="chinese"/>
       </choices>

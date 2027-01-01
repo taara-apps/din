@@ -3,9 +3,9 @@
 
 """Dates of a second calendar, shown small beside the usual ones.
 
-Each calendar needs a small package that works it out offline (they come with the
-Flatpak). One that isn't installed isn't offered. A date outside the years a package
-knows has no text, rather than a wrong one."""
+Each calendar but the Persian one needs a small package that works it out offline (they come
+with the Flatpak). One that isn't installed isn't offered. A date outside the years that are
+known has no text, rather than a wrong one."""
 
 from __future__ import annotations
 
@@ -16,9 +16,14 @@ from typing import NamedTuple
 
 from ..i18n import N_, _
 
-HIJRI, HEBREW, CHINESE = "hijri", "hebrew", "chinese"
+HIJRI, PERSIAN, HEBREW, CHINESE = "hijri", "persian", "hebrew", "chinese"
 PACKAGES = {HIJRI: "hijridate", HEBREW: "pyluach", CHINESE: "lunardate"}
-NAMES = {HIJRI: N_("Hijri (Umm al-Qura)"), HEBREW: N_("Hebrew"), CHINESE: N_("Chinese")}
+NAMES = {
+    HIJRI: N_("Hijri (Umm al-Qura)"),
+    PERSIAN: N_("Persian (Solar Hijri)"),
+    HEBREW: N_("Hebrew"),
+    CHINESE: N_("Chinese"),
+}
 # Short enough for a day of the month view.
 HIJRI_MONTHS = [
     N_("Muh"),
@@ -34,6 +39,21 @@ HIJRI_MONTHS = [
     N_("Qad"),
     N_("Hij"),
 ]
+PERSIAN_MONTHS = [
+    N_("Farv"),
+    N_("Ordi"),
+    N_("Khor"),
+    N_("Tir"),
+    N_("Mord"),
+    N_("Shah"),
+    N_("Mehr"),
+    N_("Aban"),
+    N_("Azar"),
+    N_("Dey"),
+    N_("Bahm"),
+    N_("Esf"),
+]
+PERSIAN_YEARS = range(1800, 2124)  # those the 33-year rule below is right for
 CHINESE_YEARS = range(1901, 2100)  # what lunardate has tables for
 
 
@@ -44,7 +64,7 @@ class OtherDate(NamedTuple):
 
 
 def available() -> list[str]:
-    return [kind for kind, package in PACKAGES.items() if find_spec(package) is not None]
+    return [kind for kind in NAMES if kind not in PACKAGES or find_spec(PACKAGES[kind]) is not None]
 
 
 def _hijri(d: date) -> OtherDate:
@@ -52,6 +72,22 @@ def _hijri(d: date) -> OtherDate:
 
     found = Gregorian(d.year, d.month, d.day).to_hijri()
     return OtherDate(found.day, _(HIJRI_MONTHS[found.month - 1]), found.year)
+
+
+def _persian(d: date) -> OtherDate | None:
+    if d.year not in PERSIAN_YEARS:
+        return None
+
+    def new_year(year: int) -> int:  # 8 of every 33 years have a day more
+        return 226895 + 365 * (year - 1) + (8 * year + 21) // 33
+
+    year = d.year - 621
+    if d.toordinal() < new_year(year):
+        year -= 1
+    days = d.toordinal() - new_year(year)
+    # Six months of 31 days, then 30; the last one has 29, or 30 in a longer year.
+    month, day = divmod(days, 31) if days < 186 else divmod(days - 6, 30)
+    return OtherDate(day + 1, _(PERSIAN_MONTHS[month]), year)
 
 
 def _hebrew(d: date) -> OtherDate:
@@ -74,7 +110,7 @@ def _chinese(d: date) -> OtherDate | None:
 @lru_cache(maxsize=2000)
 def other_date(kind: str, d: date) -> OtherDate | None:
     """None if that calendar isn't there, or doesn't know the date."""
-    work_out = {HIJRI: _hijri, HEBREW: _hebrew, CHINESE: _chinese}.get(kind)
+    work_out = {HIJRI: _hijri, PERSIAN: _persian, HEBREW: _hebrew, CHINESE: _chinese}.get(kind)
     if work_out is None:
         return None
     try:

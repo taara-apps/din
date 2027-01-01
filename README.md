@@ -229,7 +229,7 @@ Din makes a backup of your calendars and task lists every day (**Preferences →
 Preferences (`Ctrl+,`) apply right away. The window has a page for each of these, and a search of its own.
 
 - **General:** the system's style, light or dark; a compact mode; the look of the app icon (Night, Glow, Print, Windows or KDE; not in the Flatpak yet, which can't change it); the view Din opens with; and for new events, the calendar they go in, their length, reminders for timed and all-day events, and what dragging snaps to.
-- **Views and Time:** first day of the week, whether the week view shows 7, 4 or 3 days, hiding weekends, week numbers, tasks in the calendar (all day, or at the time they’re due), the Year view, and a **second calendar**: Hijri, Hebrew or Chinese dates beside the usual ones, worked out on your computer. Also 12 or 24-hour times (the system's setting unless you choose), the time zone Din shows times in, a second time zone next to the hours, and working hours: different ones for each day, and whether to shade the time outside them in the day and week views.
+- **Views and Time:** first day of the week, whether the week view shows 7, 4 or 3 days, hiding weekends, week numbers, tasks in the calendar (all day, or at the time they’re due), the Year view, and a **second calendar**: Hijri, Persian, Hebrew or Chinese dates beside the usual ones, worked out on your computer. Also 12 or 24-hour times (the system's setting unless you choose), the time zone Din shows times in, a second time zone next to the hours, and working hours: different ones for each day, and whether to shade the time outside them in the day and week views.
 - **Calendars:** everything under [Calendars](#calendars).
 - **Accounts:** adding and removing them, how often they sync (every 15 minutes unless you choose), and whether to sync on mobile data.
 - **Notifications:** a switch for each kind (events, time to leave, tasks due with **Mark as Done**, and a morning summary of the day), how long Snooze waits, missed reminders, reminders from a small helper while Din is closed, and starting at login (see below).
@@ -342,7 +342,7 @@ src/din/
     templates.py    events you add often
     tasks.py        steps, repeating and finishing tasks
     workhours.py    working hours for each day
-    otherdates.py   Hijri, Hebrew and Chinese dates
+    otherdates.py   Hijri, Persian, Hebrew and Chinese dates
     files.py        Din's data folder and safe file writing
     holidays.py     public holidays, by country and region
     meetings.py     video meeting links (Google Meet, Zoom, Teams…) for the Join button
