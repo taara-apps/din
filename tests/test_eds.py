@@ -380,12 +380,16 @@ def details(o):
 SAID = ("Agenda", [10], ["sam@example.com"])  # by the others
 
 
-def change(backend, o, scope, **changes):
+def with_changes(backend, o, changes):
     edited = o.event.clone(**{"start": o.start, "end": o.end} | changes)
     edited.calendar = changes.get("calendar", o.event.calendar)
     edited.set_rule(backend.series(o).rule())
     edited.uid, edited.raw = o.event.uid, o.event.raw
-    return backend.save(o, edited, scope)
+    return edited
+
+
+def change(backend, o, scope, **changes):
+    return backend.save(o, with_changes(backend, o, changes), scope)
 
 
 def test_a_different_one_moved_with_all_others(backend, cal, one_different):
@@ -444,6 +448,109 @@ def test_a_different_one_to_another_calendar(backend, cal, kind, one_different):
     change(backend, one_different, Scope.ALL, calendar=other.uid)
     settle(backend, lambda: len(occs(backend, other)) == 5 and not occs(backend, cal))
     assert occs(backend, cal) == [] and [details(x) for x in occs(backend, other)] == before
+
+
+def planned(backend, o, scope, **changes):
+    """change(), but not written yet."""
+    return backend.plan_save(o, with_changes(backend, o, changes), scope)
+
+
+@pytest.mark.parametrize("away", [False, True])
+def test_a_change_still_being_written_is_kept_when_all_change(backend, cal, one_different, away):
+    """The disk or a server is slow: another one was changed on its own just before, and
+    that isn't stored yet when all of them are changed, or moved to another calendar."""
+    there = new_calendar(backend, "file", "Another", "#3584e4") if away else cal
+    first = planned(backend, occs(backend, cal)[3], Scope.THIS, title="Mine")
+    then = planned(backend, one_different, Scope.ALL, location="Room 1", calendar=there.uid)
+    first()
+    then()
+    settle(backend, lambda: occs(backend, there, "Mine") and len(occs(backend, there, "With Ana")) == 1)
+    titles = ["Standup", "With Ana", "Standup", "Mine", "Standup"]
+    assert [x.event.title for x in occs(backend, there)] == titles
+
+
+def test_all_moved_from_another_than_the_different_one(backend, cal, one_different):
+    """The different one still takes the place of its own: it doesn't show beside it."""
+    o, hour = occs(backend, cal)[3], timedelta(hours=1)
+    change(backend, o, Scope.ALL, start=o.start + hour, end=o.end + hour)
+    settle(backend, lambda: [x.start.hour for x in occs(backend, cal)] == [11] * 5)
+    days = [f"{x.start:%m-%d %H} {x.event.title}" for x in occs(backend, cal)]
+    assert days[:2] == ["10-15 11 Standup", "10-22 11 With Ana"] and len(days) == 5
+
+
+@pytest.mark.parametrize("away", [False, True])
+@pytest.mark.parametrize("nth", [0, 1])
+@pytest.mark.parametrize("later", [0, 2])
+def test_all_changed_twice_before_the_first_is_stored(backend, cal, one_different, away, nth, later):
+    """The first one moved the series, so the second finds the different one elsewhere."""
+    there, hour = new_calendar(backend, "file", "Another", "#3584e4") if away else cal, timedelta(hours=1)
+    o, different = occs(backend, cal)[nth], one_different
+    first = planned(backend, o, Scope.ALL, start=o.start + hour, end=o.end + hour)
+    times = {"start": different.start + later * hour, "end": different.end + later * hour}
+    then = planned(backend, different, Scope.ALL, location="Room 1", calendar=there.uid, **times)
+    first()
+    then()
+    expected = [(10 + later, "Standup"), (11 + later, "With Ana"), *[(10 + later, "Standup")] * 3]
+    settle(backend, lambda: [(x.start.hour, x.event.title) for x in occs(backend, there)] == expected)
+    assert [(x.start.hour, x.event.title) for x in occs(backend, there)] == expected
+
+
+@pytest.fixture
+def named_in_utc(backend, cal):
+    """A weekly meeting at 10 in Toronto. Another app changed its second time, and wrote in
+    UTC which one that is."""
+    made = []
+    for more in (
+        "SUMMARY:Standup\nDTSTART;TZID=America/Toronto:20261015T100000\n"
+        "DTEND;TZID=America/Toronto:20261015T110000\nRRULE:FREQ=WEEKLY;COUNT=5\n",
+        "SUMMARY:With Ana\nRECURRENCE-ID:20261022T140000Z\n"
+        "DTSTART;TZID=America/Toronto:20261022T110000\nDTEND;TZID=America/Toronto:20261022T120000\n",
+    ):
+        made.append(I.Component.new_from_string(f"BEGIN:VEVENT\nUID:utc\n{more}END:VEVENT\n"))
+    cal.client.add_timezone_sync(I.Timezone.get_builtin_timezone("America/Toronto"), None)
+    backend._put(cal.client, made)
+    settle(backend, lambda: len(occs(backend, cal)) == 5 and occs(backend, cal, "With Ana"))
+    return occs(backend, cal, "With Ana")[0]
+
+
+@pytest.mark.parametrize("scope", [Scope.THIS, Scope.ALL, Scope.FUTURE])
+@pytest.mark.parametrize("later", [0, 1])
+def test_one_named_in_utc_still_takes_its_place(backend, cal, named_in_utc, scope, later):
+    """Otherwise both would show. The others stay at 10, or 11, when the clocks change."""
+    o, hour = named_in_utc, timedelta(hours=later)
+    change(backend, o, scope, title="Sync", start=o.start + hour, end=o.end + hour)
+    n = {Scope.THIS: 1, Scope.ALL: 5, Scope.FUTURE: 4}[scope]
+    settle(backend, lambda: len(occs(backend, cal, "Sync")) == n and len(occs(backend, cal)) == 5)
+    days = ["10-15", "10-22", "10-29", "11-05", "11-12"]
+    assert [f"{x.start:%m-%d}" for x in occs(backend, cal)] == days
+    before, after = 10 + (later if scope == Scope.ALL else 0), 10 + (later if scope != Scope.THIS else 0)
+    assert [x.start.hour for x in occs(backend, cal)] == [before, 11 + later, after, after, after]
+
+
+def test_one_of_a_series_in_utc_is_changed(backend, cal):
+    start = datetime(2026, 10, 15, 10)
+    meeting = Event("Standup", start, start + timedelta(hours=1), tzid="UTC")
+    backend.create(cal.uid, meeting.set_rule({"freq": Freq.WEEKLY, "count": 3}))
+    settle(backend, lambda: len(occs(backend, cal)) == 3)
+    change(backend, occs(backend, cal)[1], Scope.THIS, title="With Ana")
+    settle(backend, lambda: occs(backend, cal, "With Ana"))
+    assert [x.event.title for x in occs(backend, cal)] == ["Standup", "With Ana", "Standup"]
+
+
+@pytest.mark.parametrize("scope", [Scope.ALL, Scope.FUTURE])
+def test_all_day_ones_stay_on_their_day_when_one_with_a_time_moves(backend, cal, scope):
+    start, day, hour = datetime(2026, 10, 15), timedelta(days=1), timedelta(hours=1)
+    off = Event("Off", start, start + day, all_day=True)
+    backend.create(cal.uid, off.set_rule({"freq": Freq.WEEKLY, "count": 4}))
+    settle(backend, lambda: len(occs(backend, cal)) == 4)
+    o, at = occs(backend, cal)[1], datetime(2026, 10, 22, 14)
+    change(backend, o, Scope.THIS, title="Half", all_day=False, start=at, end=at + hour)
+    settle(backend, lambda: occs(backend, cal, "Half"))
+    o = occs(backend, cal, "Half")[0]
+    change(backend, o, scope, start=o.start - hour, end=o.end - hour)
+    times = ["10-15 00", "10-22 13", "10-29 00", "11-05 00"]
+    settle(backend, lambda: sorted(f"{x.start:%m-%d %H}" for x in occs(backend, cal)) == times)
+    assert sorted(f"{x.start:%m-%d %H}" for x in occs(backend, cal)) == times
 
 
 def test_all_day_and_back_keeps_deleted_occurrences(backend, cal):

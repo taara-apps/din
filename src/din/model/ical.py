@@ -704,11 +704,15 @@ def strip_recurrence(comp: I.Component) -> None:
 
 
 def set_recurrence_id(comp: I.Component, rid: I.Time) -> None:
-    """Set RECURRENCE-ID with a proper TZID parameter (libical's setter drops it)."""
+    """Set RECURRENCE-ID with a proper TZID parameter, or a Z for UTC (libical's setter
+    drops them)."""
     remove_all(comp, I.PropertyKind.RECURRENCEID_PROPERTY)
     ecomp = ECal.Component.new_from_icalcomponent(comp)
     zone = rid.get_timezone()
-    tzid = None if rid.is_date() or rid.is_utc() or zone is None else plain_tzid(zone.get_tzid())
+    if rid.is_utc():
+        tzid = "UTC"
+    else:
+        tzid = None if rid.is_date() or zone is None else plain_tzid(zone.get_tzid())
     ecomp.set_recurid(
         ECal.ComponentRange.new(ECal.ComponentRangeKind.SINGLE, ECal.ComponentDateTime.new(rid, tzid))
     )
@@ -824,6 +828,15 @@ def read_kept(text: str) -> tuple[list[I.Component], list[I.Timezone], Resolver]
         return zones.get(plain_tzid(tzid)) or builtin_zone(plain_tzid(tzid))
 
     return comps, list(zones.values()), resolve
+
+
+def rid_in_series(rid: I.Time, series: I.Component, resolve: Resolver) -> I.Time:
+    """A recurrence id by the clock its series goes by: other apps may write it in UTC."""
+    start, _tzid = prop_time(series, I.PropertyKind.DTSTART_PROPERTY, resolve)
+    if start is None or start.is_date() or rid.is_date():
+        return rid
+    zone = start.get_timezone()
+    return rid if zone is None or rid.get_timezone() is None else rid.convert_to_zone(zone)
 
 
 def split_series(comp: I.Component, rid: I.Time, master: I.Component, resolve: Resolver) -> I.Component:

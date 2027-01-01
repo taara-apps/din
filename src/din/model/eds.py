@@ -2079,7 +2079,7 @@ class Backend(GObject.Object):
             mod = MOD_TYPES[scope]
         if scope == Scope.FUTURE and occ.is_instance:
             return self._plan_split(occ, comp, cal, zones, alone)
-        if alone is not None and ical.is_recurring(comp):
+        if occ.is_instance and scope == Scope.ALL and ical.is_recurring(comp):
             return self._plan_whole(occ, comp, cal, zones, alone)
 
         def op() -> None:
@@ -2089,27 +2089,45 @@ class Backend(GObject.Object):
         return op
 
     def _plan_whole(
-        self, occ: Occurrence, comp: I.Component, cal: Calendar, zones: list, alone: I.Component
+        self, occ: Occurrence, comp: I.Component, cal: Calendar, zones: list, alone: I.Component | None
     ) -> Callable[[], None]:
-        """The series becomes comp, and occ, which is different from the others, alone."""
-        changed = self._changed_ones(occ, cal, alone)
-        ical.move_recurrence_ids(changed, self.series(occ).raw, comp, cal.resolve_zone)
-        batch, uid = self.batch([cal.uid]), occ.event.uid
+        """The series becomes comp, and occ, if it's different from the others, alone. Others
+        that were changed on their own keep taking the place of theirs: Din's own files see to
+        that (see localstore.py), Evolution doesn't."""
+        batch, uid, was = self.batch([cal.uid]), occ.event.uid, self.series(occ).raw.clone()
+        client = cal.client
 
         def op() -> None:
             with batch:
-                self._add_zones(cal.client, zones)
-                self._replace(cal.client, {uid: [comp, *changed]})
+                self._add_zones(client, zones)
+                changed = self._changed_ones(cal, was, comp, alone)
+                there = [c for c in self._stored(client, uid) if not c.get_recurrenceid().is_null_time()]
+                stay = {self._rid_key(cal, c) for c in there} == {self._rid_key(cal, c) for c in changed}
+                if alone is None and (stay or hasattr(client, "batch")):
+                    client.modify_object_sync(comp, ECal.ObjModType.ALL, FLAGS, None)
+                else:
+                    self._replace(client, {uid: [comp, *changed]})
 
         return op
 
-    def _changed_ones(self, occ: Occurrence, cal: Calendar, alone: I.Component | None) -> list[I.Component]:
-        """The occurrences of its series that were changed on their own, with alone for occ."""
-        found = [c.clone() for c in cal.components(occ.event.uid) if not c.get_recurrenceid().is_null_time()]
-        if alone is None:
-            return found
-        key = ical.time_key(ical.rid_time(occ.rid))
-        return [alone if self._rid_key(cal, c) == key else c for c in found]
+    def _changed_ones(
+        self, cal: Calendar, was: I.Component, comp: I.Component, alone: I.Component | None
+    ) -> list[I.Component]:
+        """On the worker: the occurrences that were changed on their own, for the series comp,
+        which was was when this was planned. alone: one of them, changed as well. They're read
+        as they're stored now: they, or the whole series, may have changed since."""
+        stored, resolve = [c.clone() for c in self._stored(cal.client, was.get_uid())], cal.resolve_zone
+        found = [c for c in stored if not c.get_recurrenceid().is_null_time()]
+        now = next((c for c in stored if c.get_recurrenceid().is_null_time()), was)
+        mine = []
+        if alone is not None:
+            there, moved = alone.clone(), alone.clone()
+            ical.move_recurrence_ids([there], was, now, resolve)  # which one it is by now
+            ical.move_recurrence_ids([moved], was, comp, resolve)
+            key, mine = self._rid_key(cal, there), [moved]
+            found = [c for c in found if self._rid_key(cal, c) != key]
+        ical.move_recurrence_ids(found, now, comp, resolve)
+        return [*found, *mine]
 
     def _changed_alone(self, occ: Occurrence) -> bool:
         """Is occ one of a series, and different from the others?"""
@@ -2147,8 +2165,10 @@ class Backend(GObject.Object):
         out.all_day = series.all_day
         if (edited.tzid or ical.local_tzid()) == (was.tzid or ical.local_tzid()) or series.all_day:
             out.tzid, out.zone = series.tzid, series.zone
-        by = edited.start - occ.start
-        out.start = start + (timedelta(days=by.days) if series.all_day else by)
+        if series.all_day:  # the others have no time, so only another day moves them
+            out.start = start + (edited.start.date() - occ.start.date())
+        else:
+            out.start = start + (edited.start - occ.start)
         longer = edited.duration != occ.end - occ.start and was.all_day == series.all_day
         out.end = out.start + (edited.duration if longer else series.duration)
         return plain, out
@@ -2195,7 +2215,9 @@ class Backend(GObject.Object):
         steps here, not by the calendar, so that its UID is known. alone: the first one, if
         it's different from the others."""
         master, client, uid = self.series(occ).raw.clone(), cal.client, occ.event.uid
-        rid, batch, changed = ical.rid_time(occ.rid), self.batch([cal.uid]), self._changed_from(occ)
+        rid = ical.rid_in_series(ical.rid_time(occ.rid), master, cal.resolve_zone)
+        batch, changed = self.batch([cal.uid]), self._changed_from(occ)
+        ical.set_recurrence_id(comp, rid)
 
         def op() -> str:
             now = datetime.now()
@@ -2225,24 +2247,21 @@ class Backend(GObject.Object):
         new = self.calendars[edited.calendar]
         master, me = self.series(occ), new.email or None
         alone = self._alone(occ, edited, me) if self._changed_alone(occ) else None
-        extras = self._changed_ones(occ, old, alone)
         if alone is not None:
             occ, edited = self._for_the_others(occ, edited)
         if occ.is_instance:
             self._move_series(occ, edited, whole=True)
         comp = ical.component_from_event(edited, master.raw, me=me)
         _keep_exdates(master.raw, comp, old.resolve_zone)
-        ical.move_recurrence_ids(extras, master.raw, comp, old.resolve_zone)
-        uid = occ.event.uid
-        zones = [old.resolve_zone(tzid) for c in (comp, *extras) for tzid in tzids_of(c)]
-        if not edited.all_day:
-            zones.append(ical.zone_of(edited))  # it may have been given another
-
+        uid, series = occ.event.uid, master.raw.clone()
+        own = [] if edited.all_day else [ical.zone_of(edited)]  # it may have been given another
         batch = self.batch([old.uid, new.uid])
 
         def op() -> None:
             with batch:
-                self._add_zones(new.client, zones)
+                extras = self._changed_ones(old, series, comp, alone)
+                zones = [old.resolve_zone(tzid) for c in (comp, *extras) for tzid in tzids_of(c)]
+                self._add_zones(new.client, [*zones, *own])
                 put_back = self._replace(new.client, {uid: [comp, *extras]})  # there may be a copy
                 self._take_out(old.client, uid, partial(put_back, uid))
 
@@ -2303,7 +2322,7 @@ class Backend(GObject.Object):
             return lambda: self._deleted(cal, [one], occ.event.uid, one=True, changed=changed)
         # This and following: a series of its own, that begins here as the rule has it
         # (not as this occurrence was changed), with the later changed occurrences.
-        at = ical.rid_time(occ.rid)
+        at = ical.rid_in_series(ical.rid_time(occ.rid), master.raw, cal.resolve_zone)
         start = ical.to_local(at)
         first = Occurrence(master, start, start + master.duration, at)
         rest = master.clone(start=first.start, end=first.end)
