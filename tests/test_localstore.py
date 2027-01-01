@@ -325,7 +325,7 @@ def edited_occurrence(client, uid, n, mod, title=None, hours=0) -> I.Component:
     )[n]
     move = timedelta(hours=hours)
     edited = series.clone(title=title or series.title, start=start + move, end=end + move)
-    comp = ical.component_from_event(edited, master, zone_for=client._resolve)
+    comp = ical.component_from_event(edited, master)
     if mod == THIS:
         ical.strip_recurrence(comp)
     ical.set_recurrence_id(comp, rid)
@@ -360,9 +360,9 @@ def test_other_apps_files_survive_import_and_edit(store, name):
         if c.isa() == I.ComponentKind.VEVENT_COMPONENT and c.get_recurrenceid().is_null_time()
     ]:
         ev = ical.event_from_component(comp, client._resolve)
-        edited = ical.component_from_event(
-            ev.clone(title=ev.title + " (edited)"), comp, zone_for=client._resolve
-        )
+        edited = ical.component_from_event(ev.clone(title=ev.title + " (edited)"), comp)
+        for kind in (I.PropertyKind.DTSTART_PROPERTY, I.PropertyKind.DTEND_PROPERTY):
+            assert prop_text(edited, kind) == prop_text(comp, kind)
         client.modify_object_sync(edited, ALL)
     text = client.file.path.read_text()
     for x_name in X_NAMES[name]:

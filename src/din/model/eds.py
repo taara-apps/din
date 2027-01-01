@@ -25,7 +25,7 @@ import uuid
 from bisect import bisect_left, bisect_right
 from calendar import isleap
 from collections import defaultdict
-from collections.abc import Callable, Collection, Iterator
+from collections.abc import Callable, Collection, Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, contextmanager, nullcontext
 from dataclasses import dataclass, field
@@ -1796,10 +1796,9 @@ class Backend(GObject.Object):
         )
 
     @staticmethod
-    def _add_zones(client: ECal.Client, tzids: list[str | None]) -> None:
-        for tzid in tzids:
-            zone = ical.builtin_zone(tzid)
-            if zone is not None and tzid != "UTC":
+    def _add_zones(client: ECal.Client, zones: Iterable[I.Timezone | None]) -> None:
+        for zone in zones:
+            if zone is not None and zone.get_tzid() != "UTC":
                 try:
                     client.add_timezone_sync(zone, None)
                 except GLib.Error:
@@ -1861,10 +1860,10 @@ class Backend(GObject.Object):
     def plan_create(self, calendar_uid: str, ev: Event) -> Callable[[], str]:
         client = self.calendars[calendar_uid].client
         comp = ical.component_from_event(ev, me=self.calendars[calendar_uid].email or None)
-        tzids = [ev.tzid or ical.local_tzid()] if not ev.all_day else []
+        zones = [ical.zone_of(ev)] if not ev.all_day else []
 
         def op() -> str:
-            self._add_zones(client, tzids)
+            self._add_zones(client, zones)
             return client.create_object_sync(comp, FLAGS, None)[1]
 
         return op
@@ -1879,7 +1878,7 @@ class Backend(GObject.Object):
         if edited.calendar and edited.calendar != cal.uid and scope == Scope.ALL:
             return self._plan_move_to_calendar(occ, edited, cal)
         client, me = cal.client, cal.email or None
-        tzids = [edited.tzid or ical.local_tzid()] if not edited.all_day else []
+        zones = [ical.zone_of(edited)] if not edited.all_day else []
         if not occ.is_instance:
             comp, mod = ical.component_from_event(edited, occ.event.raw, me=me), ECal.ObjModType.ALL
         elif scope == Scope.ALL:
@@ -1903,10 +1902,10 @@ class Backend(GObject.Object):
             ical.set_recurrence_id(comp, ical.rid_time(occ.rid))
             mod = MOD_TYPES[scope]
         if scope == Scope.FUTURE and occ.is_instance:
-            return self._plan_split(occ, comp, cal, tzids)
+            return self._plan_split(occ, comp, cal, zones)
 
         def op() -> None:
-            self._add_zones(client, tzids)
+            self._add_zones(client, zones)
             client.modify_object_sync(comp, mod, FLAGS, None)
 
         return op
@@ -1937,7 +1936,7 @@ class Backend(GObject.Object):
             edited.move_rule((new.date() - old.date()).days, new.date())
             if whole:
                 start = _first_after_move(edited, began, old, new) or start
-        edited.start = start if edited.all_day else ical.from_zone(start, edited.tzid or ical.local_tzid())
+        edited.start = start if edited.all_day else ical.from_zone(start, edited.tzid, edited.zone)
         edited.end = edited.start + duration
 
     def is_first(self, occ: Occurrence) -> bool:
@@ -1946,7 +1945,7 @@ class Backend(GObject.Object):
         start, _tzid = ical.prop_time(self.series(occ).raw, kind, cal.resolve_zone)
         return start is not None and ical.time_key(start) == ical.time_key(ical.rid_time(occ.rid))
 
-    def _plan_split(self, occ: Occurrence, comp: I.Component, cal: Calendar, tzids: list[str]):
+    def _plan_split(self, occ: Occurrence, comp: I.Component, cal: Calendar, zones: list):
         """This and the following occurrences become an event of their own. Done in two
         steps here, not by the calendar, so that its UID is known."""
         master, client, uid = self.series(occ).raw.clone(), cal.client, occ.event.uid
@@ -1958,7 +1957,7 @@ class Backend(GObject.Object):
                 raise GLib.Error("This event repeats too often to split")
             future = ical.split_series(comp, rid, master, cal.resolve_zone)
             with batch:
-                self._add_zones(client, tzids)
+                self._add_zones(client, zones)
                 new = client.create_object_sync(future, FLAGS, None)[1]
                 try:
                     self._cut_series(cal, uid, ical.rid_string(rid), changed)
@@ -1979,13 +1978,15 @@ class Backend(GObject.Object):
         _keep_exdates(master.raw, comp, old.resolve_zone)
         ical.move_recurrence_ids(extras, master.raw, comp, old.resolve_zone)
         uid = occ.event.uid
-        tzids = [edited.tzid or ical.local_tzid()] if not edited.all_day else []
+        zones = [old.resolve_zone(tzid) for c in (comp, *extras) for tzid in tzids_of(c)]
+        if not edited.all_day:
+            zones.append(ical.zone_of(edited))  # it may have been given another
 
         batch = self.batch([old.uid, new.uid])
 
         def op() -> None:
             with batch:
-                self._add_zones(new.client, tzids)
+                self._add_zones(new.client, zones)
                 put_back = self._replace(new.client, {uid: [comp, *extras]})  # there may be a copy
                 self._take_out(old.client, uid, partial(put_back, uid))
 
@@ -2518,7 +2519,7 @@ def _first_after_move(ev: Event, began: datetime, old: datetime, new: datetime) 
 
 def _own_time(start: datetime, ev: Event) -> datetime:
     """A (local) start in ev's own time zone, which its repeat rule goes by."""
-    return start if ev.all_day else ical.to_zone(start, ev.tzid or ical.local_tzid())
+    return start if ev.all_day else ical.to_zone(start, ev.tzid, ev.zone)
 
 
 class ChangedError(GLib.Error):

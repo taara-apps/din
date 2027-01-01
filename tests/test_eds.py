@@ -1779,3 +1779,101 @@ def test_the_same_account_in_gnome_is_noticed():
     assert told("https://dav.example.org/") == told(None) == "Kim's"  # not every one says where
     assert told("https://other.example.com/") == ""  # the same address, but another server
     assert told("https://dav.example.org/", identity="sam@example.org") == told(None, enabled=False) == ""
+
+
+# -- time zones that only the calendar knows: Outlook has its own names for them ----------
+
+OUTLOOK_ZONE = """BEGIN:VTIMEZONE
+TZID:W. Europe Standard Time
+BEGIN:STANDARD
+DTSTART:16010101T030000
+TZOFFSETFROM:+0200
+TZOFFSETTO:+0100
+RRULE:FREQ=YEARLY;INTERVAL=1;BYDAY=-1SU;BYMONTH=10
+END:STANDARD
+BEGIN:DAYLIGHT
+DTSTART:16010101T020000
+TZOFFSETFROM:+0100
+TZOFFSETTO:+0200
+RRULE:FREQ=YEARLY;INTERVAL=1;BYDAY=-1SU;BYMONTH=3
+END:DAYLIGHT
+END:VTIMEZONE
+"""
+IN_ZONE = "DTSTART;TZID=W. Europe Standard Time:"
+
+
+def outlook(backend, cal, rule="RRULE:FREQ=WEEKLY;COUNT=8\n", times=None):
+    """A meeting at 15:00 in Berlin on Thursdays, whose clocks change before Toronto's."""
+    times = times or f"{IN_ZONE}20261015T150000\nDTEND;TZID=W. Europe Standard Time:20261015T160000\n"
+    text = f"BEGIN:VEVENT\nUID:outlook\nDTSTAMP:20260901T150000Z\nSUMMARY:Sync\n{times}{rule}END:VEVENT\n"
+    backend.import_text(cal.uid, f"BEGIN:VCALENDAR\nVERSION:2.0\n{OUTLOOK_ZONE}{text}END:VCALENDAR\n")
+    pump(backend, lambda: occs(backend, cal, "Sync"))
+    return occs(backend, cal, "Sync")
+
+
+def spans(backend, cal, title):
+    return [(o.start, o.end) for o in occs(backend, cal, title)]
+
+
+def times_of(cal, title):
+    """The lines with the times of the events called title, as they're stored."""
+    text = "".join(c.as_ical_string() for c in cal.components() if c.get_summary() == title)
+    lines = text.replace("\r\n ", "").split("\r\n")
+    return [line for line in lines if line.startswith(("DTSTART", "DTEND", "DURATION"))]
+
+
+@pytest.mark.parametrize("scope", [Scope.ALL, Scope.THIS, Scope.FUTURE])
+def test_renaming_keeps_a_time_zone_only_the_calendar_knows(backend, cal, scope):
+    before = outlook(backend, cal)
+    was = [(o.start, o.end) for o in before]
+    assert len({o.start.time() for o in before}) == 2  # the clocks change a week apart
+    occ = before[2]
+    backend.save(occ, occ.event.clone(title="Renamed", start=occ.start, end=occ.end), scope)
+    pump(backend, lambda: occs(backend, cal, "Renamed"))
+    settle(backend, lambda: len(occs(backend, cal)) == len(was))
+    assert sorted((o.start, o.end) for o in occs(backend, cal)) == was
+    times = times_of(cal, "Renamed")
+    assert times and all(";TZID=W. Europe Standard Time:" in line for line in times)
+
+
+def test_moving_an_event_in_a_time_zone_only_the_calendar_knows(backend, cal):
+    occ = outlook(backend, cal)[0]
+    hours = timedelta(hours=2)
+    backend.save(occ, occ.event.clone(title="Moved", start=occ.start + hours, end=occ.end + hours), Scope.ALL)
+    pump(backend, lambda: occs(backend, cal, "Moved"))
+    assert times_of(cal, "Moved")[0] == f"{IN_ZONE}20261015T170000"
+    assert occs(backend, cal, "Moved")[0].start == occ.start + hours
+
+
+@pytest.mark.parametrize("how", ["moved", "copied"])
+def test_another_calendar_gets_the_time_zone_too(backend, cal, kind, how):
+    before = outlook(backend, cal)
+    was = [(o.start, o.end) for o in before]
+    other = new_calendar(backend, kind, f"Zone {how}", "#e5a50a")
+    if how == "moved":
+        backend.save(before[0], before[0].event.clone(title="There", calendar=other.uid), Scope.ALL)
+    else:
+        backend.create(other.uid, before[0].event.clone(title="There"))
+    pump(backend, lambda: len(occs(backend, other, "There")) == len(was))
+    assert spans(backend, other, "There") == was
+    assert times_of(other, "There")[0] == f"{IN_ZONE}20261015T150000"
+    assert "TZID:W. Europe Standard Time" in backend.export_text([other])
+
+
+@pytest.mark.parametrize(
+    "times",
+    [
+        "DTSTART:20261015T150000\nDTEND:20261015T160000\n",  # the same time anywhere
+        "DTSTART:20261015T150000Z\nDURATION:PT1H\n",
+        f"{IN_ZONE}20261015T150000\nDTEND;TZID=Europe/London:20261015T170000\n",
+        "DTSTART;TZID=Nowhere Time:20261015T150000\nDTEND;TZID=Nowhere Time:20261015T160000\n",
+    ],
+    ids=["floating", "utc", "two zones", "unknown zone"],
+)
+def test_renaming_leaves_the_times_as_they_were_written(backend, cal, times):
+    occ = outlook(backend, cal, rule="", times=times)[0]
+    was, written = (occ.start, occ.end), times_of(cal, "Sync")
+    backend.save(occ, occ.event.clone(title="Renamed"), Scope.ALL)
+    pump(backend, lambda: occs(backend, cal, "Renamed"))
+    assert times_of(cal, "Renamed") == written
+    assert spans(backend, cal, "Renamed") == [was]

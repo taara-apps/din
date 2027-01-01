@@ -474,13 +474,21 @@ class EventEditor(Adw.Dialog):
 
     # -- setup --------------------------------------------------------------------
 
+    def _there(self, at: datetime) -> datetime:
+        """A time here, in the event's time zone."""
+        return ical.to_zone(at, self._tzid, self._event.zone)
+
+    def _here(self, at: datetime) -> datetime:
+        """A time in the event's time zone, here."""
+        return ical.from_zone(at, self._tzid, self._event.zone)
+
     def _setup_schedule(self, ev: Event) -> None:
         self.all_day_row.set_active(ev.all_day)
         self.all_day_row.connect("notify::active", lambda *_args: self._on_all_day_changed(toggled=True))
 
         # The pickers show wall-clock time in the event's time zone.
-        start = ev.start if ev.all_day else ical.to_zone(ev.start, self._tzid)
-        end = ev.end if ev.all_day else ical.to_zone(ev.end, self._tzid)
+        start = ev.start if ev.all_day else self._there(ev.start)
+        end = ev.end if ev.all_day else self._there(ev.end)
         if ev.all_day:  # stored exclusive (midnight after the last day), shown inclusive
             end = max(end - timedelta(days=1), start)
         self._start_date, self._start_time = self._when(self.start_row, start, self._on_start_changed)
@@ -756,7 +764,7 @@ class EventEditor(Adw.Dialog):
             notes.append(_("Only the first time is checked, not the times it repeats."))
         if self._tzid != ical.local_tzid():
             notes.append(_("These are times where you are, not in the event’s time zone."))
-        start, end = (ical.from_zone(at, self._tzid) for at in (self._start(), self._end()))
+        start, end = (self._here(at) for at in (self._start(), self._end()))
         self.nav.push(
             self._find_time(
                 self._calendar_choices[self.calendar_row.get_selected()].uid,
@@ -772,7 +780,7 @@ class EventEditor(Adw.Dialog):
 
     def _take_time(self, start: datetime) -> None:
         """A time was chosen: the event moves there, as long as it was."""
-        start = ical.to_zone(start, self._tzid)
+        start = self._there(start)
         self._loading = True
         self._start_date.set_date(start.date())
         self._start_time.set_time(start.time())
@@ -947,7 +955,7 @@ class EventEditor(Adw.Dialog):
     def _update_overlaps(self) -> None:
         titles, times = [], None
         if not self.all_day_row.get_active() and not self._readonly:
-            start, end = ical.from_zone(self._start(), self._tzid), ical.from_zone(self._end(), self._tzid)
+            start, end = self._here(self._start()), self._here(self._end())
             if end > start:
                 times = start, end
                 titles = self._overlaps(start, end) if self._overlaps else []
@@ -1151,7 +1159,7 @@ class EventEditor(Adw.Dialog):
         if self.all_day_row.get_active() or self._tzid == ical.local_tzid():
             self.tz_row.set_subtitle("")
             return
-        start_local = ical.from_zone(self._start(), self._tzid)
+        start_local = self._here(self._start())
         self.tz_row.set_subtitle(
             _("Your time: {day} {time}").format(day=start_local.strftime("%a"), time=fmt_time(start_local))
         )
@@ -1253,8 +1261,8 @@ class EventEditor(Adw.Dialog):
             tzid = None
         else:
             tzid = self._tzid
-            start = ical.from_zone(self._start(), tzid)
-            end = ical.from_zone(self._end(), tzid)
+            start = self._here(self._start())
+            end = self._here(self._end())
         buffer = self.notes_view.get_buffer()
         notes = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False)
         ev = self._event.clone(

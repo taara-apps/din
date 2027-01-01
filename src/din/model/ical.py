@@ -72,6 +72,18 @@ def builtin_zone(tzid: str | None) -> I.Timezone | None:
     return I.Timezone.get_builtin_timezone(tzid) or I.Timezone.get_builtin_timezone_from_tzid(tzid)
 
 
+def zone_named(tzid: str | None, own: I.Timezone | None = None) -> I.Timezone | None:
+    """The zone called tzid: own (an event's, from its calendar) if that's its name."""
+    if own is not None and tzid and plain_tzid(own.get_tzid()) == plain_tzid(tzid):
+        return own
+    return builtin_zone(tzid)
+
+
+def zone_of(ev: Event) -> I.Timezone | None:
+    """The zone ev's times are written in: here, if nobody knows its own."""
+    return zone_named(ev.tzid, ev.zone) or builtin_zone(local_tzid())
+
+
 def local_zone() -> I.Timezone:
     return builtin_zone(local_tzid()) or I.Timezone.get_utc_timezone()
 
@@ -105,18 +117,18 @@ def to_local(t: I.Time, zone: I.Timezone | None = None) -> datetime:
     return datetime.fromtimestamp(t.as_timet_with_zone(zone or I.Timezone.get_utc_timezone()))
 
 
-def to_zone(dt: datetime, tzid: str | None) -> datetime:
-    """Local wall time -> wall time in tzid (both naive)."""
-    zone = builtin_zone(tzid)
+def to_zone(dt: datetime, tzid: str | None, own: I.Timezone | None = None) -> datetime:
+    """Local wall time -> wall time in tzid (both naive). own: see zone_named."""
+    zone = zone_named(tzid, own)
     if not zone or tzid == local_tzid():
         return dt
     t = I.Time.new_from_timet_with_zone(int(dt.timestamp()), False, zone)
     return datetime(t.get_year(), t.get_month(), t.get_day(), t.get_hour(), t.get_minute())
 
 
-def from_zone(dt: datetime, tzid: str | None) -> datetime:
-    """Wall time in tzid -> local wall time (both naive)."""
-    zone = builtin_zone(tzid)
+def from_zone(dt: datetime, tzid: str | None, own: I.Timezone | None = None) -> datetime:
+    """Wall time in tzid -> local wall time (both naive). own: see zone_named."""
+    zone = zone_named(tzid, own)
     if not zone or tzid == local_tzid():
         return dt
     return to_local(make_time(dt, zone))
@@ -214,6 +226,7 @@ def event_from_component(
         location=comp.get_location() or "",
         notes=comp.get_description() or "",
         tzid=None if all_day else plain_tzid(tzid),
+        zone=resolve(tzid) if tzid and not all_day else None,
         calendar=calendar,
         uid=comp.get_uid(),
         readonly=readonly,
@@ -566,9 +579,24 @@ def _add_alarm(comp: I.Component, minutes: int, title: str) -> None:
     comp.add_component(alarm)
 
 
-def component_from_event(
-    ev: Event, base: I.Component | None = None, zone_for: Resolver = builtin_zone, me: str | None = None
-) -> I.Component:
+def _when(ev: Event) -> tuple:
+    return ev.start, ev.end, ev.all_day, None if ev.all_day else ev.tzid or local_tzid()
+
+
+def _set_times(comp: I.Component, ev: Event) -> None:
+    remove_all(comp, I.PropertyKind.DTSTART_PROPERTY)
+    remove_all(comp, I.PropertyKind.DTEND_PROPERTY)
+    remove_all(comp, I.PropertyKind.DURATION_PROPERTY)
+    if ev.all_day:
+        comp.set_dtstart(make_date(ev.start.date()))
+        comp.set_dtend(make_date(max(ev.end.date(), ev.start.date() + timedelta(days=1))))
+    else:
+        zone = zone_of(ev)
+        comp.set_dtstart(make_time(to_zone(ev.start, ev.tzid, ev.zone), zone))
+        comp.set_dtend(make_time(to_zone(ev.end, ev.tzid, ev.zone), zone))
+
+
+def component_from_event(ev: Event, base: I.Component | None = None, me: str | None = None) -> I.Component:
     """Build a VEVENT for ev, starting from base (the original) if given.
     me: your email in this calendar's account, the organizer when you invite people."""
     comp = base.clone() if base is not None else I.Component.new_vevent()
@@ -587,21 +615,11 @@ def component_from_event(
         for uri in ev.attachments:
             comp.add_property(I.Property.new_attach(I.Attach.new_from_url(uri)))
 
-    remove_all(comp, I.PropertyKind.DTSTART_PROPERTY)
-    remove_all(comp, I.PropertyKind.DTEND_PROPERTY)
-    remove_all(comp, I.PropertyKind.DURATION_PROPERTY)
-    if ev.all_day:
-        comp.set_dtstart(make_date(ev.start.date()))
-        comp.set_dtend(make_date(max(ev.end.date(), ev.start.date() + timedelta(days=1))))
-    else:
-        tzid = ev.tzid or local_tzid()
-        zone = zone_for(tzid) or builtin_zone(tzid)
-        comp.set_dtstart(make_time(to_zone(ev.start, tzid), zone))
-        comp.set_dtend(make_time(to_zone(ev.end, tzid), zone))
-
     base_ev = None
     if base is not None:
-        base_ev = event_from_component(base, lambda _t: None)
+        base_ev = event_from_component(base, lambda tzid: zone_named(tzid, ev.zone))
+    if base_ev is None or _when(base_ev) != _when(ev):  # or they stay as they were written
+        _set_times(comp, ev)
     # (With another start, the last day is written anew: UNTIL can be the exact old time.)
     moved = base_ev is not None and ev.until and (base_ev.start, base_ev.all_day) != (ev.start, ev.all_day)
     if base_ev is None or moved or not base_ev.same_rule(ev) or ev.freq == Freq.NONE:

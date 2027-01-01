@@ -109,6 +109,8 @@ class Event:
     travel_minutes: int = 0  # time to get there, shown before the event (X-APPLE-TRAVEL-DURATION)
     attachments: list[str] = field(default_factory=list)  # links and files (iCalendar ATTACH URIs)
     tzid: str | None = None  # event time zone; None = local time
+    # That zone as the event's calendar has it: not every computer knows Outlook's names.
+    zone: Any = field(default=None, repr=False, compare=False)
     geo: tuple[float, float] | None = None  # where the location is (iCalendar GEO): latitude, longitude
     place: str = ""  # the location's OpenStreetMap id ("N123", "W45"), when picked from a search
     busy: bool = True  # shown as busy to others (iCalendar TRANSP); False: free, like a reminder

@@ -5,6 +5,7 @@
 keys and Recently Deleted. Each ends with Undo, which puts everything back."""
 
 from datetime import date, datetime, time, timedelta
+from pathlib import Path
 
 import pytest
 
@@ -233,3 +234,41 @@ def test_editing_in_the_form(din):
     din.settle()
     [occ] = din.pick("Late lunch")
     assert (occ.start, occ.event.location) == (TEN, "Main St")
+
+
+def test_an_outlook_event_keeps_its_time_zone(din):
+    """The form shows the time there, as its calendar has the zone: no computer knows the name."""
+    text = (Path(__file__).parents[1] / "data" / "outlook.ics").read_text()
+    text = text.replace("-0400", "+0200").replace("-0500", "+0100")  # not the tests' own time
+    backend, calendar = din.backend, din.window.default_calendar()
+    backend.import_text(calendar, text)
+    day = datetime(2026, 10, 15)
+    found = lambda: [o for o in backend.occurrences(day, day + DAY) if not o.event.all_day]  # noqa: E731
+    din.wait(found)
+    [occ] = found()
+    assert occ.start == day.replace(hour=8)
+
+    def written() -> list[str]:
+        [comp] = backend.calendars[calendar].components(occ.event.uid)
+        return [line for line in comp.as_ical_string().split("\r\n") if line.startswith(("DTSTART", "DTEND"))]
+
+    before = written()
+    assert before[0] == "DTSTART;TZID=Eastern Standard Time:20261015T140000"
+    din.window.edit_occurrence(occ)
+    form = din.window.get_visible_dialog()
+    assert (form._start_time.get_time(), form._end_time.get_time()) == (time(14), time(15))
+    form.title_row.set_text("Renamed")
+    form._save()
+    din.settle()
+    [occ] = found()
+    assert (occ.event.title, occ.start) == ("Renamed", day.replace(hour=8))
+    assert written() == before
+
+    din.window.edit_occurrence(occ)
+    form = din.window.get_visible_dialog()
+    form._start_time.set_time(time(16))
+    form._save()
+    din.settle()
+    [occ] = found()
+    assert occ.start == day.replace(hour=10)
+    assert written()[0] == "DTSTART;TZID=Eastern Standard Time:20261015T160000"
