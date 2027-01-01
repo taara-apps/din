@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 import din.application  # noqa: F401  (loads the UI files)
-from din.model.models import Freq, Scope
+from din.model.models import Event, Freq, Scope
 
 from gi.repository import Gdk, GLib  # isort: skip
 
@@ -221,6 +221,44 @@ def test_restored_from_recently_deleted(din):
     assert din.shown() == [("Lunch", TEN)] and entry not in din.window.trash.shown()
     undo(din)
     assert din.shown() == [] and entry.id in {e.id for e in din.window.trash.shown()}
+
+
+@pytest.mark.parametrize("all_day", [False, True], ids=["timed", "all day"])
+@pytest.mark.parametrize(
+    "day, rule",
+    [
+        (15, {"bymonthday": 15}),
+        (15, {}),  # RRULE:FREQ=MONTHLY: the day it starts
+        (15, {"bymonthday": 15, "interval": 2, "count": 6}),
+        (15, {"bymonthday": 15, "until": date(2027, 12, 15)}),
+        (16, {"byday": [(4, 3)]}),  # the third Friday
+        (30, {"byday": [(4, -1)]}),  # the last
+    ],
+    ids=["day", "plain", "count", "until", "third", "last"],
+)
+def test_a_monthly_event_opens_in_the_form(din, day, rule, all_day):
+    start = datetime(2026, 10, day, 0 if all_day else 10)
+    end = start + (DAY if all_day else timedelta(hours=1))
+    event = Event("Rent", start, end, all_day=all_day, freq=Freq.MONTHLY, **rule)
+    event.calendar = din.window.default_calendar()
+    din.window.add_events([event], "Add")
+    din.settle()
+    shown = lambda: [  # noqa: E731
+        (o.event.title, o.start) for o in din.backend.occurrences(start, start + timedelta(days=200))
+    ]
+    before = shown()
+    assert len(before) > 2
+    occ = din.backend.occurrences(start, start + timedelta(days=200))[1]  # on another day of the month
+    din.window.edit_occurrence(occ)
+    form = din.window.get_visible_dialog()
+    assert form is not None and form.monthly_row.get_visible()
+    assert form._rule() == form._initial_rule
+    form.title_row.set_text("New rent")
+    form._save()
+    if din.window.get_visible_dialog():  # this one, or all of them?
+        din.answer(Scope.ALL)
+    din.settle()
+    assert shown() == [("New rent", at) for _title, at in before]
 
 
 def test_editing_in_the_form(din):

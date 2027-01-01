@@ -418,8 +418,8 @@ class EventEditor(Adw.Dialog):
         # As shown in the pickers: an all-day end is the last day itself, not the day after.
         self._duration = self._end() - self._start()
         self._loading = False
+        self._update_repeat_rows()  # first: what follows reads the rule from them
         self._on_all_day_changed()
-        self._update_repeat_rows()
         self._initial_rule = self._rule()  # to tell whether the repeat rule was changed
         self._validate()
         self._initial = self.result_event()
