@@ -143,6 +143,7 @@ class StepRow(Gtk.ListBoxRow):
     def __init__(self, step: Task, readonly: bool, on_enter: Callable, on_remove: Callable):
         super().__init__(activatable=False, focusable=False)
         self.step = step
+        self.untitled = step.raw is not None and not step.title  # another app's: it stays so
         self.check = Gtk.CheckButton(
             active=step.done, valign=Gtk.Align.CENTER, tooltip_text=_("Mark as Done")
         )
@@ -362,7 +363,7 @@ class TaskDialog(Adw.Dialog):
             reminder=self._reminders[self.reminder_row.get_selected()] if due else None,
             parent=t.parent,
             order=t.order,
-            steps=[step for row in self._step_rows() if (step := row.result()).title],
+            steps=[step for row in self._step_rows() if (step := row.result()).title or row.untitled],
         )
 
     def _save(self) -> None:

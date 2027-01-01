@@ -2403,22 +2403,20 @@ class Window(Adw.ApplicationWindow):
             return
         timed = isinstance(task.due, datetime)
         due = datetime.combine(day, task.due.time()) if timed else day
-        snapshot = self.backend.snapshot(task.list, task.uid)
         done = _("“{title}” is due {day}").format(title=task.title, day=fmt_day(day))
         self.changes.write(
             [self.backend.plan_save_task(replace(task, due=due))],
             _("Move “{title}”").format(title=task.title),
-            [snapshot],
+            self.backend.task_snapshots(task),  # with its steps
             lambda _r: self.toast(done, undo=True),
             failure=_("Couldn’t save “{title}”").format(title=task.title),
         )
 
     def delete_task(self, task: Task) -> None:
-        snapshot = self.backend.snapshot(task.list, task.uid)
         self.changes.write(
             [self.backend.plan_remove_task(task)],
             _("Delete “{title}”").format(title=task.title),
-            [snapshot],
+            self.backend.task_snapshots(task),  # with its steps
             lambda _r: self.toast(_("“{title}” deleted").format(title=task.title), undo=True),
             failure=_("Couldn’t delete “{title}”").format(title=task.title),
             keeps=[self.backend.plan_keep_task(task)],

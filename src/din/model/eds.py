@@ -2333,10 +2333,13 @@ class Backend(GObject.Object):
     def plan_save_task(self, task: Task) -> Callable[[], None]:
         old = self.task_lists[task.list]
         target = self.task_lists.get(task.new_list or task.list, old)
-        comps = [
-            ical.component_from_task(t, t.raw) for t in (task, *numbered(task.steps, task.uid)) if t.title
-        ]
         there = {uid for uid in self.task_uids(task) if uid in old.items}
+        # A new step without a title is left out. Other apps' tasks may have none: those stay.
+        comps = [
+            ical.component_from_task(t, t.raw)
+            for t in (task, *numbered(task.steps, task.uid))
+            if t.title or t.uid in there
+        ]
         batch = self.batch([old.uid, target.uid])
 
         def op() -> None:

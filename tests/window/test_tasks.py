@@ -96,3 +96,63 @@ def test_join_opens_only_web_links(din, monkeypatch):
     for uri in ("https://meet.example.org/a", "file:///etc/passwd", "javascript:alert(1)", ""):
         din.do("join", GLib.Variant("s", uri))
     assert opened == ["https://meet.example.org/a"]
+
+
+def steps(din) -> list[str]:
+    return [step.title for step in the_task(din).steps]
+
+
+@pytest.fixture
+def trip(din):
+    task = Task("Trip", TODAY, steps=[Task("Pack"), Task("Book")])
+    din.window.create_task(din.window.default_task_list(), task)
+    din.settle()
+    assert steps(din) == ["Pack", "Book"]
+    return the_task(din)
+
+
+def test_undoing_a_delete_brings_the_steps_back(din, trip):
+    din.window.delete_task(trip)
+    din.settle()
+    assert din.backend.tasks() == [] and din.titles() == []
+    din.press("_Undo")
+    assert steps(din) == ["Pack", "Book"]
+    din.do("redo")
+    din.settle()
+    assert din.titles() == []
+
+
+@pytest.fixture
+def untitled(din):
+    """A task and a step without titles, from another app."""
+    tasks = din.backend.task_lists[din.window.default_task_list()]
+    text = "".join(
+        f"BEGIN:VTODO\nUID:{uid}\nDESCRIPTION:Notes of {uid}\n{more}END:VTODO\n"
+        for uid, more in (("one", ""), ("step", "RELATED-TO:one\n"))
+    )
+    tasks.path.write_text(tasks.path.read_text().replace("END:VCALENDAR", text + "END:VCALENDAR"))
+    din.wait(lambda: len(tasks.items) == 2)
+    din.settle()
+    return the_task(din)
+
+
+def notes(din) -> list[str]:
+    task = the_task(din)
+    return [task.notes, *(step.notes for step in task.steps)]
+
+
+def test_a_task_without_a_title_is_kept(din, untitled):
+    both = ["Notes of one", "Notes of step"]
+    din.window.toggle_task(untitled, True)
+    din.settle()
+    assert the_task(din).done and notes(din) == both
+    din.window.move_task(the_task(din), TODAY + timedelta(days=2))
+    din.settle()
+    assert the_task(din).due == TODAY + timedelta(days=2) and notes(din) == both
+    din.window.edit_task(the_task(din))
+    form = din.window.get_visible_dialog()
+    form.title_row.set_text("Named")
+    form._new_step()  # left empty: it isn't added
+    form._save()
+    din.settle()
+    assert the_task(din).title == "Named" and notes(din) == both
