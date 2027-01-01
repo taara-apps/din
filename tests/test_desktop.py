@@ -91,8 +91,10 @@ def test_an_icon_the_person_made_is_theirs(home, monkeypatch, command, icon):
         assert not desktop.set_icon(look) and desktop.ICON_PATH.read_text() == icon
 
 
-def test_an_icon_older_versions_wrote_is_replaced(home):
-    desktop.ICON_PATH.write_text(desktop._icon("night"))
+def test_an_icon_older_versions_wrote_is_replaced(home, monkeypatch):
+    old = "<svg><!-- an icon from before they were signed --></svg>"
+    monkeypatch.setattr(desktop, "UNSIGNED", {desktop._seal(old)})
+    desktop.ICON_PATH.write_text(old)
     desktop.install("glow")
     assert "Glow set" in desktop.ICON_PATH.read_text()
 

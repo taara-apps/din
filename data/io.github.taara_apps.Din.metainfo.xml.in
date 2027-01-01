@@ -35,8 +35,8 @@
     </ul>
   </description>
   <branding>
-    <color type="primary" scheme_preference="light">#fdf0d8</color>
-    <color type="primary" scheme_preference="dark">#60370a</color>
+    <color type="primary" scheme_preference="light">#f8e8e0</color>
+    <color type="primary" scheme_preference="dark">#421e0e</color>
   </branding>
   <keywords>
     <keyword>calendar</keyword>

@@ -27,14 +27,14 @@ Description for AppStream and Flathub. List only what the current release does:
 | `din-lockup.svg`, `din-lockup-on-dark.svg` | Icon and wordmark together: README headers, the website |
 | `din-banner.png`, `din-banner-dark.png` | 1280 × 640: GitHub social preview, website and announcement posts |
 
-Din's icon is from Taara's Night set: a calendar pad, tilted −8°, on a deep honey tile, with the Taara star on today. Its colours are one hue and its ramp: tile `#60370a`, cast shadow `#301c05`, rings `#90530f`, page header and star `#f0a51a`, paper `#fbe8c6`, `#f8d28c` and `#f4bc53`. Development builds add construction stripes. The banners still show the earlier purple icon until they are redrawn. These are for the icon, banners and website. Inside the app, Din wears the Taara UI kit, with the kit's accent colour and font, and each calendar uses its own colour.
+Din's icon is from Taara's Night set: a thick calendar pad, tilted −8°, on a deep rust tile, with the Taara star on today. Its colours are one hue and its ramp: tile `#421e0e`, cast shadow `#210f07`, rings `#632c14`, page header and star `#a54a22`, paper `#e8d2c8`, its edges and dots `#d2a490`. Development builds add construction stripes. The banners still show the earlier purple icon until they are redrawn. These are for the icon, banners and website. Inside the app, Din wears the Taara UI kit, with the kit's accent colour and font, and each calendar uses its own colour.
 
 Flathub and GNOME Software banner colours (in the metainfo file):
 
 ```xml
 <branding>
-  <color type="primary" scheme_preference="light">#fdf0d8</color>
-  <color type="primary" scheme_preference="dark">#60370a</color>
+  <color type="primary" scheme_preference="light">#f8e8e0</color>
+  <color type="primary" scheme_preference="dark">#421e0e</color>
 </branding>
 ```
 
